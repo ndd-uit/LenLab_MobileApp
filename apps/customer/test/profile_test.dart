@@ -89,7 +89,7 @@ void main() {
     },
   );
   testWidgets(
-    'unimplemented shortcuts disclose limitation without changing checkout',
+    'account settings opens password form without changing checkout',
     (tester) async {
       final store =
           LenlabStore(repository: MockLenlabRepository(latency: Duration.zero))
@@ -102,7 +102,8 @@ void main() {
       await tester.ensureVisible(find.text('Cài đặt tài khoản'));
       await tester.tap(find.text('Cài đặt tài khoản'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('chưa có đủ đặc tả'), findsOneWidget);
+      expect(find.text('Mật khẩu hiện tại'), findsOneWidget);
+      expect(find.text('Mật khẩu mới'), findsOneWidget);
       expect(store.deliveryAddress, isNull);
       expect(store.cartCount, 3);
     },

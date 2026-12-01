@@ -5,6 +5,8 @@ import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import '../data/voucher_source.dart';
+import '../data/api_voucher_source.dart';
+import '../data/api_voucher_eligibility_source.dart';
 import '../data/voucher_eligibility_source.dart';
 import 'widgets/voucher_card.dart';
 import 'widgets/voucher_button.dart';
@@ -58,7 +60,11 @@ class _VoucherPageState extends State<_VoucherPageContent> {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
     session ??= store.captureSession();
-    source ??= widget.source ?? MockVoucherSource(store);
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockVoucherSource(store)
+            : ApiVoucherSource(store));
     request ??= source!.load();
   }
 
@@ -96,6 +102,14 @@ class _VoucherPageState extends State<_VoucherPageContent> {
 
   Future<void> choose(WalletVoucher voucher) async {
     if (!canAct || voucher.status != WalletVoucherStatus.available) return;
+    final store = CustomerScope.of(context);
+    if (store.repository is MockLenlabRepository &&
+        widget.eligibilitySource == null) {
+      // Design fixtures select intent only; live vouchers use the API below.
+      store.selectVoucherCandidate(voucher.id, session: session!);
+      backToCart();
+      return;
+    }
     await evaluate(campaignId: voucher.id, returnToCart: true);
   }
 
@@ -107,15 +121,39 @@ class _VoucherPageState extends State<_VoucherPageContent> {
     if (!canAct) return;
     final store = CustomerScope.of(context);
     try {
+      final apiSource =
+          store.repository is! MockLenlabRepository &&
+              widget.eligibilitySource == null
+          ? ApiVoucherEligibilitySource(store)
+          : null;
       final result = await store.evaluateVoucher(
-        widget.eligibilitySource ?? MockVoucherEligibilitySource(store),
+        widget.eligibilitySource ??
+            apiSource ??
+            MockVoucherEligibilitySource(store),
         campaignId: campaignId,
         code: code,
         canApply: () => canAct,
       );
       if (!mounted || !canAct || result == null) return;
+      if (apiSource?.validatedCode != null &&
+          result.reason == 'CHECKOUT_NOT_CONNECTED') {
+        store.applyApiVoucher(
+          apiSource!.validatedCode!,
+          result.itemsDiscountVnd,
+        );
+        toast(
+          context,
+          'Đã chọn mã, dự kiến giảm ${money(result.itemsDiscountVnd)}.',
+        );
+        if (returnToCart) backToCart();
+        return;
+      }
       toast(context, evaluationMessage(result));
-      if (returnToCart) backToCart();
+      if (returnToCart &&
+          (result.status == VoucherEligibilityStatus.eligible ||
+              result.reason == 'CHECKOUT_NOT_CONNECTED')) {
+        backToCart();
+      }
     } catch (_) {
       if (mounted && canAct) {
         toast(context, 'Không thể kiểm tra voucher. Vui lòng thử lại.');
@@ -124,6 +162,9 @@ class _VoucherPageState extends State<_VoucherPageContent> {
   }
 
   String evaluationMessage(VoucherEvaluation result) {
+    if (result.reason == 'CHECKOUT_NOT_CONNECTED') {
+      return 'Mã hợp lệ, dự kiến giảm ${money(result.itemsDiscountVnd)}. Chưa thể áp dụng vào đơn hàng vì checkout chưa kết nối.';
+    }
     if (result.status == VoucherEligibilityStatus.eligible ||
         result.reason == 'AUTH_REQUIRED') {
       final preview =

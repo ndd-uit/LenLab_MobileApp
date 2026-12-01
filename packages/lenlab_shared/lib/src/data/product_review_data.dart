@@ -20,6 +20,7 @@ class ProductReview {
     List<String> photos = const [],
     List<ReviewPhoto> localPhotos = const [],
     this.avatar,
+    this.adminReply,
     this.variant,
     this.purchased = true,
     this.assetNode = '2026:1037',
@@ -36,6 +37,7 @@ class ProductReview {
   final List<ReviewPhoto> localPhotos;
   bool get hasImages => photos.isNotEmpty || localPhotos.isNotEmpty;
   final String? avatar, variant;
+  final String? adminReply;
   final bool purchased;
   String get dateLabel {
     final value = date;

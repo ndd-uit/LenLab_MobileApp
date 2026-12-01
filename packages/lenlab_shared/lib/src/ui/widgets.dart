@@ -39,7 +39,10 @@ class P2Asset extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = 'assets/figma/$file';
-    final child = file.endsWith('.svg')
+    final child = file.startsWith('https://') || file.startsWith('http://')
+        ? Image.network(file, width: width, height: height, fit: fit, semanticLabel: label,
+            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))
+        : file.endsWith('.svg')
         ? SvgPicture.asset(
             path,
             package: 'lenlab_shared',

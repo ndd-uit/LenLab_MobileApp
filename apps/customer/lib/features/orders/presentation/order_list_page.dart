@@ -8,6 +8,7 @@ import 'order_list_styles.dart';
 import 'widgets/order_list_header.dart';
 import 'widgets/order_list_tabs.dart';
 import 'widgets/order_list_card.dart';
+import '../data/api_order_source.dart';
 
 class OrderListPage extends StatelessWidget {
   const OrderListPage({super.key, this.source});
@@ -37,7 +38,9 @@ class _OrderListPageState extends State<_OrderListPageContent> {
     final store = CustomerScope.of(context);
     source ??=
         widget.source ??
-        MockOrderListSource(store.repository, store.orders, session: store);
+        (store.repository is MockLenlabRepository
+            ? MockOrderListSource(store.repository, store.orders, session: store)
+            : ApiOrderListSource(ApiOrders(store)));
     request ??= source!.load();
   }
 

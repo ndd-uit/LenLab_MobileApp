@@ -6,6 +6,7 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 import 'review_styles.dart';
 import 'widgets/review_summary.dart';
 import 'widgets/review_card.dart';
+import '../data/api_review_source.dart';
 
 class ReviewsPage extends StatefulWidget {
   const ReviewsPage({super.key, required this.productId, this.source});
@@ -29,7 +30,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
       reviewsCount = count;
       source =
           widget.source ??
-          MockReviewSource(store.repository, reviews: store.productReviews);
+          (store.repository is MockLenlabRepository
+              ? MockReviewSource(
+                  store.repository,
+                  reviews: store.productReviews,
+                )
+              : ApiReviewSource(store));
       request = source!.load(widget.productId);
     }
   }
@@ -41,10 +47,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
         oldWidget.source != widget.source) {
       source =
           widget.source ??
-          MockReviewSource(
-            CustomerScope.of(context).repository,
-            reviews: CustomerScope.of(context).productReviews,
-          );
+          (CustomerScope.of(context).repository is MockLenlabRepository
+              ? MockReviewSource(
+                  CustomerScope.of(context).repository,
+                  reviews: CustomerScope.of(context).productReviews,
+                )
+              : ApiReviewSource(CustomerScope.of(context)));
       filter = ReviewFilter.all;
       request = source!.load(widget.productId);
     }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
@@ -28,7 +29,12 @@ class LenlabStore extends ChangeNotifier {
     List<ProductReview>? productReviews,
     DateTime Function()? voucherClock,
   }) : _voucherClock = voucherClock ?? DateTime.now,
-       _productReviews = List.of(productReviews ?? mockProductReviews),
+       _productReviews = List.of(
+         productReviews ??
+             (repository == null || repository is MockLenlabRepository
+                 ? mockProductReviews
+                 : <ProductReview>[]),
+       ),
        repository = repository ?? MockLenlabRepository() {
     this.authSource =
         authSource ??
@@ -548,6 +554,8 @@ class LenlabStore extends ChangeNotifier {
     return _currentUser!;
   }
 
+  String? get accessToken => _currentUser?.accessToken;
+
   void requireSession(CustomerSessionStamp stamp) {
     requireCustomer();
     if (!isCurrentSession(stamp)) {
@@ -585,6 +593,17 @@ class LenlabStore extends ChangeNotifier {
     canApply,
   );
 
+  Future<bool> signInWithGoogle({bool Function()? canApply}) {
+    final source = authSource;
+    if (source is! GoogleCustomerAuthSource) {
+      throw const RepositoryException('Chưa cấu hình đăng nhập Google.');
+    }
+    return _authenticate(
+      () => (source as GoogleCustomerAuthSource).signInWithGoogle(),
+      canApply,
+    );
+  }
+
   Future<bool> _authenticate(
     Future<CustomerIdentity> Function() operation,
     bool Function()? canApply,
@@ -604,10 +623,37 @@ class LenlabStore extends ChangeNotifier {
         throw const RepositoryException('Danh tính tài khoản không hợp lệ.');
       }
       _activateSession(identity);
+      final source = authSource;
+      if (source is PersistentCustomerAuthSource) {
+        unawaited(
+          (source as PersistentCustomerAuthSource)
+              .saveSession(identity)
+              .catchError((Object _) {}),
+        );
+      }
       return true;
     } catch (_) {
       if (!active()) return false;
       rethrow;
+    }
+  }
+
+  Future<void> restoreSession() async {
+    final source = authSource;
+    if (source is! PersistentCustomerAuthSource || _sessionDisposed || signedIn)
+      return;
+    final request = ++_authRequestVersion;
+    final generation = _sessionGeneration;
+    try {
+      final identity = await (source as PersistentCustomerAuthSource).restore();
+      if (!_sessionDisposed &&
+          request == _authRequestVersion &&
+          generation == _sessionGeneration &&
+          identity != null) {
+        _activateSession(identity);
+      }
+    } catch (_) {
+      // Network or secure storage failure leaves the user signed out.
     }
   }
 
@@ -631,6 +677,14 @@ class LenlabStore extends ChangeNotifier {
     _authRequestVersion++;
     _sessionGeneration++;
     _currentUser = null;
+    final source = authSource;
+    if (source is PersistentCustomerAuthSource) {
+      unawaited(
+        (source as PersistentCustomerAuthSource).clearSession().catchError(
+          (Object _) {},
+        ),
+      );
+    }
     _clearVoucherSession();
     _guestCart = CustomerCartData();
     _clearCheckoutDraft();
@@ -658,6 +712,11 @@ class LenlabStore extends ChangeNotifier {
 
   final List<ProductReview> _productReviews;
   List<ProductReview> get productReviews => List.unmodifiable(_productReviews);
+  void cacheProductReviews(String productId, List<ProductReview> reviews) {
+    _productReviews.removeWhere((r) => r.productId == productId);
+    _productReviews.addAll(reviews);
+  }
+
   ReviewCollection reviewsFor(String productId) =>
       ReviewCollection(productId: productId, reviews: _productReviews);
 
@@ -773,7 +832,7 @@ class LenlabStore extends ChangeNotifier {
         .join()
         .toUpperCase();
     final review = ProductReview(
-      id: 'mock-review-${_productReviews.length + 1}',
+      id: 'local-review-${DateTime.now().microsecondsSinceEpoch}',
       orderId: orderId,
       authorId: authorId,
       productId: productId,
@@ -843,6 +902,13 @@ class LenlabStore extends ChangeNotifier {
 
   List<Order> get orders =>
       signedIn ? _ownedList(_account.orders, (o) => o.ownerId) : const [];
+  void cacheOrder(Order order) {
+    if (order.ownerId != requireCustomer().id)
+      throw const RepositoryException('Đơn hàng không thuộc tài khoản.');
+    _account.orders.removeWhere((o) => o.id == order.id);
+    _account.orders.add(order);
+  }
+
   List<CustomRequest> get customs =>
       signedIn ? _ownedList(_account.customs, (r) => r.ownerId) : const [];
   List<Address> get addresses =>
@@ -900,6 +966,27 @@ class LenlabStore extends ChangeNotifier {
   }
 
   String get coupon => _cartData.coupon;
+  String? _apiVoucherContext;
+  int _apiVoucherDiscount = 0;
+  String get _apiVoucherKey => jsonEncode([
+    userId,
+    sessionGeneration,
+    for (final line in checkoutLines)
+      [line.key, line.quantity, line.product.price],
+  ]);
+  bool get apiVoucherStale =>
+      repository is! MockLenlabRepository &&
+      coupon.isNotEmpty &&
+      _apiVoucherContext != _apiVoucherKey;
+  void applyApiVoucher(String code, int amount) {
+    requireCustomer();
+    if (isSubmittingCod) throw const RepositoryException('Đang đặt đơn.');
+    _cartData.coupon = code;
+    _apiVoucherContext = _apiVoucherKey;
+    _apiVoucherDiscount = amount;
+    notifyListeners();
+  }
+
   set coupon(String value) {
     if (isSubmittingCod) return;
     if (_cartData.coupon != value) _voucherSelectionRevision++;
@@ -917,8 +1004,9 @@ class LenlabStore extends ChangeNotifier {
       List.unmodifiable(cart.where(isCartLineSelected));
   int get checkoutSubtotal =>
       checkoutLines.fold(0, (sum, line) => sum + line.total);
-  int get checkoutDiscount =>
-      coupon == 'LEN50' && checkoutSubtotal >= 50000 ? 50000 : 0;
+  int get checkoutDiscount => repository is MockLenlabRepository
+      ? (coupon == 'LEN50' && checkoutSubtotal >= 50000 ? 50000 : 0)
+      : (coupon.isNotEmpty && !apiVoucherStale ? _apiVoucherDiscount : 0);
 
   void toggleCartLine(CartLine line) {
     if (isSubmittingCod || !cart.contains(line)) return;

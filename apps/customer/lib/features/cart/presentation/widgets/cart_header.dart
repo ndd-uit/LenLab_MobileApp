@@ -5,6 +5,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import '../cart_styles.dart';
+import '../../../../app/customer_scope.dart';
 
 class CartHeader extends StatelessWidget implements PreferredSizeWidget {
   const CartHeader({super.key});
@@ -35,14 +36,17 @@ class CartHeader extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Tùy chọn giỏ hàng',
-                onPressed: () => missingSpec(context, 'Tùy chọn giỏ hàng'),
-                icon: Transform.rotate(
-                  angle: 89.41 * math.pi / 180,
-                  child: cartAsset('imgContainer1', 4, 16),
-                ),
-              ),
+              if (CustomerScope.of(context).repository is MockLenlabRepository)
+                IconButton(
+                  tooltip: 'Tùy chọn giỏ hàng',
+                  onPressed: () => missingSpec(context, 'Tùy chọn giỏ hàng'),
+                  icon: Transform.rotate(
+                    angle: 89.41 * math.pi / 180,
+                    child: cartAsset('imgContainer1', 4, 16),
+                  ),
+                )
+              else
+                const SizedBox(width: 48),
             ],
           ),
         ),

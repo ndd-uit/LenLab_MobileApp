@@ -113,8 +113,8 @@ class _BankTransferPageState extends State<_BankTransferPageContent> {
                     return SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: EmptyPanel(
-                        'Không thể tải thông tin chuyển khoản',
-                        description: 'Vui lòng thử lại.',
+                        store.repository is MockLenlabRepository ? 'Không thể tải thông tin chuyển khoản' : 'Chuyển khoản chưa được kết nối',
+                        description: store.repository is MockLenlabRepository ? 'Vui lòng thử lại.' : 'Chưa có thông tin ngân hàng và đơn hàng để tạo mã chuyển khoản.',
                         action: P2Button(
                           'Thử lại',
                           onPressed: () {

@@ -26,6 +26,13 @@ import '../features/about/presentation/about_page.dart';
 import '../features/reviews/presentation/reviews_page.dart';
 import '../features/comments/presentation/comments_page.dart';
 import '../features/reviews/presentation/post_purchase_review_page.dart';
+import '../features/community/presentation/chat_page.dart';
+import '../features/community/presentation/custom_orders_page.dart';
+import '../features/community/presentation/blog_page.dart';
+import '../features/community/presentation/library_page.dart';
+import '../features/auth/presentation/password_page.dart';
+import '../features/orders/presentation/return_requests_page.dart';
+import '../features/help/presentation/size_guide_page.dart';
 
 class CustomerApp extends StatelessWidget {
   CustomerApp({super.key, LenlabStore? store, this.initialRoute = '/'})
@@ -80,9 +87,24 @@ class CustomerApp extends StatelessWidget {
           '/bank-transfer' => const BankTransferPage(),
           '/orders' => const OrderListPage(),
           '/profile' => const ProfilePage(),
+          '/chat' => const ChatPage(),
+          '/live-support' => const ChatPage(support: true),
+          '/material-estimate' => const MaterialEstimatePage(),
+          '/custom-orders' => const CustomOrdersPage(),
+          '/blogs' => const BlogPage(),
+          '/library' => const LibraryPage(),
+          '/returns' => ReturnRequestsPage(
+            orderId: settings.arguments is String
+                ? settings.arguments as String
+                : null,
+          ),
+          '/forgot-password' => const PasswordPage(),
+          '/change-password' => const PasswordPage(change: true),
           '/addresses' => const AddressBookPage(),
           '/vouchers' => const VoucherPage(),
           '/faq' => const FaqPage(),
+          '/policies' => const FaqPage(),
+          '/size-guide' => const SizeGuidePage(),
           '/about' => const AboutPage(),
           '/reviews' =>
             settings.arguments is String &&
@@ -92,7 +114,9 @@ class CustomerApp extends StatelessWidget {
           '/comments' =>
             settings.arguments is String &&
                     (settings.arguments as String).trim().isNotEmpty
-                ? CommentsPage(productId: settings.arguments as String)
+                ? store.repository is MockLenlabRepository
+                      ? CommentsPage(productId: settings.arguments as String)
+                      : ReviewsPage(productId: settings.arguments as String)
                 : const ProductUnavailablePage(),
           '/write-review' =>
             settings.arguments is String &&

@@ -2,6 +2,8 @@
 
 Ngày: 07/11/2026. Đây là chính sách chọn file, không xác nhận quyền public toàn bộ tài sản dự án.
 
+Cập nhật 01/12/2026 theo yêu cầu đẩy đầy đủ source và gói bàn giao: `lenlab-backend/`, `lenlab-erp/` và `handover-lenlab/` được đưa vào repo. Gói bàn giao gồm Word kỹ thuật được tạo cho dự án và hai JSON API/metadata đã rà soát; không bao gồm DOCX/PDF BA gốc hay báo cáo Git nội bộ. `.env` thật, credentials, dependencies và output build tiếp tục bị loại khỏi Git.
+
 `docs/` mặc định không track. Root `.gitignore` chỉ mở từng đường dẫn Markdown đã rà soát: scope/cleanup, bản đồ code, reports P0/P1, audit/roadmap và backend-design draft. Không dùng ngoại lệ `!docs/**/*.md`; file mới phải được rà soát rồi whitelist tường minh.
 
 - Markdown được chọn không có mẫu key/token phổ biến qua quét heuristic; email demo ở batch 1 thuộc example.com. Proposal vẫn giữ DRAFT/PROPOSED, không được coi là policy đã duyệt.

@@ -8,6 +8,7 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 import 'package:lenlab_customer/features/auth/presentation/auth_validators.dart';
 
 import '../data/address_editor_source.dart';
+import '../data/api_address_source.dart';
 import 'widgets/address_editor_fields.dart';
 
 class AddressEditorPage extends StatelessWidget {
@@ -56,7 +57,11 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
-    source ??= widget.source ?? MockAddressEditorSource(store);
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockAddressEditorSource(store)
+            : ApiAddressSource(store));
     if (store.signedIn) request ??= source!.loadRegions();
   }
 
@@ -172,7 +177,7 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
                         );
                       }
                       final regions = snapshot.data ?? {};
-                      if (regions.isEmpty) {
+                      if (regions.isEmpty && source is! ApiAddressSource) {
                         return _message(
                           'Chưa có dữ liệu tỉnh/thành phố',
                           () => setState(() {
