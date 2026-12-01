@@ -4,6 +4,7 @@ import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import '../data/faq_source.dart';
+import '../data/api_faq_source.dart';
 import 'widgets/faq_item_card.dart';
 import 'widgets/faq_support_card.dart';
 import '../../../app/customer_session_gate.dart';
@@ -45,7 +46,10 @@ class _FaqPageState extends State<_FaqContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     source ??=
-        widget.source ?? MockFaqSource(CustomerScope.of(context).repository);
+        widget.source ??
+        (CustomerScope.of(context).repository is MockLenlabRepository
+            ? MockFaqSource(CustomerScope.of(context).repository)
+            : ApiFaqSource(CustomerScope.of(context)));
     request ??= source!.load();
   }
 

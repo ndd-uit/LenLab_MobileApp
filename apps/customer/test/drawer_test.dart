@@ -4,7 +4,7 @@ import 'package:lenlab_customer/app/customer_app.dart';
 import 'package:lenlab_customer/features/auth/presentation/auth_page.dart';
 import 'package:lenlab_customer/features/profile/presentation/profile_page.dart';
 import 'package:lenlab_customer/shared/navigation/customer_drawer.dart';
-import 'package:lenlab_customer/shared/layout/pending_page.dart';
+import 'package:lenlab_customer/features/help/presentation/faq_page.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
@@ -111,41 +111,40 @@ void main() {
       expect(find.text('Xin chào, B'), findsNothing);
     },
   );
-  testWidgets(
-    'six P2 entries preserve route destinations; terms stay pending',
-    (tester) async {
-      for (final item in [
-        ('Trang chủ', '/'),
-        ('Sản phẩm', '/products'),
-        ('Về chúng tôi', '/about'),
-        ('Hỗ trợ', '/faq'),
-        ('Điều khoản', '/policies'),
-      ]) {
-        await tester.pumpWidget(const SizedBox());
-        await tester.pumpWidget(
-          CustomerApp(
-            store: LenlabStore(
-              repository: MockLenlabRepository(latency: Duration.zero),
-            ),
+  testWidgets('drawer entries preserve routes and policies open shop FAQ', (
+    tester,
+  ) async {
+    for (final item in [
+      ('Trang chủ', '/'),
+      ('Sản phẩm', '/products'),
+      ('Về chúng tôi', '/about'),
+      ('Hỗ trợ', '/faq'),
+      ('Điều khoản', '/policies'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        CustomerApp(
+          store: LenlabStore(
+            repository: MockLenlabRepository(latency: Duration.zero),
           ),
-        );
-        await tester.pumpAndSettle();
-        await open(tester);
-        final target = find.descendant(
-          of: find.byType(CustomerDrawer),
-          matching: find.text(item.$1),
-        );
-        await tester.ensureVisible(target);
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-        final scaffold = find.byType(Scaffold).last;
-        expect(ModalRoute.of(tester.element(scaffold))!.settings.name, item.$2);
-        if (item.$2 == '/policies') {
-          expect(find.byType(PendingPage), findsOneWidget);
-        }
+        ),
+      );
+      await tester.pumpAndSettle();
+      await open(tester);
+      final target = find.descendant(
+        of: find.byType(CustomerDrawer),
+        matching: find.text(item.$1),
+      );
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      final scaffold = find.byType(Scaffold).last;
+      expect(ModalRoute.of(tester.element(scaffold))!.settings.name, item.$2);
+      if (item.$2 == '/policies') {
+        expect(find.byType(FaqPage), findsOneWidget);
       }
-    },
-  );
+    }
+  });
   testWidgets('native back closes drawer before leaving catalog', (
     tester,
   ) async {

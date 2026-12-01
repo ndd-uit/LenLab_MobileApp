@@ -3,10 +3,28 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 
 import '../cart_styles.dart';
+import '../../data/api_cart.dart';
 
 class CartQuantity extends StatelessWidget {
   const CartQuantity({super.key, required this.line});
   final CartLine line;
+  Future<void> change(BuildContext context, int delta) async {
+    final store = CustomerScope.of(context);
+    try {
+      if (store.repository is MockLenlabRepository || !store.signedIn) {
+        store.changeQuantity(line, delta);
+      } else {
+        await ApiCart.of(store).change(line, delta);
+      }
+    } catch (e) {
+      if (context.mounted)
+        toast(
+          context,
+          e is RepositoryException ? e.message : 'Không thể cập nhật giỏ hàng.',
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
@@ -18,9 +36,7 @@ class CartQuantity extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Giảm ${line.product.name}',
-          onPressed: line.quantity > 1
-              ? () => CustomerScope.of(context).changeQuantity(line, -1)
-              : null,
+          onPressed: line.quantity > 1 ? () => change(context, -1) : null,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           icon: cartAsset(
@@ -40,7 +56,7 @@ class CartQuantity extends StatelessWidget {
         IconButton(
           tooltip: 'Tăng ${line.product.name}',
           onPressed: line.quantity < line.product.stock
-              ? () => CustomerScope.of(context).changeQuantity(line, 1)
+              ? () => change(context, 1)
               : null,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 44, height: 44),

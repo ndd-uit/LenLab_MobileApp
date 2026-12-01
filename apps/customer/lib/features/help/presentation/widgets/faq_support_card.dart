@@ -39,7 +39,9 @@ class FaqSupportCard extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 240),
               child: Text(
-                'Đội ngũ hỗ trợ của chúng tôi luôn sẵn sàng giải đáp thắc mắc của bạn 24/7.',
+                CustomerScope.of(context).repository is MockLenlabRepository
+                    ? 'Đội ngũ hỗ trợ của chúng tôi luôn sẵn sàng giải đáp thắc mắc của bạn 24/7.'
+                    : 'Gửi câu hỏi để được nhân viên LENLAB hỗ trợ.',
                 style: TextStyle(fontSize: 14, height: 20 / 14, color: P2.ink),
               ),
             ),
@@ -54,24 +56,27 @@ class FaqSupportCard extends StatelessWidget {
             ),
           const SizedBox(height: 20),
           ElevatedButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (dialog) => SessionBoundOverlay(
-                session: session,
-                builder: (dialog) => AlertDialog(
-                  title: const Text('Liên hệ hỗ trợ'),
-                  content: Text(
-                    '${orderId == null ? '' : 'Đơn hàng: #$orderId\n\n'}Bản dùng thử chưa kết nối hỗ trợ trực tiếp. Nội dung FAQ và thông tin 24/7 là minh họa theo thiết kế; chưa có yêu cầu nào được gửi.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialog),
-                      child: const Text('Đóng'),
+            onPressed: () =>
+                CustomerScope.of(context).repository is! MockLenlabRepository
+                ? Navigator.pushNamed(context, '/live-support')
+                : showDialog<void>(
+                    context: context,
+                    builder: (dialog) => SessionBoundOverlay(
+                      session: session,
+                      builder: (dialog) => AlertDialog(
+                        title: const Text('Liên hệ hỗ trợ'),
+                        content: Text(
+                          '${orderId == null ? '' : 'Đơn hàng: #$orderId\n\n'}Bản dùng thử chưa kết nối hỗ trợ trực tiếp. Nội dung FAQ và thông tin 24/7 là minh họa theo thiết kế; chưa có yêu cầu nào được gửi.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog),
+                            child: const Text('Đóng'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
             style: ElevatedButton.styleFrom(
               backgroundColor: P2.authButton,
               foregroundColor: const Color(0xFF523A30),

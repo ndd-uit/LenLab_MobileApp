@@ -1,8 +1,10 @@
 # LENLAB - Flutter frontend MVP
 
-Customer là app Flutter Mobile cho Android/iOS; Admin là Flutter Web. FE hiện dùng dữ liệu mock trong RAM, chưa tích hợp đầy đủ API và chưa liên thông dữ liệu thực giữa Customer và Admin.
+Customer là Flutter Mobile; Admin là Flutter Web. Hai entrypoint mặc định gọi REST API NestJS và dùng Supabase thông qua backend. Fixtures mock được giữ riêng cho bộ test và chế độ xem thiết kế của Admin (`--dart-define=LENLAB_DEMO=true`).
 
-`lenlab_shared` dùng chung source/model/widgets, **không phải bộ nhớ dùng chung** giữa hai ứng dụng đang chạy. Backend dự kiến NestJS/TypeScript, database Supabase PostgreSQL. Gemini sẽ được gọi qua Backend; không đặt secret hoặc gọi Gemini trực tiếp từ Flutter.
+`lenlab_shared` dùng chung source/model/widgets, **không phải bộ nhớ dùng chung** giữa hai ứng dụng. Backend là NestJS/TypeScript, database Supabase PostgreSQL. Gemini, email và Storage được gọi qua backend; không đặt service role hoặc secret trong Flutter.
+
+Trước khi dùng các chức năng mới, chạy [migration 006](../lenlab-backend/database/006_feature_completion.sql) trong Supabase SQL Editor, sau các migration 001–005. Migration thêm sổ địa chỉ giao dịch, Storage, thư viện file, đổi/trả và hỗ trợ quản trị; không sửa luồng thanh toán.
 
 ## Môi trường
 
@@ -44,7 +46,7 @@ cd apps/admin
 flutter run -d edge
 ```
 
-Dùng `edge` khi có trong `flutter devices`. Thông tin login mock được khai báo tại CustomerAuthSource/MockAdminAuthSource; không dùng credential thật. Customer mới phải qua Đăng ký để tạo identity riêng trong RAM. Xem [Admin README](apps/admin/README.md).
+Dùng `edge` khi có trong `flutter devices`. Admin đăng nhập bằng tài khoản thật có `role=admin` trong bảng `users`. Customer đăng ký qua API hoặc đăng nhập Google. Customer mặc định gọi `http://10.0.2.2:3000/api` (Android emulator); Admin mặc định gọi `http://localhost:3000/api`. Có thể đổi bằng `--dart-define=LENLAB_API_URL=http://<host>:3000/api`. Giữ các `dart-define` Google đang sử dụng khi chạy lại app. Xem [Admin README](apps/admin/README.md).
 
 ## Kiểm tra
 
@@ -69,7 +71,7 @@ Kiểm chứng snapshot ngày 07/11/2026: **789 tests chạy mới PASS** (Share
 
 ```text
 apps/customer/             Flutter Mobile, routes/features và tests
-apps/admin/                Flutter Web, phiên và Source mock Admin riêng
+apps/admin/                Flutter Web quản trị qua API; preview P2 riêng cho test/demo
 packages/lenlab_shared/    Models, Store/Source, widgets và runtime assets/fonts
 scripts/                   Kiểm assets và công cụ bảo trì
 docs/                      Markdown whitelist; bản gốc giữ local
@@ -77,14 +79,14 @@ docs/                      Markdown whitelist; bản gốc giữ local
 
 ## Trạng thái và giới hạn
 
-- Customer có catalog/detail, hồ sơ/avatar/địa chỉ, giỏ selected lines, COD mock, lịch sử/chi tiết đơn, mua lại mở catalog hiện tại và đánh giá sau mua. Guard/ownership client theo user ID không thay authorization Backend.
+- Customer có catalog/detail/biến thể/ảnh, lọc khoảng giá, hồ sơ/avatar, sổ địa chỉ, giỏ selected lines, lịch sử/chi tiết/hủy đơn, đánh giá sau mua, yêu cầu đổi/trả, chatbot và ước tính nguyên liệu, custom kèm ảnh/báo giá, blog mua nhanh và thư viện PDF/video. Backend kiểm tra quyền sở hữu và phân quyền độc lập với UI.
 - Guest xem sản phẩm/sửa giỏ; bắt buộc Auth trước đặt đơn. Không tự merge Guest/account; P0-04 dừng 4A. Không tự chọn hàng khi selection rỗng.
-- Voucher public read và usage riêng, candidate/evaluation/quote kỹ thuật, exit command R1/provider shipping R2 đã có. **COD voucher mới vẫn bị safety gate chặn.** Chưa wiring provider/fixtures demo mặc định hoặc UI bỏ voucher/Payment-COD quote hoàn chỉnh. LEN50/ship legacy chỉ là pricing fixture.
-- Chuyển khoản chỉ preview/copy thông tin mẫu; chưa payment API/đối soát. VNPay chưa tích hợp. COD creation không đồng nghĩa đã thu tiền.
-- Admin chủ yếu đọc mock/tìm/lọc/phân trang; chưa CRUD vận hành, RBAC thật hoặc đồng bộ với Customer. Custom/Chatbot chưa có workflow thực hoàn chỉnh; FAQ tĩnh không phải Gemini.
-- Không phục hồi Blog, sản phẩm/thư viện số, abandoned cart, biên lai hoặc thống kê nâng cao đã loại. Android release còn debug signing, chưa production-ready.
+- Luồng voucher/checkout/thanh toán hiện có do phần tích hợp riêng phụ trách; lượt hoàn thiện chức năng không sửa mã thanh toán.
+- Admin mặc định dùng tài khoản có quyền admin để CRUD sản phẩm/danh mục/biến thể/kho/ảnh/voucher/bài viết/banner/FAQ/tài liệu; xử lý đơn, đổi/trả, báo giá và tiến độ custom; xem lịch sử khách hàng và nhắn hỗ trợ. Thống kê lấy từ database.
+- Gemini cần `GEMINI_API_KEY` và `GEMINI_MODEL` ở backend. Khôi phục mật khẩu cần `RESEND_API_KEY` và `EMAIL_FROM`. Chưa cấu hình dịch vụ thì app báo lỗi rõ, không giả thông báo thành công. Chat nhân viên cập nhật bằng polling 5–6 giây khi mở màn hình.
+- Tài liệu đã mua được cấp quyền theo trạng thái thanh toán do backend hiện có xác nhận; link tải dùng một lần và hết hạn sau 2 phút. File/ảnh mẫu riêng tư nằm trong bucket private. Android release vẫn cần signing và kiểm thử thiết bị trước khi phát hành.
 
-Tham khảo [scope](docs/WORKFLOW-SCOPE.md), [cleanup](docs/FE-SCOPE-CLEANUP.md), [audit](docs/REMAINING-MVP-WORKFLOWS-AUDIT.md), [roadmap](docs/REMAINING-MVP-IMPLEMENTATION-ROADMAP.md), [R2](docs/P1-01-R2.md). Tài liệu lịch sử không mở lại scope; proposal chưa duyệt không là policy.
+Tham khảo [scope lịch sử](docs/WORKFLOW-SCOPE.md), [cleanup](docs/FE-SCOPE-CLEANUP.md), [audit cũ](docs/REMAINING-MVP-WORKFLOWS-AUDIT.md), [roadmap cũ](docs/REMAINING-MVP-IMPLEMENTATION-ROADMAP.md), [R2](docs/P1-01-R2.md). Các ghi chú mock/chưa nối API trong hồ sơ cũ mô tả baseline trước lượt hoàn thiện chức năng theo yêu cầu mới.
 
 ## Assets và phân phối tài liệu
 

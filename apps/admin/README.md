@@ -1,8 +1,10 @@
 # LENLAB Admin - Flutter Web
 
-Admin dùng Flutter Web. Hiện có login/session mock, shell/sidebar, Dashboard cơ bản, danh sách sản phẩm/đơn/khách hàng/đánh giá, chi tiết đơn/khách hàng, form voucher mẫu chỉ đọc, hội thoại/kịch bản chatbot và cấu hình.
+Admin dùng Flutter Web. Entry point mặc định là `LiveAdminApp`: đăng nhập qua backend, chỉ nhận tài khoản `role=admin`, quản lý dữ liệu Supabase qua API. Phiên admin giữ trong bộ nhớ; tải lại trình duyệt cần đăng nhập lại.
 
-Chủ yếu là đọc mock, tìm/lọc/phân trang và loading/empty/error/retry. Nút ghi chưa triển khai vẫn khóa hoặc báo giới hạn; chưa CRUD vận hành, RBAC server hoặc API thật. Blog, sản phẩm số, abandoned cart và thống kê nâng cao đã loại.
+Chức năng vận hành: sản phẩm, danh mục, biến thể, kho, ảnh, voucher, blog/nguyên liệu, banner, FAQ, PDF/video, đánh giá và phản hồi, đơn hàng, yêu cầu đổi/trả, custom/báo giá/tiến độ, khóa khách hàng và chat hỗ trợ. Backend thực thi RBAC và validation. Chạy migration 006 trước khi dùng. Phần thanh toán và hoàn tiền không thay đổi trong lượt này.
+
+Preview P2 cũ được giữ cho widget/golden tests và chỉ chạy thủ công bằng `flutter run -d edge --dart-define=LENLAB_DEMO=true`. Các ghi chú fixture bên dưới áp dụng cho preview này.
 
 ## Setup
 

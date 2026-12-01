@@ -7,6 +7,7 @@ import '../../../app/customer_scope.dart';
 import '../../../app/navigation.dart';
 import '../../../shared/widgets/header_widgets.dart';
 import '../data/review_order_source.dart';
+import '../data/api_review_source.dart';
 import '../data/review_photo_picker.dart';
 import '../data/review_photo_error.dart';
 import '../../../shared/data/local_image_validation.dart';
@@ -121,6 +122,9 @@ class _PostPurchaseReviewPageState
     });
     try {
       final result = await store.submitProductReview(
+        source: store.repository is MockLenlabRepository
+            ? null
+            : ApiPostPurchaseReviewSource(store),
         orderId: widget.orderId,
         productId: productId!,
         rating: rating,

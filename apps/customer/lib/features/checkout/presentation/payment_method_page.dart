@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/app/navigation.dart';
+import '../data/api_checkout.dart';
+import '../../cart/data/api_cart.dart';
 
 import 'widgets/checkout_header.dart';
 import 'widgets/payment_method_footer.dart';
@@ -37,6 +39,57 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   bool submitting = false;
   String? submissionError;
   bool requiresReview = false;
+  bool vnpay = false;
+  String? apiRequestId;
+  String? apiRequestMethod;
+
+  Future<void> submitApi() async {
+    if (submitting) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final method = vnpay ? 'bankTransfer' : 'cod';
+    if (apiRequestMethod != null && apiRequestMethod != method) {
+      setState(() => submissionError = 'Đang chờ xác nhận đơn trước đó; hãy thử lại cùng phương thức.');
+      return;
+    }
+    apiRequestId ??= ApiCheckout.requestId();
+    apiRequestMethod = method;
+    setState(() { submitting = true; submissionError = null; });
+    try {
+      final result = await ApiCheckout(store).submit(apiRequestId!, method);
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      final payment = result['paymentData'];
+      if (method == 'bankTransfer') {
+        final rawUrl = payment is Map ? payment['qrUrl'] as String? : null;
+        final url = rawUrl == null ? null : Uri.tryParse(rawUrl);
+        if (url == null || url.scheme != 'https' || url.host != 'vietqr.app') {
+          setState(() { submitting = false; submissionError = 'Đơn đã tạo nhưng chưa lấy được QR. Bấm thử lại để lấy lại.'; });
+          return;
+        }
+        if (!mounted) return;
+        await showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) => AlertDialog(
+          title: const Text('Chuyển khoản ngân hàng'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Image.network(url.toString(), width: 250, height: 250, errorBuilder: (_, _, _) => const Text('Không tải được QR. Kiểm tra kết nối mạng.')),
+            Text('Ngân hàng: ${payment['bank']}\nSố tài khoản: ${payment['account']}\nChủ tài khoản: ${payment['holder']}\nSố tiền: ${money(payment['amount'] as num)}\nNội dung: ${payment['reference']}'),
+            const SizedBox(height: 12),
+            const Text('Đơn chờ xác nhận. Chỉ chuyển đúng số tiền và nội dung trên.'),
+          ])),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Đóng'))],
+        ));
+      }
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      try { await ApiCart.of(store).load(); } catch (_) { /* The order is already committed. */ }
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      store.coupon = '';
+      store.changed();
+      toast(context, method == 'bankTransfer' ? 'Đã tạo đơn. Thanh toán đang chờ xác nhận.' : 'Đặt đơn thành công.');
+      Navigator.pushNamedAndRemoveUntil(context, '/orders', (route) => route.settings.name == '/');
+    } catch (error) {
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      setState(() { submitting = false; submissionError = error is RepositoryException ? error.message : 'Không thể đặt đơn. Hãy thử lại.'; });
+    }
+  }
 
   Future<void> submitCod(OrderReviewTotals totals) async {
     if (submitting || requiresReview) return;
@@ -223,14 +276,26 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                               title: 'Thanh toán khi nhận hàng',
                               subtitle: 'Thanh toán tiền mặt (COD)',
                               asset: 'imgContainer1',
-                              selected: true,
+                              selected: !vnpay,
                               onSelected: () {
+                                if (apiRequestMethod != null) return;
+                                setState(() => vnpay = false);
                                 store.checkoutPaymentMethod =
                                     CheckoutPaymentMethod.cod;
                               },
                             ),
+                            if (store.repository is! MockLenlabRepository) ...[
+                              const SizedBox(height: 12),
+                              PaymentMethodOption(
+                                title: 'Chuyển khoản QR',
+                                subtitle: 'Quét mã ngân hàng để thanh toán',
+                                asset: 'imgContainer3',
+                                selected: vnpay,
+                                onSelected: () { if (apiRequestMethod == null) setState(() => vnpay = true); },
+                              ),
+                            ],
                             const SizedBox(height: 12),
-                            PaymentMethodOption(
+                            if (store.repository is MockLenlabRepository) PaymentMethodOption(
                               title: 'Chuyển khoản ngân hàng',
                               subtitle: 'Hỗ trợ quét mã QR VietQR',
                               asset: 'imgContainer3',
@@ -257,7 +322,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                                       ? 'cod-review-updated'
                                       : 'cod-retry',
                                 ),
-                                onPressed: requiresReview
+                                onPressed: store.repository is! MockLenlabRepository ? submitApi : requiresReview
                                     ? reviewUpdatedInformation
                                     : () => submitCod(snapshot.data!),
                                 child: Text(
@@ -295,7 +360,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                             snapshot.hasData &&
                             !snapshot.hasError &&
                             snapshot.connectionState == ConnectionState.done
-                        ? () => submitCod(snapshot.data!)
+                        ? () => store.repository is MockLenlabRepository ? submitCod(snapshot.data!) : submitApi()
                         : null,
                   ),
                 ),

@@ -11,6 +11,7 @@ import 'widgets/cart_summary.dart';
 import 'widgets/cart_checkout_button.dart';
 import 'widgets/guest_cart_prompt.dart';
 import '../../checkout/presentation/widgets/checkout_quote_builder.dart';
+import '../data/api_cart.dart';
 
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
@@ -19,6 +20,30 @@ class CartPage extends StatefulWidget {
 }
 
 class _CartPageState extends State<CartPage> {
+  LenlabStore? _loadedStore;
+  int? _loadedGeneration;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = CustomerScope.of(context);
+    if (store.signedIn &&
+        store.repository is! MockLenlabRepository &&
+        (_loadedStore != store ||
+            _loadedGeneration != store.sessionGeneration)) {
+      _loadedStore = store;
+      _loadedGeneration = store.sessionGeneration;
+      ApiCart.of(store).load().catchError((Object error) {
+        if (mounted)
+          toast(
+            context,
+            error is RepositoryException
+                ? error.message
+                : 'Không thể tải giỏ hàng.',
+          );
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);

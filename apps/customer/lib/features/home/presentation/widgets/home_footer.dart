@@ -3,6 +3,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/navigation.dart';
 
 import '../home_styles.dart';
+import '../../../../app/customer_scope.dart';
 
 class HomeFooter extends StatelessWidget {
   const HomeFooter({super.key, this.copyrightYear});
@@ -52,10 +53,7 @@ class HomeFooter extends StatelessWidget {
                 title: 'HỖ TRỢ',
                 links: [
                   ('Chính sách đổi trả', () => go(context, '/policies')),
-                  (
-                    'Hướng dẫn chọn size',
-                    () => missingSpec(context, 'Hướng dẫn chọn size'),
-                  ),
+                  ('Hướng dẫn chọn size', () => go(context, '/size-guide')),
                   ('Bảo mật thông tin', () => go(context, '/policies')),
                 ],
               ),
@@ -69,31 +67,32 @@ class HomeFooter extends StatelessWidget {
           color: Colors.white.withValues(alpha: .05),
         ),
         const SizedBox(height: 32),
-        Row(
-          children: [
-            for (final social in [
-              ('Facebook', 'imgSvg'),
-              ('Instagram', 'imgSvg1'),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: IconButton(
-                  tooltip: social.$1,
-                  onPressed: () => missingSpec(context, 'Kênh ${social.$1}'),
-                  style: IconButton.styleFrom(
-                    backgroundColor: P2.cream,
-                    minimumSize: const Size(44, 44),
-                  ),
-                  icon: P2Asset.node(
-                    '2026:664',
-                    social.$2,
-                    width: 20,
-                    height: 20,
+        if (CustomerScope.of(context).repository is MockLenlabRepository)
+          Row(
+            children: [
+              for (final social in [
+                ('Facebook', 'imgSvg'),
+                ('Instagram', 'imgSvg1'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: IconButton(
+                    tooltip: social.$1,
+                    onPressed: () => missingSpec(context, 'Kênh ${social.$1}'),
+                    style: IconButton.styleFrom(
+                      backgroundColor: P2.cream,
+                      minimumSize: const Size(44, 44),
+                    ),
+                    icon: P2Asset.node(
+                      '2026:664',
+                      social.$2,
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 16),
         Text(
           '© ${copyrightYear ?? DateTime.now().year} LENLAB. All rights reserved.',

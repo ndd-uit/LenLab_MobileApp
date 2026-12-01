@@ -10,6 +10,8 @@ import 'widgets/order_detail_status.dart';
 import 'widgets/order_detail_products.dart';
 import 'widgets/order_detail_information.dart';
 import 'widgets/order_detail_actions.dart';
+import '../data/api_order_source.dart';
+import 'api_order_actions.dart';
 
 class OrderDetailPage extends StatelessWidget {
   const OrderDetailPage({super.key, this.orderId, this.source});
@@ -41,7 +43,13 @@ class _OrderDetailPageState extends State<_OrderDetailPageContent> {
     final store = CustomerScope.of(context);
     source ??=
         widget.source ??
-        MockOrderDetailSource(store.repository, store.orders, session: store);
+        (store.repository is MockLenlabRepository
+            ? MockOrderDetailSource(
+                store.repository,
+                store.orders,
+                session: store,
+              )
+            : ApiOrderDetailSource(ApiOrders(store)));
     if (widget.orderId != null && widget.orderId != loadedId) {
       loadedId = widget.orderId;
       request = source!.load(widget.orderId!);
@@ -112,7 +120,14 @@ class _OrderDetailPageState extends State<_OrderDetailPageContent> {
                 snapshot.connectionState == ConnectionState.done &&
                     !snapshot.hasError &&
                     snapshot.data != null
-                ? OrderDetailActions(order: snapshot.data!)
+                ? CustomerScope.of(context).repository is MockLenlabRepository
+                      ? OrderDetailActions(order: snapshot.data!)
+                      : ApiOrderActions(
+                          order: snapshot.data!,
+                          reload: () => setState(
+                            () => request = source!.load(widget.orderId!),
+                          ),
+                        )
                 : const SizedBox.shrink(),
           ),
   );

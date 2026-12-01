@@ -10,6 +10,7 @@ import 'address_styles.dart';
 import 'widgets/address_field.dart';
 import 'widgets/address_select.dart';
 import 'widgets/checkout_header.dart';
+import '../../address_book/data/api_address_source.dart';
 
 class AddressPage extends StatelessWidget {
   const AddressPage({super.key, this.source, this.returnToReview = false});
@@ -49,7 +50,10 @@ class _AddressPageState extends State<_AddressPageContent> {
       return;
     }
     source =
-        widget.source ?? MockCheckoutAddressSource(CustomerScope.of(context));
+        widget.source ??
+        (CustomerScope.of(context).repository is MockLenlabRepository
+            ? MockCheckoutAddressSource(CustomerScope.of(context))
+            : ApiCheckoutAddressSource(CustomerScope.of(context)));
     name.text = CustomerScope.of(context).profile.name;
     phone.text = CustomerScope.of(context).profile.phone;
     request = source!.load();

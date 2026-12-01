@@ -69,6 +69,29 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  Future<void> google() async {
+    if (busy) return;
+    final store = CustomerScope.of(context);
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final applied = await store.signInWithGoogle(canApply: () => mounted);
+      if (!mounted || !applied) return;
+      toast(context, 'Đăng nhập Google thành công.');
+      if (widget.returnIntent case final intent?) {
+        intent.complete(context, store);
+      } else {
+        home(context);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => !widget.register
       ? LoginLayout(
@@ -80,8 +103,8 @@ class _AuthPageState extends State<AuthPage> {
           error: error,
           onTogglePassword: () => setState(() => hidden = !hidden),
           onSubmit: submit,
-          onForgot: () => missingSpec(context, 'Quên mật khẩu'),
-          onGoogle: () => missingSpec(context, 'Đăng nhập Google'),
+          onForgot: () => Navigator.pushNamed(context, '/forgot-password'),
+          onGoogle: google,
           onRegister: () => Navigator.pushReplacementNamed(
             context,
             '/register',
@@ -99,7 +122,7 @@ class _AuthPageState extends State<AuthPage> {
           error: error,
           onTogglePassword: () => setState(() => hidden = !hidden),
           onSubmit: submit,
-          onGoogle: () => missingSpec(context, 'Đăng nhập Google'),
+          onGoogle: google,
           onLogin: () => Navigator.pushReplacementNamed(
             context,
             '/login',

@@ -20,6 +20,12 @@ class AuthReturnIntent {
     '/addresses',
     '/write-review',
     '/support',
+    '/chat',
+    '/live-support',
+    '/custom-orders',
+    '/library',
+    '/returns',
+    '/change-password',
   };
   static const checkoutRoutes = {
     '/checkout',
