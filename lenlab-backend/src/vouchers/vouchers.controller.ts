@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiProperty, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsString, Min } from 'class-validator';
+import { IsNotEmpty, IsInt, IsString, Min } from 'class-validator';
 import { Public } from '../common/decorators/public.decorator.js';
 import { VouchersService } from './vouchers.service.js';
 
@@ -11,7 +11,7 @@ export class ValidateVoucherDto {
   code!: string;
 
   @ApiProperty({ example: 350000, description: 'Tạm tính tiền hàng' })
-  @IsNumber()
+  @IsInt()
   @Min(0)
   subtotal!: number;
 }

@@ -34,12 +34,14 @@ export class AdminService {
     }
     const { data: order, error: readError } = await this.supabase.client
       .from('orders')
-      .select('status')
+      .select('status, payment_method, payment_status')
       .eq('id', orderId)
       .maybeSingle();
     if (readError)
       throw new ServiceUnavailableException('Không kiểm tra được đơn hàng');
     if (!order) throw new NotFoundException();
+    if (order.payment_method === PaymentMethod.BANK_TRANSFER && order.payment_status !== 'confirmed')
+      throw new BadRequestException('Cần xác nhận chuyển khoản trước khi xử lý đơn');
     const transitions: Record<string, string[]> = {
       pending: ['processing'],
       confirmed: ['processing', 'shipping'],

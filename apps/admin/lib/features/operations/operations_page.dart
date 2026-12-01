@@ -204,7 +204,7 @@ class _OperationsPageState extends State<OperationsPage> {
             Text(
               '${item['products']?['name'] ?? 'Sản phẩm'} · ${item['variant']} × ${item['quantity']} · ${money(item['unit_price'] as num)}',
             ),
-          if (next != null)
+          if (next != null && (row['payment_method'] != 'bankTransfer' || row['payment_status'] == 'confirmed'))
             FilledButton(
               onPressed: () => action(
                 () => widget.api.request(

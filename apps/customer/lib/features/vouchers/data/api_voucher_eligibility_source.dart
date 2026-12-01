@@ -46,11 +46,16 @@ class ApiVoucherEligibilitySource implements VoucherEligibilitySource {
       if (result['isValid'] != true) {
         return VoucherEvaluation(status: VoucherEligibilityStatus.ineligible, reason: 'API_INELIGIBLE', contextKey: context.key);
       }
+      final discount = result['discount'];
+      if (discount is! num || !discount.isFinite || discount != discount.truncate() ||
+          discount < 0 || discount > context.subtotal) {
+        throw const RepositoryException('Số tiền giảm giá không hợp lệ.');
+      }
       final voucher = result['voucher'];
       validatedCode = voucher is Map && voucher['code'] is String ? voucher['code'] as String : resolvedCode;
       final id = voucher is Map ? voucher['id'] as String? : campaignId;
       return VoucherEvaluation(status: VoucherEligibilityStatus.needsContext, reason: 'CHECKOUT_NOT_CONNECTED', contextKey: context.key,
-        campaignId: id, itemsDiscountVnd: (result['discount'] as num?)?.round() ?? 0);
+        campaignId: id, itemsDiscountVnd: discount.toInt());
     } on TimeoutException {
       throw const RepositoryException('Kết nối quá thời gian.');
     } on http.ClientException {

@@ -30,7 +30,9 @@ Hệ thống Backend REST API phục vụ cho ứng dụng Mobile Thương mại
 
 Sau khi clone repo, mở terminal tại `lenlab-backend`, chạy `npm ci`, tạo `.env` local từ [file mẫu](.env.example) rồi điền cấu hình riêng. Dùng `USE_MOCK_DATA=false` để đọc Supabase thật. Backend và ERP được gom vào cùng repo Flutter; không cần clone thêm một thư mục Flutter bên cạnh backend.
 
-Database mới cần schema nền rồi các migration theo thứ tự 001–007. Database đã có dữ liệu chỉ chạy phần còn thiếu sau khi đối chiếu; không tự chạy lại seed/import catalog khi khởi động. Xem [bản bàn giao](../handover-lenlab/README.md) để biết các giới hạn và phần cần kiểm thử.
+Áp dụng [008_checkout_guards.sql](database/008_checkout_guards.sql) trước khi chạy bản API mới. Migration cập nhật cả hai hàm checkout và chặn chuyển trạng thái giao hàng khi chuyển khoản chưa được xác nhận.
+
+Database mới cần schema nền rồi các migration theo thứ tự 001–008. Database đã có dữ liệu chỉ chạy phần còn thiếu sau khi đối chiếu; không tự chạy lại seed/import catalog khi khởi động. Xem [bản bàn giao](../handover-lenlab/README.md) để biết các giới hạn và phần cần kiểm thử.
 
 ### 1. Khởi động ở chế độ Development (Hot Reload)
 Mở PowerShell hoặc Terminal tại thư mục `lenlab-backend`:

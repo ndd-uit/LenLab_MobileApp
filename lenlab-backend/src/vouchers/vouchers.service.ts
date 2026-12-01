@@ -30,7 +30,8 @@ export class VouchersService {
     const { data: vouchers, error } = await this.supabase.client
       .from('vouchers')
       .select('*')
-      .eq('status', 'active');
+      .eq('status', 'active')
+      .eq('publication', 'public');
 
     if (error) throw new ServiceUnavailableException('Không thể tải mã giảm giá');
     return vouchers ?? [];
@@ -64,8 +65,15 @@ export class VouchersService {
 
     const value = Number(voucher.discount_value ?? voucher.discountValue ?? 0);
     const type = voucher.discount_type ?? voucher.discountType;
-    let discount = type === 'percent' ? subtotal * value / 100 : value;
-    if (voucher.max_discount != null) discount = Math.min(discount, Number(voucher.max_discount));
+    if (!['fixed', 'percent'].includes(type) || !Number.isSafeInteger(subtotal) || subtotal < 0 ||
+        !Number.isFinite(value) || value < 0 || (voucher.max_discount != null && Number(voucher.max_discount) < 0)) {
+      return { isValid: false, reason: 'Loại hoặc cấu hình voucher chưa hỗ trợ', discount: 0 };
+    }
+    // NUMERIC(12,2): keep the percentage in hundredths until rounding to whole VND.
+    const hundredths = BigInt(Math.round(value * 100));
+    const amount = type === 'percent' ? BigInt(subtotal) * hundredths : hundredths * 100n;
+    let discount = Number((amount + 5000n) / 10000n);
+    if (voucher.max_discount != null) discount = Math.min(discount, Math.round(Number(voucher.max_discount)));
     return {
       isValid: true,
       voucher,

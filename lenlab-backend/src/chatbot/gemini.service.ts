@@ -7,7 +7,7 @@ export class GeminiService {
   constructor(private readonly config: ConfigService) {}
   private model(json = false) {
     const key = this.config.get<string>('GEMINI_API_KEY');
-    if (!key || key === 'YOUR_GEMINI_API_KEY')
+    if (!key?.trim())
       throw new ServiceUnavailableException(
         'Trợ lý AI chưa được cấu hình. Bạn có thể liên hệ nhân viên hỗ trợ.',
       );

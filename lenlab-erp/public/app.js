@@ -605,7 +605,8 @@ async function orderDetail(id) {
   const v = modal("Chi tiết đơn hàng", "Đang tải…");
   const o = await api(`/admin/erp/orders/${id}`);
   if (v !== dialogVersion) return;
-  const next = {
+  const awaitingTransfer = o.payment_method === "bankTransfer" && o.payment_status !== "confirmed";
+  const next = awaitingTransfer ? null : {
     pending: "processing",
     confirmed: "processing",
     processing: "shipping",

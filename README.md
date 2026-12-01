@@ -4,7 +4,7 @@ Branch này chứa toàn bộ source Flutter, backend NestJS, web ERP và tài l
 
 ## Backend, ERP và tài liệu bàn giao
 
-Backend: [hướng dẫn](lenlab-backend/README.md), [cấu hình mẫu](lenlab-backend/.env.example), [SQL](lenlab-backend/database/). Tạo `.env` local từ file mẫu và nhận key riêng từ chủ dự án. Với Supabase đã có dữ liệu, chỉ chạy migration còn thiếu theo thứ tự 001–007; không chạy lại schema/seed hoặc script nhập catalog tự động.
+Backend: [hướng dẫn](lenlab-backend/README.md), [cấu hình mẫu](lenlab-backend/.env.example), [SQL](lenlab-backend/database/). Tạo `.env` local từ file mẫu và nhận key riêng từ chủ dự án. Với Supabase đã có dữ liệu, chỉ chạy migration còn thiếu theo thứ tự 001–008; không chạy lại schema/seed hoặc script nhập catalog tự động.
 
 ```powershell
 # Từ root repo
