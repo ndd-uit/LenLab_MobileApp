@@ -1,10 +1,34 @@
-# LENLAB - Flutter frontend MVP
+# LENLAB - Flutter, Backend và ERP
+
+Branch này chứa toàn bộ source Flutter, backend NestJS, web ERP và tài liệu bàn giao. Sau khi clone, các thư mục `lenlab-backend/`, `lenlab-erp/`, `apps/` và `packages/` cùng nằm trong root repo; không cần tạo thêm thư mục `LenLab_MobileApp` lồng bên trong.
+
+## Backend, ERP và tài liệu bàn giao
+
+Backend: [hướng dẫn](lenlab-backend/README.md), [cấu hình mẫu](lenlab-backend/.env.example), [SQL](lenlab-backend/database/). Tạo `.env` local từ file mẫu và nhận key riêng từ chủ dự án. Với Supabase đã có dữ liệu, chỉ chạy migration còn thiếu theo thứ tự 001–007; không chạy lại schema/seed hoặc script nhập catalog tự động.
+
+```powershell
+# Từ root repo
+cd lenlab-backend
+npm ci
+Copy-Item .env.example .env
+# Điền .env bằng cấu hình của môi trường cần dùng.
+npm run build
+npm run start:prod
+
+# Terminal riêng, từ root repo
+cd lenlab-erp
+npm start
+```
+
+Swagger: <http://localhost:3000/api/docs>. ERP: <http://localhost:4173>, dùng tài khoản `role=admin`; xem [ERP README](lenlab-erp/README.md). Tạo admin mới bằng `npm run admin:create` tại backend sau khi cấu hình database.
+
+[Tài liệu bàn giao và hướng dẫn đọc](handover-lenlab/README.md) có bản Word, danh mục 90 API và metadata quản trị. Không commit `.env`, khóa dịch vụ, dữ liệu xuất từ database, `node_modules` hoặc output build. Luồng thanh toán được giữ nguyên; file mẫu chỉ liệt kê tên cấu hình cần nhận riêng.
 
 Customer là Flutter Mobile; Admin là Flutter Web. Hai entrypoint mặc định gọi REST API NestJS và dùng Supabase thông qua backend. Fixtures mock được giữ riêng cho bộ test và chế độ xem thiết kế của Admin (`--dart-define=LENLAB_DEMO=true`).
 
 `lenlab_shared` dùng chung source/model/widgets, **không phải bộ nhớ dùng chung** giữa hai ứng dụng. Backend là NestJS/TypeScript, database Supabase PostgreSQL. Gemini, email và Storage được gọi qua backend; không đặt service role hoặc secret trong Flutter.
 
-Trước khi dùng các chức năng mới, chạy [migration 006](../lenlab-backend/database/006_feature_completion.sql) trong Supabase SQL Editor, sau các migration 001–005. Migration thêm sổ địa chỉ giao dịch, Storage, thư viện file, đổi/trả và hỗ trợ quản trị; không sửa luồng thanh toán.
+Trước khi dùng các chức năng mới, chạy [migration 006](lenlab-backend/database/006_feature_completion.sql) trong Supabase SQL Editor, sau các migration 001–005. Migration thêm sổ địa chỉ giao dịch, Storage, thư viện file, đổi/trả và hỗ trợ quản trị; không sửa luồng thanh toán. ERP cần thêm [migration 007](lenlab-backend/database/007_erp.sql).
 
 ## Môi trường
 
@@ -73,6 +97,9 @@ Kiểm chứng snapshot ngày 07/11/2026: **789 tests chạy mới PASS** (Share
 apps/customer/             Flutter Mobile, routes/features và tests
 apps/admin/                Flutter Web quản trị qua API; preview P2 riêng cho test/demo
 packages/lenlab_shared/    Models, Store/Source, widgets và runtime assets/fonts
+lenlab-backend/            NestJS API, SQL migrations, scripts và tests
+lenlab-erp/                Web quản trị riêng, dùng API cùng backend
+handover-lenlab/           Word bàn giao, API inventory và admin metadata
 scripts/                   Kiểm assets và công cụ bảo trì
 docs/                      Markdown whitelist; bản gốc giữ local
 ```

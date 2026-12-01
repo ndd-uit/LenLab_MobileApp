@@ -1,0 +1,445 @@
+{
+  "returns": {
+    "label": "Yêu cầu đổi/trả",
+    "table": "return_requests",
+    "noCreate": true,
+    "noDelete": true,
+    "fields": {
+      "status": {
+        "label": "Trạng thái",
+        "type": "text",
+        "required": true,
+        "choices": [
+          "reviewing",
+          "accepted",
+          "rejected",
+          "completed"
+        ]
+      },
+      "admin_note": {
+        "label": "Phản hồi cho khách",
+        "type": "long"
+      }
+    }
+  },
+  "products": {
+    "label": "Sản phẩm",
+    "table": "products",
+    "fields": {
+      "name": {
+        "label": "Tên sản phẩm",
+        "type": "text",
+        "required": true
+      },
+      "category_id": {
+        "label": "Danh mục",
+        "type": "reference",
+        "reference": "categories",
+        "required": true
+      },
+      "price": {
+        "label": "Giá bán",
+        "type": "number",
+        "required": true
+      },
+      "old_price": {
+        "label": "Giá cũ",
+        "type": "number",
+        "required": false
+      },
+      "description": {
+        "label": "Mô tả",
+        "type": "long"
+      },
+      "detail": {
+        "label": "Thông tin chi tiết",
+        "type": "long"
+      },
+      "type": {
+        "label": "Loại",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "physical",
+          "digital"
+        ]
+      },
+      "status": {
+        "label": "Hiển thị",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "active",
+          "hidden"
+        ]
+      },
+      "stock": {
+        "label": "Tồn biến thể Tiêu chuẩn",
+        "type": "number",
+        "required": false
+      },
+      "sku": {
+        "label": "SKU Tiêu chuẩn",
+        "type": "text",
+        "required": false
+      },
+      "cover_url": {
+        "label": "Ảnh chính",
+        "type": "image"
+      }
+    }
+  },
+  "categories": {
+    "label": "Danh mục",
+    "table": "categories",
+    "fields": {
+      "name": {
+        "label": "Tên danh mục",
+        "type": "text",
+        "required": true
+      },
+      "slug": {
+        "label": "Đường dẫn",
+        "type": "text",
+        "required": false
+      },
+      "status": {
+        "label": "Trạng thái",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "active",
+          "hidden"
+        ]
+      },
+      "parent_id": {
+        "label": "Danh mục cha",
+        "type": "reference",
+        "reference": "categories",
+        "required": false
+      },
+      "image": {
+        "label": "Ảnh",
+        "type": "image"
+      }
+    }
+  },
+  "variants": {
+    "label": "Biến thể và kho",
+    "table": "product_variants",
+    "fields": {
+      "product_id": {
+        "label": "Sản phẩm",
+        "type": "reference",
+        "reference": "products",
+        "required": true
+      },
+      "name": {
+        "label": "Tên biến thể",
+        "type": "text",
+        "required": true
+      },
+      "sku": {
+        "label": "SKU",
+        "type": "text",
+        "required": true
+      },
+      "price": {
+        "label": "Giá biến thể",
+        "type": "number",
+        "required": true
+      },
+      "stock": {
+        "label": "Tồn kho",
+        "type": "number",
+        "required": true
+      },
+      "color": {
+        "label": "Màu sắc",
+        "type": "text",
+        "required": false
+      },
+      "size": {
+        "label": "Kích thước",
+        "type": "text",
+        "required": false
+      }
+    }
+  },
+  "images": {
+    "label": "Ảnh sản phẩm",
+    "table": "product_images",
+    "fields": {
+      "product_id": {
+        "label": "Sản phẩm",
+        "type": "reference",
+        "reference": "products",
+        "required": true
+      },
+      "url": {
+        "label": "Ảnh",
+        "type": "image",
+        "required": true
+      },
+      "is_primary": {
+        "label": "Ảnh chính",
+        "type": "boolean"
+      },
+      "sort_order": {
+        "label": "Thứ tự",
+        "type": "number",
+        "required": false
+      }
+    }
+  },
+  "vouchers": {
+    "label": "Voucher",
+    "table": "vouchers",
+    "fields": {
+      "code": {
+        "label": "Mã giảm giá",
+        "type": "text",
+        "required": true
+      },
+      "title": {
+        "label": "Tên chương trình",
+        "type": "text",
+        "required": false
+      },
+      "description": {
+        "label": "Mô tả",
+        "type": "long"
+      },
+      "discount_type": {
+        "label": "Loại giảm",
+        "type": "text",
+        "required": true,
+        "choices": [
+          "fixed",
+          "percent"
+        ]
+      },
+      "discount_value": {
+        "label": "Mức giảm",
+        "type": "number",
+        "required": true
+      },
+      "max_discount": {
+        "label": "Giảm tối đa",
+        "type": "number",
+        "required": false
+      },
+      "min_order_amount": {
+        "label": "Đơn tối thiểu",
+        "type": "number",
+        "required": false
+      },
+      "usage_limit": {
+        "label": "Tổng lượt dùng",
+        "type": "number",
+        "required": true
+      },
+      "start_date": {
+        "label": "Bắt đầu",
+        "type": "date",
+        "required": true
+      },
+      "end_date": {
+        "label": "Kết thúc",
+        "type": "date",
+        "required": true
+      },
+      "status": {
+        "label": "Trạng thái",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "active",
+          "inactive"
+        ]
+      },
+      "publication": {
+        "label": "Công bố",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "public",
+          "draft"
+        ]
+      },
+      "campaign_kind": {
+        "label": "Loại chương trình",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "fixed",
+          "percentage"
+        ]
+      },
+      "is_new": {
+        "label": "Nhãn mới",
+        "type": "boolean"
+      }
+    }
+  },
+  "reviews": {
+    "label": "Đánh giá",
+    "table": "reviews",
+    "noCreate": true,
+    "noDelete": true,
+    "fields": {
+      "admin_reply": {
+        "label": "Phản hồi của shop",
+        "type": "long"
+      }
+    }
+  },
+  "blogs": {
+    "label": "Bài viết",
+    "table": "blogs",
+    "fields": {
+      "title": {
+        "label": "Tiêu đề",
+        "type": "text",
+        "required": true
+      },
+      "slug": {
+        "label": "Đường dẫn",
+        "type": "text",
+        "required": false
+      },
+      "content": {
+        "label": "Nội dung",
+        "type": "long",
+        "required": true
+      },
+      "thumbnail": {
+        "label": "Ảnh bìa",
+        "type": "image"
+      },
+      "status": {
+        "label": "Trạng thái",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "published",
+          "draft"
+        ]
+      }
+    }
+  },
+  "blog-products": {
+    "label": "Nguyên liệu trong bài",
+    "table": "blog_products",
+    "fields": {
+      "blog_id": {
+        "label": "Bài viết",
+        "type": "reference",
+        "reference": "blogs",
+        "required": true
+      },
+      "product_id": {
+        "label": "Sản phẩm",
+        "type": "reference",
+        "reference": "products",
+        "required": true
+      }
+    }
+  },
+  "files": {
+    "label": "Tài liệu sản phẩm số",
+    "table": "digital_product_files",
+    "fields": {
+      "product_id": {
+        "label": "Sản phẩm",
+        "type": "reference",
+        "reference": "products",
+        "required": true
+      },
+      "file_name": {
+        "label": "Tên tài liệu",
+        "type": "text",
+        "required": true
+      },
+      "file_type": {
+        "label": "Loại tệp",
+        "type": "text",
+        "required": true,
+        "choices": [
+          "pdf",
+          "video"
+        ]
+      },
+      "storage_path": {
+        "label": "Tệp PDF hoặc video",
+        "type": "file",
+        "required": true
+      }
+    }
+  },
+  "faq": {
+    "label": "Câu hỏi cho chatbot",
+    "table": "faq_items",
+    "fields": {
+      "question": {
+        "label": "Câu hỏi",
+        "type": "text",
+        "required": true
+      },
+      "answer": {
+        "label": "Câu trả lời",
+        "type": "long",
+        "required": true
+      },
+      "keywords": {
+        "label": "Từ khóa, cách nhau bằng dấu phẩy",
+        "type": "list"
+      },
+      "category": {
+        "label": "Nhóm",
+        "type": "text",
+        "required": false,
+        "choices": [
+          "products",
+          "orders",
+          "payments",
+          "shipping"
+        ]
+      },
+      "is_active": {
+        "label": "Kích hoạt",
+        "type": "boolean"
+      }
+    }
+  },
+  "banners": {
+    "label": "Banner",
+    "table": "banners",
+    "fields": {
+      "title": {
+        "label": "Tiêu đề",
+        "type": "text",
+        "required": true
+      },
+      "image": {
+        "label": "Ảnh",
+        "type": "image",
+        "required": true
+      },
+      "link": {
+        "label": "Đích trong app, ví dụ /products",
+        "type": "text",
+        "required": false
+      },
+      "is_active": {
+        "label": "Hiển thị",
+        "type": "boolean"
+      },
+      "sort_order": {
+        "label": "Thứ tự",
+        "type": "number",
+        "required": false
+      }
+    }
+  }
+}

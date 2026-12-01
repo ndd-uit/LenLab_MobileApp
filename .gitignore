@@ -79,6 +79,9 @@ credentials.json
 # Local outputs and backups
 coverage/
 node_modules/
+dist/
+*.tsbuildinfo
+.preview*.png
 .pub-cache/
 .pub/
 *.log
