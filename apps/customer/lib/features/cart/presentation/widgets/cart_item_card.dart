@@ -1,6 +1,9 @@
 import 'package:lenlab_customer/shared/widgets/selection_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
+
+import '../../data/api_cart.dart';
+
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/app/navigation.dart';
 
@@ -108,9 +111,28 @@ class CartItemCard extends StatelessWidget {
                         maxHeight: 44,
                         child: IconButton(
                           tooltip: 'Xóa ${line.product.name}',
-                          onPressed: () {
-                            store.removeFromCart(line);
-                            toast(context, 'Đã xóa sản phẩm khỏi giỏ hàng.');
+                          onPressed: () async {
+                            try {
+                              if (store.repository is MockLenlabRepository ||
+                                  !store.signedIn) {
+                                store.removeFromCart(line);
+                              } else {
+                                await ApiCart.of(store).remove(line);
+                              }
+                              if (context.mounted)
+                                toast(
+                                  context,
+                                  'Đã xóa sản phẩm khỏi giỏ hàng.',
+                                );
+                            } catch (e) {
+                              if (context.mounted)
+                                toast(
+                                  context,
+                                  e is RepositoryException
+                                      ? e.message
+                                      : 'Không thể xóa sản phẩm.',
+                                );
+                            }
                           },
                           icon: cartAsset('imgContainer2', 13.333, 15),
                         ),

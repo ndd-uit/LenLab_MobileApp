@@ -1,3 +1,4 @@
+import '../data/api_order_source.dart';
 import '../../../app/customer_session_gate.dart';
 
 import 'package:flutter/material.dart';
@@ -37,8 +38,34 @@ class _OrderListPageState extends State<_OrderListPageContent> {
     final store = CustomerScope.of(context);
     source ??=
         widget.source ??
-        MockOrderListSource(store.repository, store.orders, session: store);
-    request ??= source!.load();
+        (store.repository is MockLenlabRepository ? MockOrderListSource(store.repository, store.orders, session: store) : ApiOrderListSource(ApiOrders(store)));
+    request ??= loadOwned();
+  }
+
+  Future<List<Order>> loadOwned({OrderState? state}) {
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    return source!.load(state: state).then((orders) {
+      store.requireSession(actor);
+      if (orders.any((o) => o.ownerId != actor.userId)) {
+        throw const RepositoryException(
+          'Dữ liệu đơn hàng không thuộc tài khoản hiện tại.',
+        );
+      }
+      return List<Order>.unmodifiable(orders);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _OrderListPageContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.source != widget.source) {
+      final store = CustomerScope.of(context);
+      source =
+          widget.source ??
+          (store.repository is MockLenlabRepository ? MockOrderListSource(store.repository, store.orders, session: store) : ApiOrderListSource(ApiOrders(store)));
+      request = loadOwned(state: selected);
+    }
   }
 
   @override
@@ -48,7 +75,8 @@ class _OrderListPageState extends State<_OrderListPageContent> {
   }
 
   Future<void> reload() async {
-    final next = source!.load(state: selected);
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final next = loadOwned(state: selected);
     setState(() {
       request = next;
     });
@@ -61,17 +89,22 @@ class _OrderListPageState extends State<_OrderListPageContent> {
   }
 
   void select(OrderState? state) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (state == selected) return;
     setState(() {
       selected = state;
-      request = source!.load(state: state);
+      request = loadOwned(state: state);
     });
     if (scroll.hasClients) scroll.jumpTo(0);
   }
 
   Future<void> details(Order order) async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    if (!store.signedIn || order.ownerId != actor.userId) return;
     await Navigator.pushNamed(context, '/order-detail', arguments: order.id);
-    if (mounted) await reload();
+    if (mounted && store.isCurrentSession(actor)) await reload();
   }
 
   @override

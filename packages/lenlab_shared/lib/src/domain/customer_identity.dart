@@ -1,12 +1,14 @@
-/// Mock identity, not a token or proof of backend authorization.
+/// Identity and optional in-memory API credential for the current session.
 class CustomerIdentity {
   const CustomerIdentity({
     required this.id,
     required this.name,
     this.email = '',
     this.phone = '',
+    this.accessToken,
   });
   final String id, name, email, phone;
+  final String? accessToken;
 }
 
 /// Identifies one local session, including a Guest session.

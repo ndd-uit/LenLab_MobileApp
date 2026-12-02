@@ -62,7 +62,7 @@ class _AdminChatbotPageState extends State<AdminChatbotPage> {
           ),
           const SizedBox(height: 24),
           conversationText(
-            'Nội dung trả lời và điều hướng trước khi chuyển đến nhân viên.',
+            'Kịch bản mẫu chỉ đọc; chưa hỗ trợ chỉnh sửa, lưu hoặc kết nối chatbot.',
           ),
           const SizedBox(height: 24),
           FutureBuilder<AdminChatbotScenario?>(

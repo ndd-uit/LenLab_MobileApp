@@ -109,12 +109,10 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                             ),
                             const SizedBox(height: 16),
                             AuthField(
-                              label: 'Email hoặc số điện thoại',
-                              hint: 'Email hoặc số điện thoại',
+                              label: 'Email',
+                              hint: 'Email',
                               controller: widget.identity,
-                              validator: (v) => (v ?? '').contains('@')
-                                  ? emailValidator(v)
-                                  : phoneValidator(v),
+                              validator: emailValidator,
                               letterSpacing: 0,
                               p2Validation: true,
                               autofillHints: const [AutofillHints.username],

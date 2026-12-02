@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../review_styles.dart';
+import '../../../../app/customer_scope.dart';
 
 class ReviewCard extends StatelessWidget {
   const ReviewCard({super.key, required this.review, this.last = false});
@@ -31,13 +32,22 @@ class ReviewCard extends StatelessWidget {
             children: [
               if (review.avatar != null)
                 ClipOval(
-                  child: P2Asset.node(
-                    review.assetNode,
-                    review.avatar!,
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                  ),
+                  child: review.avatar!.startsWith('https://')
+                      ? Image.network(
+                          review.avatar!,
+                          width: 40,
+                          height: 40,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.person_outline),
+                        )
+                      : P2Asset.node(
+                          review.assetNode,
+                          review.avatar!,
+                          width: 40,
+                          height: 40,
+                          fit: BoxFit.cover,
+                        ),
                 )
               else
                 Container(
@@ -150,13 +160,22 @@ class ReviewCard extends StatelessWidget {
                   ),
                 for (final photo in review.photos)
                   ClipOval(
-                    child: P2Asset.node(
-                      review.assetNode,
-                      photo,
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
-                    ),
+                    child: photo.startsWith('https://')
+                        ? Image.network(
+                            photo,
+                            width: 80,
+                            height: 80,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.broken_image_outlined),
+                          )
+                        : P2Asset.node(
+                            review.assetNode,
+                            photo,
+                            width: 80,
+                            height: 80,
+                            fit: BoxFit.cover,
+                          ),
                   ),
               ],
             ),
@@ -167,33 +186,34 @@ class ReviewCard extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              InkWell(
-                onTap: () => reviewNotice(
-                  context,
-                  'Chưa gửi lượt hữu ích trong bản dùng thử.',
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      reviewAsset('imgContainer3', 14, 13.333),
-                      const SizedBox(width: 6),
-                      Text(
-                        review.helpful == null
-                            ? 'Hữu ích'
-                            : 'Hữu ích (${review.helpful})',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 16 / 12,
-                          fontWeight: FontWeight.w500,
-                          color: reviewText,
+              if (CustomerScope.of(context).repository is MockLenlabRepository)
+                InkWell(
+                  onTap: () => reviewNotice(
+                    context,
+                    'Chưa gửi lượt hữu ích trong bản dùng thử.',
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        reviewAsset('imgContainer3', 14, 13.333),
+                        const SizedBox(width: 6),
+                        Text(
+                          review.helpful == null
+                              ? 'Hữu ích'
+                              : 'Hữu ích (${review.helpful})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            height: 16 / 12,
+                            fontWeight: FontWeight.w500,
+                            color: reviewText,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
               if (review.purchased) ...[
                 const Text(
                   '|',
@@ -220,6 +240,16 @@ class ReviewCard extends StatelessWidget {
               ],
             ],
           ),
+          if (review.adminReply?.trim().isNotEmpty ?? false)
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: P2.rose,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text('LENLAB phản hồi:\n${review.adminReply}'),
+            ),
         ],
       ),
     );

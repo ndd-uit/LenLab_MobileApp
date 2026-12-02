@@ -7,6 +7,17 @@ String money(num value) {
   return '${digits.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}đ';
 }
 
+class ProductVariant {
+  const ProductVariant({
+    required this.name,
+    required this.price,
+    required this.stock,
+    this.sku = '',
+  });
+  final String name, sku;
+  final int price, stock;
+}
+
 class Product {
   Product({
     required this.id,
@@ -21,6 +32,9 @@ class Product {
     this.description = '',
     this.detail = '',
     this.rating = 4.9,
+    this.variants = const [],
+    this.images = const [],
+    this.type = 'physical',
   });
 
   /// Detached display/pricing snapshot; catalog changes must be reviewed.
@@ -38,8 +52,14 @@ class Product {
         description: product.description,
         detail: product.detail,
         rating: product.rating,
+        variants: product.variants,
+        images: product.images,
+        type: product.type,
       );
   final String id;
+  final List<ProductVariant> variants;
+  final List<String> images;
+  final String type;
   String name;
   int price;
   final String image;
@@ -66,6 +86,7 @@ class CartLine {
 
 class Address {
   const Address({
+    this.id,
     this.ownerId,
     this.name = 'Nguyễn Văn A',
     this.phone = '0901234567',
@@ -77,10 +98,12 @@ class Address {
   });
   final String name, phone, city, district, ward, street;
   final String? ownerId;
+  final String? id;
   final bool isDefault;
   Address ownedBy(String owner) => ownerId == owner
       ? this
       : Address(
+          id: id,
           ownerId: owner,
           name: name,
           phone: phone,
@@ -90,7 +113,12 @@ class Address {
           street: street,
           isDefault: isDefault,
         );
-  String get full => '$street, $ward, $district, $city';
+  String get full => [
+    street,
+    ward,
+    district,
+    city,
+  ].where((part) => part.trim().isNotEmpty).join(', ');
 }
 
 enum PaymentState { cod, pending, pendingConfirmation, confirmed, failed }
@@ -133,12 +161,17 @@ class Order {
     this.note = '',
     this.deliveryEstimate,
     this.createdAt,
+    this.couponCode,
   });
   final String id;
   final String? ownerId;
   final List<CartLine> lines;
   final String? deliveryEstimate;
   final DateTime? createdAt;
+
+  /// Legacy checkout snapshot only. Null for no code or unknown old fixtures;
+  /// never inferred from a discount amount or used as a live pricing rule.
+  final String? couponCode;
   final Address address;
   OrderState state;
   PaymentState payment;

@@ -38,7 +38,7 @@ class AdminApp extends StatefulWidget {
 }
 
 class _AdminAppState extends State<AdminApp> {
-  late final ordersSource = widget.ordersSource ?? MockAdminOrdersSource();
+  late final ordersSource = widget.ordersSource ?? session.orders;
   late final customersSource =
       widget.customersSource ?? MockAdminCustomersSource();
   late final session =

@@ -148,6 +148,7 @@ class WaitingCod implements CodOrderSource {
       discount: draft.discount,
       shipping: draft.shipping,
       note: draft.note,
+      couponCode: draft.coupon.isEmpty ? null : draft.coupon,
     ),
   );
 }

@@ -5,6 +5,8 @@ import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import '../data/voucher_source.dart';
+import '../data/api_voucher_source.dart';
+import '../data/api_voucher_eligibility_source.dart';
 import '../data/voucher_eligibility_source.dart';
 import 'widgets/voucher_card.dart';
 import 'widgets/voucher_button.dart';
@@ -58,7 +60,11 @@ class _VoucherPageState extends State<_VoucherPageContent> {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
     session ??= store.captureSession();
-    source ??= widget.source ?? MockVoucherSource(store);
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockVoucherSource(store)
+            : ApiVoucherSource(store));
     request ??= source!.load();
   }
 
@@ -96,6 +102,14 @@ class _VoucherPageState extends State<_VoucherPageContent> {
 
   Future<void> choose(WalletVoucher voucher) async {
     if (!canAct || voucher.status != WalletVoucherStatus.available) return;
+    final store = CustomerScope.of(context);
+    if (store.repository is MockLenlabRepository &&
+        widget.eligibilitySource == null) {
+      // Design fixtures select intent only; live vouchers use the API below.
+      store.selectVoucherCandidate(voucher.id, session: session!);
+      backToCart();
+      return;
+    }
     await evaluate(campaignId: voucher.id, returnToCart: true);
   }
 
@@ -107,15 +121,37 @@ class _VoucherPageState extends State<_VoucherPageContent> {
     if (!canAct) return;
     final store = CustomerScope.of(context);
     try {
+      final apiSource =
+          store.repository is! MockLenlabRepository &&
+              widget.eligibilitySource == null
+          ? ApiVoucherEligibilitySource(store)
+          : null;
       final result = await store.evaluateVoucher(
-        widget.eligibilitySource ?? MockVoucherEligibilitySource(store),
+        widget.eligibilitySource ??
+            apiSource ??
+            MockVoucherEligibilitySource(store),
         campaignId: campaignId,
         code: code,
         canApply: () => canAct,
       );
       if (!mounted || !canAct || result == null) return;
+      if (apiSource?.validatedCode != null &&
+          result.reason == 'CHECKOUT_NOT_CONNECTED') {
+        store.applyApiVoucher(
+          apiSource!.validatedCode!,
+          result.itemsDiscountVnd,
+        );
+        toast(
+          context,
+          'Đã chọn mã, dự kiến giảm ${money(result.itemsDiscountVnd)}.',
+        );
+        if (returnToCart) backToCart();
+        return;
+      }
       toast(context, evaluationMessage(result));
-      if (returnToCart) backToCart();
+      if (returnToCart && apiSource == null) {
+        backToCart();
+      }
     } catch (_) {
       if (mounted && canAct) {
         toast(context, 'Không thể kiểm tra voucher. Vui lòng thử lại.');
@@ -124,6 +160,9 @@ class _VoucherPageState extends State<_VoucherPageContent> {
   }
 
   String evaluationMessage(VoucherEvaluation result) {
+    if (result.reason == 'CHECKOUT_NOT_CONNECTED') {
+      return 'Mã hợp lệ, dự kiến giảm ${money(result.itemsDiscountVnd)}. Chưa thể áp dụng vào đơn hàng vì checkout chưa kết nối.';
+    }
     if (result.status == VoucherEligibilityStatus.eligible ||
         result.reason == 'AUTH_REQUIRED') {
       final preview =
@@ -132,7 +171,7 @@ class _VoucherPageState extends State<_VoucherPageContent> {
       final remaining = result.remainingShippingVnd == null
           ? ''
           : ' Phí ship còn trả ${money(result.remainingShippingVnd!)}.';
-      return '$preview$remaining ${result.reason == 'AUTH_REQUIRED' ? 'Đăng nhập để kiểm tra điều kiện cá nhân.' : 'Chưa đồng bộ tổng tiền đặt đơn (V04).'}';
+      return '$preview$remaining ${result.reason == 'AUTH_REQUIRED' ? 'Đăng nhập để kiểm tra điều kiện cá nhân.' : 'Chưa hỗ trợ đặt đơn với voucher mới.'}';
     }
     return switch (result.reason) {
       'EMPTY_SELECTION' => 'Chọn sản phẩm trong giỏ để kiểm tra voucher.',
@@ -183,8 +222,78 @@ class _VoucherPageState extends State<_VoucherPageContent> {
     }
   }
 
+  void exitVoucher(VoucherExitIntent intent) {
+    if (!canAct) return;
+    final store = CustomerScope.of(context);
+    try {
+      final changed = store.exitVoucher(intent);
+      FocusScope.of(context).unfocus();
+      if (changed) toast(context, 'Đã bỏ lựa chọn voucher.');
+      backToCart();
+    } on RepositoryException catch (error) {
+      // A stale rendered target must never clear a newer selection/coupon.
+      if (canAct) toast(context, error.message);
+    }
+  }
+
+  Widget exitAction(LenlabStore store) {
+    // Capture exactly the target displayed by this build, never at tap time.
+    final intent = VoucherExitIntent(
+      session: session!,
+      expectedSelectionRevision: store.voucherSelectionRevision,
+      expectedCampaignId: store.voucherExitCampaignId,
+      expectedLegacyCouponCode: store.coupon.isEmpty ? null : store.coupon,
+    );
+    final legacy = intent.expectedLegacyCouponCode;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          key: const ValueKey('voucher-exit'),
+          onPressed: store.signedIn && !store.isSubmittingCod
+              ? () => exitVoucher(intent)
+              : null,
+          style: TextButton.styleFrom(
+            foregroundColor: P2.brown,
+            backgroundColor: P2.cream,
+            minimumSize: const Size(0, 56),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            textStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
+              fontSize: 14,
+              height: 20 / 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Không dùng voucher', textAlign: TextAlign.center),
+              if (legacy != null)
+                Text(
+                  'Bỏ mã $legacy đang áp dụng',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                  ),
+                )
+              else if (intent.expectedCampaignId != null)
+                const Text(
+                  'Bỏ lựa chọn voucher hiện tại',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final store = CustomerScope.of(context);
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -206,6 +315,10 @@ class _VoucherPageState extends State<_VoucherPageContent> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
+                  if (store.isEvaluatingVoucher)
+                    const LinearProgressIndicator(
+                      semanticsLabel: 'Đang kiểm tra voucher',
+                    ),
                   Container(
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
@@ -257,6 +370,7 @@ class _VoucherPageState extends State<_VoucherPageContent> {
                         style: const TextStyle(color: Color(0xFF7A2929)),
                       ),
                     ),
+                  exitAction(CustomerScope.of(context)),
                 ],
               ),
             ),
@@ -286,19 +400,18 @@ class _VoucherPageState extends State<_VoucherPageContent> {
                   }
                   return LayoutBuilder(
                     builder: (context, constraints) {
-                      final layout = VoucherCardLayout.measure(
-                        vouchers,
-                        constraints.maxWidth - 32,
-                        MediaQuery.textScalerOf(context),
-                        Directionality.of(context),
-                      );
                       return ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
                         itemCount: vouchers.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 16),
                         itemBuilder: (_, index) => VoucherCard(
                           voucher: vouchers[index],
-                          layout: layout,
+                          layout: VoucherCardLayout.measure(
+                            vouchers[index],
+                            constraints.maxWidth - 32,
+                            MediaQuery.textScalerOf(context),
+                            Directionality.of(context),
+                          ),
                           onUse: () => choose(vouchers[index]),
                           onCopy: () => copy(vouchers[index]),
                         ),

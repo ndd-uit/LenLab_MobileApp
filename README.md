@@ -1,8 +1,34 @@
-# LENLAB - Flutter frontend MVP
+# LENLAB - Flutter, Backend và ERP
 
-Customer là app Flutter Mobile cho Android/iOS; Admin là Flutter Web. FE hiện dùng dữ liệu mock trong RAM, chưa tích hợp đầy đủ API và chưa liên thông dữ liệu thực giữa Customer và Admin.
+Branch này chứa toàn bộ source Flutter, backend NestJS, web ERP và tài liệu bàn giao. Sau khi clone, các thư mục `lenlab-backend/`, `lenlab-erp/`, `apps/` và `packages/` cùng nằm trong root repo; không cần tạo thêm thư mục `LenLab_MobileApp` lồng bên trong.
 
-`lenlab_shared` dùng chung source/model/widgets, **không phải bộ nhớ dùng chung** giữa hai ứng dụng đang chạy. Backend dự kiến NestJS/TypeScript, database Supabase PostgreSQL. Gemini sẽ được gọi qua Backend; không đặt secret hoặc gọi Gemini trực tiếp từ Flutter.
+## Backend, ERP và tài liệu bàn giao
+
+Backend: [hướng dẫn](lenlab-backend/README.md), [cấu hình mẫu](lenlab-backend/.env.example), [SQL](lenlab-backend/database/). Tạo `.env` local từ file mẫu và nhận key riêng từ chủ dự án. Với Supabase đã có dữ liệu, chỉ chạy migration còn thiếu theo thứ tự 001–009; không chạy lại schema/seed hoặc script nhập catalog tự động.
+
+```powershell
+# Từ root repo
+cd lenlab-backend
+npm ci
+Copy-Item .env.example .env
+# Điền .env bằng cấu hình của môi trường cần dùng.
+npm run build
+npm run start:prod
+
+# Terminal riêng, từ root repo
+cd lenlab-erp
+npm start
+```
+
+Swagger: <http://localhost:3000/api/docs>. ERP: <http://localhost:4173>, dùng tài khoản `role=admin`; xem [ERP README](lenlab-erp/README.md). Tạo admin mới bằng `npm run admin:create` tại backend sau khi cấu hình database.
+
+[Tài liệu bàn giao](handover-lenlab/README.md) ghi lại API và metadata quản trị của bản bàn giao ban đầu. Xem Swagger từ backend đang chạy để biết các route còn được đăng ký. Không commit `.env`, khóa dịch vụ, dữ liệu xuất từ database, `node_modules` hoặc output build.
+
+Customer là Flutter Mobile; Admin là Flutter Web. Hai entrypoint mặc định gọi REST API NestJS và dùng Supabase thông qua backend. Fixtures mock được giữ riêng cho bộ test và chế độ xem thiết kế của Admin (`--dart-define=LENLAB_DEMO=true`).
+
+`lenlab_shared` dùng chung source/model/widgets, **không phải bộ nhớ dùng chung** giữa hai ứng dụng. Backend là NestJS/TypeScript, database Supabase PostgreSQL. Gemini, email và Storage được gọi qua backend; không đặt service role hoặc secret trong Flutter.
+
+Trước khi dùng các chức năng mới, chạy [migration 006](lenlab-backend/database/006_feature_completion.sql) trong Supabase SQL Editor, sau các migration 001–005. Migration thêm sổ địa chỉ giao dịch, Storage, thư viện file, đổi/trả và hỗ trợ quản trị; không sửa luồng thanh toán. ERP cần thêm [migration 007](lenlab-backend/database/007_erp.sql).
 
 ## Môi trường
 
@@ -44,7 +70,7 @@ cd apps/admin
 flutter run -d edge
 ```
 
-Dùng `edge` khi có trong `flutter devices`. Thông tin login mock được khai báo tại CustomerAuthSource/MockAdminAuthSource; không dùng credential thật. Customer mới phải qua Đăng ký để tạo identity riêng trong RAM. Xem [Admin README](apps/admin/README.md).
+Dùng `edge` khi có trong `flutter devices`. Admin đăng nhập bằng tài khoản thật có `role=admin` trong bảng `users`. Customer đăng ký qua API hoặc đăng nhập Google. Customer mặc định gọi `http://10.0.2.2:3000/api` (Android emulator); Admin mặc định gọi `http://localhost:3000/api`. Có thể đổi bằng `--dart-define=LENLAB_API_URL=http://<host>:3000/api`. Giữ các `dart-define` Google đang sử dụng khi chạy lại app. Xem [Admin README](apps/admin/README.md).
 
 ## Kiểm tra
 
@@ -69,22 +95,25 @@ Kiểm chứng snapshot ngày 07/11/2026: **789 tests chạy mới PASS** (Share
 
 ```text
 apps/customer/             Flutter Mobile, routes/features và tests
-apps/admin/                Flutter Web, phiên và Source mock Admin riêng
+apps/admin/                Flutter Web quản trị qua API; preview P2 riêng cho test/demo
 packages/lenlab_shared/    Models, Store/Source, widgets và runtime assets/fonts
+lenlab-backend/            NestJS API, SQL migrations, scripts và tests
+lenlab-erp/                Web quản trị riêng, dùng API cùng backend
+handover-lenlab/           API inventory và admin metadata
 scripts/                   Kiểm assets và công cụ bảo trì
 docs/                      Markdown whitelist; bản gốc giữ local
 ```
 
 ## Trạng thái và giới hạn
 
-- Customer có catalog/detail, hồ sơ/avatar/địa chỉ, giỏ selected lines, COD mock, lịch sử/chi tiết đơn, mua lại mở catalog hiện tại và đánh giá sau mua. Guard/ownership client theo user ID không thay authorization Backend.
+- Customer có catalog sản phẩm vật lý, biến thể, ảnh, lọc theo giá, hồ sơ, sổ địa chỉ, checkout theo dòng được chọn, lịch sử và chi tiết đơn, đánh giá sau mua, chatbot, ước tính nguyên liệu và đặt hàng theo mẫu. Backend kiểm tra quyền và quyền sở hữu dữ liệu.
 - Guest xem sản phẩm/sửa giỏ; bắt buộc Auth trước đặt đơn. Không tự merge Guest/account; P0-04 dừng 4A. Không tự chọn hàng khi selection rỗng.
-- Voucher public read và usage riêng, candidate/evaluation/quote kỹ thuật, exit command R1/provider shipping R2 đã có. **COD voucher mới vẫn bị safety gate chặn.** Chưa wiring provider/fixtures demo mặc định hoặc UI bỏ voucher/Payment-COD quote hoàn chỉnh. LEN50/ship legacy chỉ là pricing fixture.
-- Chuyển khoản chỉ preview/copy thông tin mẫu; chưa payment API/đối soát. VNPay chưa tích hợp. COD creation không đồng nghĩa đã thu tiền.
-- Admin chủ yếu đọc mock/tìm/lọc/phân trang; chưa CRUD vận hành, RBAC thật hoặc đồng bộ với Customer. Custom/Chatbot chưa có workflow thực hoàn chỉnh; FAQ tĩnh không phải Gemini.
-- Không phục hồi Blog, sản phẩm/thư viện số, abandoned cart, biên lai hoặc thống kê nâng cao đã loại. Android release còn debug signing, chưa production-ready.
+- Checkout hỗ trợ COD và chuyển khoản VietQR. Admin chỉ tiếp nhận đơn chuyển khoản sau khi thanh toán đã được xác nhận. Xem [FE-01](docs/FE-01.md), [FE-03](docs/FE-03.md) và [FE-04](docs/FE-04.md) để đối chiếu các luồng FE mock trước khi tích hợp.
+- Admin dùng tài khoản có quyền quản trị để quản lý sản phẩm vật lý, danh mục, biến thể, tồn kho, ảnh, voucher và FAQ. Admin xử lý đơn, báo giá và tiến độ đơn theo mẫu, xem lịch sử khách hàng và nhắn hỗ trợ. Thống kê lấy từ database.
+- Gemini cần `GEMINI_API_KEY` và `GEMINI_MODEL` ở backend. Khôi phục mật khẩu cần `RESEND_API_KEY` và `EMAIL_FROM`. Chưa cấu hình dịch vụ thì app báo lỗi rõ, không giả thông báo thành công. Chat nhân viên cập nhật bằng polling 5–6 giây khi mở màn hình.
+- Ảnh mẫu của đơn theo yêu cầu nằm trong bucket private. Android release vẫn cần signing và kiểm thử thiết bị trước khi phát hành.
 
-Tham khảo [scope](docs/WORKFLOW-SCOPE.md), [cleanup](docs/FE-SCOPE-CLEANUP.md), [audit](docs/REMAINING-MVP-WORKFLOWS-AUDIT.md), [roadmap](docs/REMAINING-MVP-IMPLEMENTATION-ROADMAP.md), [R2](docs/P1-01-R2.md). Tài liệu lịch sử không mở lại scope; proposal chưa duyệt không là policy.
+Tham khảo [scope lịch sử](docs/WORKFLOW-SCOPE.md), [cleanup](docs/FE-SCOPE-CLEANUP.md), [audit cũ](docs/REMAINING-MVP-WORKFLOWS-AUDIT.md), [roadmap cũ](docs/REMAINING-MVP-IMPLEMENTATION-ROADMAP.md), [R2](docs/P1-01-R2.md). Các ghi chú mock/chưa nối API trong hồ sơ cũ mô tả baseline trước lượt hoàn thiện chức năng theo yêu cầu mới.
 
 ## Assets và phân phối tài liệu
 

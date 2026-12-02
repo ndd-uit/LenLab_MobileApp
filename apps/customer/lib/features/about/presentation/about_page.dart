@@ -23,7 +23,10 @@ class _AboutPageState extends State<AboutPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     source ??=
-        widget.source ?? MockAboutSource(CustomerScope.of(context).repository);
+        widget.source ??
+        (CustomerScope.of(context).repository is MockLenlabRepository
+            ? MockAboutSource(CustomerScope.of(context).repository)
+            : BrandAboutSource());
     request ??= source!.load();
   }
 

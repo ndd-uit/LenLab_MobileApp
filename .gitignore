@@ -26,6 +26,9 @@ build/
 !/docs/P0-04-CART-BUSINESS-RULES.md
 !/docs/P1-01-R1.md
 !/docs/P1-01-R2.md
+!/docs/P1-01-R3.md
+!/docs/P1-01-R4.md
+!/docs/P1-01-R5.md
 !/docs/P1-01-V01.md
 !/docs/P1-01-V02A.md
 !/docs/P1-01-V02B-PROPOSAL.md
@@ -79,6 +82,9 @@ credentials.json
 # Local outputs and backups
 coverage/
 node_modules/
+dist/
+*.tsbuildinfo
+.preview*.png
 .pub-cache/
 .pub/
 *.log
@@ -100,3 +106,8 @@ Thumbs.db
 /GIT-01.md
 /GIT-02-03.md
 /GIT-READINESS.md
+
+!/docs/FE-01.md
+!/docs/FE-02.md
+!/docs/FE-03.md
+!/docs/FE-04.md

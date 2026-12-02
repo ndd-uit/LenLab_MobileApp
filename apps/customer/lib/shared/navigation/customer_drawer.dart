@@ -111,6 +111,34 @@ class CustomerDrawer extends StatelessWidget {
                                   node: node,
                                 ),
                               ],
+                              if (store.repository is! MockLenlabRepository)
+                                for (final item in <(String, String, IconData)>[
+                                  (
+                                    'Trợ lý LENLAB',
+                                    '/chat',
+                                    Icons.chat_bubble_outline,
+                                  ),
+                                  (
+                                    'Đặt theo mẫu',
+                                    '/custom-orders',
+                                    Icons.design_services_outlined,
+                                  ),
+                                  (
+                                    'Tính nguyên liệu',
+                                    '/material-estimate',
+                                    Icons.calculate_outlined,
+                                  ),
+                                  (
+                                    'Nhắn nhân viên',
+                                    '/live-support',
+                                    Icons.support_agent,
+                                  ),
+                                ])
+                                  ListTile(
+                                    leading: Icon(item.$3),
+                                    title: Text(item.$1),
+                                    onTap: () => open(item.$2),
+                                  ),
                             ],
                           ),
                         ),

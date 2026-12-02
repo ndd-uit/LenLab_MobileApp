@@ -141,10 +141,10 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
                                 child: FilledButton.icon(
                                   onPressed: null,
                                   style: FilledButton.styleFrom(
-                                    disabledBackgroundColor: customerAccent,
-                                    disabledForegroundColor: const Color(
-                                      0xFF523A30,
-                                    ),
+                                    disabledBackgroundColor:
+                                        adminDisabledBackground,
+                                    disabledForegroundColor:
+                                        adminDisabledForeground,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(8),
                                     ),
@@ -235,14 +235,9 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: customerDetailAsset('imgContainer10', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              customerDetailAsset('imgContainer10', 17.96, 17.955),
             ),
             TextButton.icon(
               onPressed: () => backToAdminCustomers(context),

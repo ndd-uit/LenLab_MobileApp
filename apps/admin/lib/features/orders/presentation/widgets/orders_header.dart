@@ -38,7 +38,7 @@ class OrdersHeader extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Quản lý và theo dõi trạng thái các đơn hàng.',
+                    'Mở Chi tiết để cập nhật trạng thái. Chưa hỗ trợ tạo đơn trực tiếp.',
                     style: TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
@@ -55,22 +55,17 @@ class OrdersHeader extends StatelessWidget {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: orderAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              orderAsset('imgContainer9', 17.96, 17.955),
             ),
             Tooltip(
-              message: 'Tạo đơn hàng chưa triển khai trong bản chỉ đọc',
+              message: 'Chưa hỗ trợ tạo đơn trực tiếp từ Admin',
               child: FilledButton.icon(
                 onPressed: null,
                 style: FilledButton.styleFrom(
-                  disabledBackgroundColor: orderAccent,
-                  disabledForegroundColor: const Color(0xFF523A30),
+                  disabledBackgroundColor: adminDisabledBackground,
+                  disabledForegroundColor: adminDisabledForeground,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,

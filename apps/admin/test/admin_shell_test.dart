@@ -177,16 +177,14 @@ void main() {
       final theme = Theme.of(tester.element(find.byType(AdminShell)))
           .brightness;
       for (final finder in [
-        find.text('Tìm kiếm sản phẩm, đơn hàng...'),
-        find.byTooltip('Thông báo'),
-        find.byTooltip('Đổi giao diện'),
+        find.text('Tìm kiếm toàn hệ thống chưa hỗ trợ'),
+        find.byTooltip('Thông báo chưa hỗ trợ'),
+        find.byTooltip('Đổi giao diện chưa hỗ trợ'),
       ]) {
         await tester.tap(finder);
         await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
         expect(find.byType(TextField), findsNothing);
-        await tester.tap(find.text('Đóng'));
-        await tester.pumpAndSettle();
         expect(
           tester.widget<AdminShell>(find.byType(AdminShell)).destination,
           AdminDestination.dashboard,

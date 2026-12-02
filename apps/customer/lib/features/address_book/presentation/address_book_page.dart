@@ -9,6 +9,7 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import '../data/address_book_source.dart';
 import '../data/address_book_actions.dart';
+import '../data/api_address_source.dart';
 import 'widgets/address_book_card.dart';
 import 'address_editor_page.dart';
 
@@ -43,8 +44,16 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
-    source ??= widget.source ?? MockAddressBookSource(store);
-    actions = widget.actions ?? MockAddressBookActions(store);
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockAddressBookSource(store)
+            : ApiAddressSource(store));
+    actions =
+        widget.actions ??
+        (store.repository is MockLenlabRepository
+            ? MockAddressBookActions(store)
+            : ApiAddressSource(store));
     if (store.signedIn) request ??= source!.load();
   }
 

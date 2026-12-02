@@ -276,7 +276,8 @@ void main() {
           lessThanOrEqualTo(tester.getRect(find.byType(CouponFooter)).top),
         );
         expect(tester.getRect(create), before);
-        expect(find.byType(TextField), findsNothing);
+        expect(find.byType(TextField), findsNWidgets(7));
+        expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
         if (width < 960) {
           await tester.tap(find.byTooltip('Mở menu quản trị'));
           await tester.pumpAndSettle();

@@ -31,26 +31,30 @@ class AdminAccessPage extends StatelessWidget {
   final String path;
   @override
   Widget build(BuildContext context) {
-    if (!AdminScope.of(context).signedIn) return const AdminLoginPage();
+    final session = AdminScope.of(context);
+    if (!session.signedIn) return const AdminLoginPage();
     final uri = Uri.tryParse(path);
     final detail = uri?.path == '/orders/detail';
     final customerDetail = uri?.path == '/customers/detail';
-    return AdminShell(
-      destination: detail
-          ? AdminDestination.orders
-          : customerDetail
-          ? AdminDestination.customers
-          : AdminDestination.fromPath(path == '/login' ? '/' : path),
-      ordersSource: ordersSource,
-      orderDetail: detail,
-      orderId: uri?.queryParameters['id'],
-      customersSource: customersSource,
-      customerDetail: customerDetail,
-      customerId: uri?.queryParameters['id'],
-      conversationsSource: conversationsSource,
-      chatbotSource: chatbotSource,
-      percentageCouponSource: percentageCouponSource,
-      fixedCouponSource: fixedCouponSource,
+    return KeyedSubtree(
+      key: ValueKey((session.user?.id, session.generation)),
+      child: AdminShell(
+        destination: detail
+            ? AdminDestination.orders
+            : customerDetail
+            ? AdminDestination.customers
+            : AdminDestination.fromPath(path == '/login' ? '/' : path),
+        ordersSource: ordersSource,
+        orderDetail: detail,
+        orderId: uri?.queryParameters['id'],
+        customersSource: customersSource,
+        customerDetail: customerDetail,
+        customerId: uri?.queryParameters['id'],
+        conversationsSource: conversationsSource,
+        chatbotSource: chatbotSource,
+        percentageCouponSource: percentageCouponSource,
+        fixedCouponSource: fixedCouponSource,
+      ),
     );
   }
 }

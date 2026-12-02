@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
+import '../../../app/customer_scope.dart';
+
 class DrawerFooter extends StatelessWidget {
   const DrawerFooter({
     super.key,
@@ -63,7 +65,8 @@ class DrawerFooter extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-          ] else ...[
+          ] else if (CustomerScope.of(context).repository
+              is MockLenlabRepository) ...[
             const Text(
               'Kết nối với chúng tôi',
               style: TextStyle(

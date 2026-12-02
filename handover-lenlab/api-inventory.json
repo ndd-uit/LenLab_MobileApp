@@ -1,0 +1,722 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/",
+    "access": "public",
+    "status": "200",
+    "handler": "getHello",
+    "source": "src/app.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/addresses",
+    "access": "JWT",
+    "status": "200",
+    "handler": "findAll",
+    "source": "src/addresses/addresses.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/addresses",
+    "access": "JWT",
+    "status": "201",
+    "handler": "create",
+    "source": "src/addresses/addresses.controller.ts"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/addresses/:id",
+    "access": "JWT",
+    "status": "200",
+    "handler": "delete",
+    "source": "src/addresses/addresses.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/addresses/:id",
+    "access": "JWT",
+    "status": "200",
+    "handler": "update",
+    "source": "src/addresses/addresses.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/addresses/:id/default",
+    "access": "JWT",
+    "status": "200",
+    "handler": "setDefault",
+    "source": "src/addresses/addresses.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/dashboard",
+    "access": "admin",
+    "status": "200",
+    "handler": "getDashboard",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/audit",
+    "access": "admin",
+    "status": "200",
+    "handler": "audit",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/cases",
+    "access": "admin",
+    "status": "200",
+    "handler": "cases",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/customers",
+    "access": "admin",
+    "status": "200",
+    "handler": "customers",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/customers/:id",
+    "access": "admin",
+    "status": "200",
+    "handler": "customer",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/inventory",
+    "access": "admin",
+    "status": "200",
+    "handler": "inventory",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/erp/inventory/:id/adjust",
+    "access": "admin",
+    "status": "201",
+    "handler": "adjust",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/media",
+    "access": "admin",
+    "status": "200",
+    "handler": "media",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/movements",
+    "access": "admin",
+    "status": "200",
+    "handler": "movements",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/erp/notes/:id/resolve",
+    "access": "admin",
+    "status": "200",
+    "handler": "resolve",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/notes/:type/:id",
+    "access": "admin",
+    "status": "200",
+    "handler": "notes",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/erp/notes/:type/:id",
+    "access": "admin",
+    "status": "201",
+    "handler": "note",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/orders",
+    "access": "admin",
+    "status": "200",
+    "handler": "orders",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/orders/:id",
+    "access": "admin",
+    "status": "200",
+    "handler": "order",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/erp/orders/:id/status",
+    "access": "admin",
+    "status": "200",
+    "handler": "advance",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/erp/revenue",
+    "access": "admin",
+    "status": "200",
+    "handler": "revenue",
+    "source": "src/admin/erp.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/manage/:resource",
+    "access": "admin",
+    "status": "200",
+    "handler": "list",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/manage/:resource",
+    "access": "admin",
+    "status": "201",
+    "handler": "create",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/admin/manage/:resource/:id",
+    "access": "admin",
+    "status": "200",
+    "handler": "remove",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/manage/:resource/:id",
+    "access": "admin",
+    "status": "200",
+    "handler": "update",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/manage/customs",
+    "access": "admin",
+    "status": "200",
+    "handler": "customs",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/manage/customs/:id/progress",
+    "access": "admin",
+    "status": "200",
+    "handler": "progress",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/manage/metadata",
+    "access": "admin",
+    "status": "200",
+    "handler": "metadata",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/manage/support/:userId",
+    "access": "admin",
+    "status": "200",
+    "handler": "history",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/manage/support/:userId",
+    "access": "admin",
+    "status": "201",
+    "handler": "send",
+    "source": "src/admin/catalog.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/orders",
+    "access": "admin",
+    "status": "200",
+    "handler": "getAllOrders",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/orders/:id/confirm-payment",
+    "access": "admin",
+    "status": "200",
+    "handler": "confirmBankTransfer",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/orders/:id/status",
+    "access": "admin",
+    "status": "200",
+    "handler": "updateOrderStatus",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users",
+    "access": "admin",
+    "status": "200",
+    "handler": "getAllUsers",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users/:id/chat-history",
+    "access": "admin",
+    "status": "200",
+    "handler": "userChat",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/admin/users/:id/orders",
+    "access": "admin",
+    "status": "200",
+    "handler": "userOrders",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/users/:id/status",
+    "access": "admin",
+    "status": "200",
+    "handler": "toggleUserStatus",
+    "source": "src/admin/admin.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/change-password",
+    "access": "JWT",
+    "status": "200",
+    "handler": "change",
+    "source": "src/auth/auth.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/forgot-password",
+    "access": "public",
+    "status": "200",
+    "handler": "forgotPassword",
+    "source": "src/auth/auth.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/google",
+    "access": "public",
+    "status": "200",
+    "handler": "google",
+    "source": "src/auth/auth.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "access": "public",
+    "status": "200",
+    "handler": "login",
+    "source": "src/auth/auth.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/register",
+    "access": "public",
+    "status": "201",
+    "handler": "register",
+    "source": "src/auth/auth.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/auth/reset-password",
+    "access": "public",
+    "status": "200",
+    "handler": "reset",
+    "source": "src/auth/auth.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/blogs",
+    "access": "public",
+    "status": "200",
+    "handler": "findAll",
+    "source": "src/blogs/blogs.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/blogs/:id",
+    "access": "public",
+    "status": "200",
+    "handler": "findOne",
+    "source": "src/blogs/blogs.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/cart",
+    "access": "JWT",
+    "status": "200",
+    "handler": "getCart",
+    "source": "src/cart/cart.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/cart/add-bundle",
+    "access": "JWT",
+    "status": "201",
+    "handler": "addBundle",
+    "source": "src/cart/cart.controller.ts"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/cart/clear",
+    "access": "JWT",
+    "status": "200",
+    "handler": "clearCart",
+    "source": "src/cart/cart.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/cart/items",
+    "access": "JWT",
+    "status": "201",
+    "handler": "addItem",
+    "source": "src/cart/cart.controller.ts"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/cart/items/:id",
+    "access": "JWT",
+    "status": "200",
+    "handler": "removeItem",
+    "source": "src/cart/cart.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/cart/items/:id",
+    "access": "JWT",
+    "status": "200",
+    "handler": "updateItem",
+    "source": "src/cart/cart.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/chatbot/conversation",
+    "access": "JWT",
+    "status": "201",
+    "handler": "conversation",
+    "source": "src/chatbot/chatbot.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/chatbot/history",
+    "access": "JWT",
+    "status": "200",
+    "handler": "getChatHistory",
+    "source": "src/chatbot/chatbot.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/chatbot/material-estimate",
+    "access": "public",
+    "status": "201",
+    "handler": "estimateMaterial",
+    "source": "src/chatbot/chatbot.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/chatbot/message",
+    "access": "public",
+    "status": "201",
+    "handler": "sendMessage",
+    "source": "src/chatbot/chatbot.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/content/banners",
+    "access": "public",
+    "status": "200",
+    "handler": "banners",
+    "source": "src/features/features.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/content/faq",
+    "access": "public",
+    "status": "200",
+    "handler": "faq",
+    "source": "src/features/features.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/custom-orders",
+    "access": "JWT",
+    "status": "200",
+    "handler": "findAll",
+    "source": "src/custom-orders/custom-orders.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/custom-orders",
+    "access": "JWT",
+    "status": "201",
+    "handler": "create",
+    "source": "src/custom-orders/custom-orders.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/custom-orders/:id",
+    "access": "JWT",
+    "status": "200",
+    "handler": "findOne",
+    "source": "src/custom-orders/custom-orders.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/custom-orders/:id/accept",
+    "access": "JWT",
+    "status": "201",
+    "handler": "acceptQuote",
+    "source": "src/custom-orders/custom-orders.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/custom-orders/:id/quote",
+    "access": "admin",
+    "status": "200",
+    "handler": "adminQuote",
+    "source": "src/custom-orders/custom-orders.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/custom-orders/:id/reject",
+    "access": "JWT",
+    "status": "201",
+    "handler": "rejectQuote",
+    "source": "src/custom-orders/custom-orders.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/library",
+    "access": "JWT",
+    "status": "200",
+    "handler": "list",
+    "source": "src/features/digital.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/library/:id/access",
+    "access": "JWT",
+    "status": "201",
+    "handler": "access",
+    "source": "src/features/digital.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/library/download/:token",
+    "access": "Token tải dùng một lần",
+    "status": "200",
+    "handler": "download",
+    "source": "src/features/digital.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/media",
+    "access": "JWT",
+    "status": "201",
+    "handler": "upload",
+    "source": "src/features/features.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/orders",
+    "access": "JWT",
+    "status": "200",
+    "handler": "getOrders",
+    "source": "src/orders/orders.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders",
+    "access": "JWT",
+    "status": "201",
+    "handler": "createOrder",
+    "source": "src/orders/orders.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/orders/:id",
+    "access": "JWT",
+    "status": "200",
+    "handler": "getOrderById",
+    "source": "src/orders/orders.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders/:id/cancel",
+    "access": "JWT",
+    "status": "201",
+    "handler": "cancelOrder",
+    "source": "src/orders/orders.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orders/:id/reorder",
+    "access": "JWT",
+    "status": "201",
+    "handler": "reorder",
+    "source": "src/orders/orders.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/payments/bank-transfer/:orderCode",
+    "access": "JWT",
+    "status": "200",
+    "handler": "getBankTransferInfo",
+    "source": "src/payments/payments.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/payments/sepay/webhook",
+    "access": "SePay Apikey",
+    "status": "201",
+    "handler": "handleSepayWebhook",
+    "source": "src/payments/payments.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/payments/verify/:orderId",
+    "access": "JWT",
+    "status": "200",
+    "handler": "verifyPaymentStatus",
+    "source": "src/payments/payments.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/payments/vnpay/ipn",
+    "access": "public",
+    "status": "200",
+    "handler": "handleVNPayIpn",
+    "source": "src/payments/payments.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/payments/vnpay/return",
+    "access": "public",
+    "status": "200",
+    "handler": "handleVNPayReturn",
+    "source": "src/payments/payments.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/products",
+    "access": "public",
+    "status": "200",
+    "handler": "findAll",
+    "source": "src/products/products.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/products/:id",
+    "access": "public",
+    "status": "200",
+    "handler": "findOne",
+    "source": "src/products/products.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/products/:productId/reviews",
+    "access": "public",
+    "status": "200",
+    "handler": "getReviews",
+    "source": "src/reviews/reviews.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/products/:productId/reviews",
+    "access": "JWT",
+    "status": "201",
+    "handler": "createReview",
+    "source": "src/reviews/reviews.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/returns",
+    "access": "JWT",
+    "status": "200",
+    "handler": "list",
+    "source": "src/features/returns.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/returns",
+    "access": "JWT",
+    "status": "201",
+    "handler": "create",
+    "source": "src/features/returns.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/support",
+    "access": "JWT",
+    "status": "200",
+    "handler": "history",
+    "source": "src/features/features.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/support",
+    "access": "JWT",
+    "status": "201",
+    "handler": "send",
+    "source": "src/features/features.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/users/me",
+    "access": "JWT",
+    "status": "200",
+    "handler": "getProfile",
+    "source": "src/users/users.controller.ts"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/users/me",
+    "access": "JWT",
+    "status": "200",
+    "handler": "updateProfile",
+    "source": "src/users/users.controller.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/vouchers/available",
+    "access": "public",
+    "status": "200",
+    "handler": "getAvailable",
+    "source": "src/vouchers/vouchers.controller.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/vouchers/validate",
+    "access": "public",
+    "status": "201",
+    "handler": "validate",
+    "source": "src/vouchers/vouchers.controller.ts"
+  }
+]

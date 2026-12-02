@@ -17,8 +17,9 @@ void backToCouponParent(BuildContext context) {
 }
 
 class CouponHeader extends StatelessWidget {
-  const CouponHeader({super.key, this.onMenu});
+  const CouponHeader({super.key, this.onMenu, this.onDraft});
   final VoidCallback? onMenu;
+  final VoidCallback? onDraft;
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 64),
@@ -48,10 +49,12 @@ class CouponHeader extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Tooltip(
-          message: 'Lưu nháp chưa triển khai trong bản chỉ đọc',
+          message: onDraft == null
+              ? 'Lưu nháp chưa triển khai trong bản chỉ đọc'
+              : 'Lưu nháp trong Admin mock',
           child: FilledButton(
             key: const ValueKey('coupon-draft'),
-            onPressed: null,
+            onPressed: onDraft,
             style: couponButtonStyle(),
             child: const Text(
               'Lưu nháp',
@@ -65,7 +68,8 @@ class CouponHeader extends StatelessWidget {
 }
 
 class CouponFooter extends StatelessWidget {
-  const CouponFooter({super.key});
+  const CouponFooter({super.key, this.onCreate});
+  final VoidCallback? onCreate;
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.symmetric(
@@ -109,10 +113,12 @@ class CouponFooter extends StatelessWidget {
                 ),
               ),
               Tooltip(
-                message: 'Tạo mã chưa triển khai trong bản chỉ đọc',
+                message: onCreate == null
+                    ? 'Tạo mã chưa triển khai trong bản chỉ đọc'
+                    : 'Lưu voucher nháp trong Admin mock',
                 child: FilledButton.icon(
                   key: const ValueKey('coupon-create'),
-                  onPressed: null,
+                  onPressed: onCreate,
                   style: couponButtonStyle(create: true),
                   icon: couponAsset('imgContainer10', 13, 10),
                   label: const Text(
