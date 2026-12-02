@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/unavailable_bulk_checkbox.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -221,26 +223,8 @@ class _OrdersTableState extends State<OrdersTable> {
 
   Widget _check({bool header = false}) => SizedBox(
     height: header ? 64 : 94,
-    child: const Tooltip(
-      message: 'Chọn hàng loạt chưa triển khai',
-      child: Center(
-        child: SizedBox(
-          width: 16,
-          height: 16,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Color(0xFFF9FAFB),
-              shape: BoxShape.circle,
-              border: Border.fromBorderSide(
-                BorderSide(color: Color(0xFFD1D5DB)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
+    child: const UnavailableBulkCheckbox(),
   );
-
   Widget _idCell(String id) {
     final separator = id.lastIndexOf('-');
     final displayed = separator < 0

@@ -34,14 +34,12 @@ void main() {
     for (final preview in dashboardProductFixtures) {
       expect(find.text(preview.name), findsOneWidget);
     }
-    await tester.tap(find.text('Tạo đơn hàng mới'));
-    await tester.pumpAndSettle();
+    final create = find.widgetWithText(FilledButton, 'Tạo đơn hàng mới');
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
     expect(
-      find.textContaining('Tạo đơn chưa được triển khai.'),
+      find.textContaining('chưa hỗ trợ tạo đơn trực tiếp'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Đóng'));
-    await tester.pumpAndSettle();
     expect(find.text('128'), findsOneWidget);
   });
 

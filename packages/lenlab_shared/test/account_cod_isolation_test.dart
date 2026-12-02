@@ -20,6 +20,7 @@ class WaitingCod implements CodOrderSource {
       lines: d.lines,
       address: d.address,
       note: d.note,
+      couponCode: d.coupon.isEmpty ? null : d.coupon,
       discount: d.discount,
       shipping: d.shipping,
     );

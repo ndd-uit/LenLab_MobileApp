@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_order_navigation.dart';
+import '../../../app/admin_scope.dart';
 import '../../../shared/layout/admin_styles.dart';
 import '../data/admin_orders_source.dart';
 import '../data/admin_order_detail.dart';
@@ -44,6 +45,61 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   void _reset() {
     _source = widget.source ?? MockAdminOrdersSource();
     _request = _id.isEmpty ? Future.value(null) : _source.detail(_id);
+  }
+
+  Future<void> transition(
+    AdminOrderDetail detail,
+    AdminOrderStatus next,
+  ) async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final session = AdminScope.maybeOf(context);
+    if (session == null ||
+        !session.signedIn ||
+        session.busy ||
+        _source is! AdminOrderCommands) {
+      return;
+    }
+    final generation = session.generation;
+    if (next == AdminOrderStatus.cancelled) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Hủy đơn hàng?'),
+          content: Text(
+            'Hủy #${detail.summary.id}. Không thay thanh toán hoặc hoàn tiền.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Quay lại'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Xác nhận hủy'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true) return;
+    }
+    if (!mounted ||
+        !session.signedIn ||
+        session.busy ||
+        session.generation != generation) {
+      return;
+    }
+    try {
+      (_source as AdminOrderCommands).transition(
+        detail.summary.id,
+        detail.summary.status,
+        next,
+      );
+      setState(() {
+        _request = _source.detail(_id);
+      });
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   @override
@@ -131,9 +187,13 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                               right,
                             ],
                             const SizedBox(height: 16),
-                            const Text(
-                              'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-                              style: TextStyle(
+                            Text(
+                              _source is AdminOrderCommands &&
+                                      AdminScope.maybeOf(context)?.signedIn ==
+                                          true
+                                  ? 'Dữ liệu mock trong RAM • Chưa kết nối backend'
+                                  : 'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: adminListMuted,
                               ),
@@ -212,26 +272,46 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: detailAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              detailAsset('imgContainer9', 17.96, 17.955),
             ),
             _action(
               'Hủy đơn',
               'imgContainer10',
               const Color(0xFFFEF2F2),
               const Color(0xFF991B1B),
+              onPressed:
+                  detail?.summary.status == AdminOrderStatus.pending &&
+                      _source is AdminOrderCommands &&
+                      AdminScope.maybeOf(context)?.signedIn == true
+                  ? () => transition(detail!, AdminOrderStatus.cancelled)
+                  : null,
             ),
             _action(
-              'Duyệt đơn',
+              detail?.summary.status == AdminOrderStatus.shipping &&
+                      _source is AdminOrderCommands &&
+                      AdminScope.maybeOf(context)?.signedIn == true
+                  ? 'Xác nhận đã giao'
+                  : 'Duyệt đơn',
               'imgContainer11',
               const Color(0xFFD1A272),
               const Color(0xFF523A30),
+              onPressed:
+                  detail != null &&
+                      _source is AdminOrderCommands &&
+                      AdminScope.maybeOf(context)?.signedIn == true &&
+                      [
+                        AdminOrderStatus.pending,
+                        AdminOrderStatus.shipping,
+                      ].contains(detail.summary.status)
+                  ? () => transition(
+                      detail,
+                      detail.summary.status == AdminOrderStatus.pending
+                          ? AdminOrderStatus.shipping
+                          : AdminOrderStatus.delivered,
+                    )
+                  : null,
             ),
           ],
         );
@@ -254,14 +334,17 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     String label,
     String asset,
     Color background,
-    Color foreground,
-  ) => Tooltip(
-    message: '$label chưa triển khai trong bản chỉ đọc',
+    Color foreground, {
+    VoidCallback? onPressed,
+  }) => Tooltip(
+    message: onPressed == null ? '$label chưa khả dụng' : label,
     child: FilledButton.icon(
-      onPressed: null,
+      onPressed: onPressed,
       style: FilledButton.styleFrom(
-        disabledBackgroundColor: background,
-        disabledForegroundColor: foreground,
+        disabledBackgroundColor: adminDisabledBackground,
+        backgroundColor: background,
+        foregroundColor: foreground,
+        disabledForegroundColor: adminDisabledForeground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       icon: detailAsset(asset, 11.648, 11.648),

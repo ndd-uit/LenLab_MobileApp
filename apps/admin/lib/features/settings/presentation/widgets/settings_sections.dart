@@ -64,7 +64,8 @@ class SettingsBrandSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsSection(
     title: 'Tùy chỉnh Giao diện',
-    description: 'Thiết lập các yếu tố nhận diện thương hiệu',
+    description:
+        'Chỉ xem thông tin mẫu; chưa hỗ trợ thay đổi hoặc lưu cấu hình.',
     icon: settingsAsset('imgContainer10', 19.969, 19.969),
     child: LayoutBuilder(
       builder: (context, c) {
@@ -154,7 +155,7 @@ class SettingsBrandSection extends StatelessWidget {
                       key: const ValueKey('settings-change-color'),
                       onPressed: null,
                       style: TextButton.styleFrom(
-                        disabledForegroundColor: const Color(0xFF7A2929),
+                        disabledForegroundColor: adminDisabledForeground,
                         minimumSize: const Size(0, 28),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -211,12 +212,12 @@ class SettingsBrandSection extends StatelessWidget {
                         ),
                       const SizedBox(height: 12),
                       const Text(
-                        'Tải lên logo mới',
+                        'Logo mẫu · Chưa hỗ trợ tải lên',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
                           height: 20 / 14,
-                          color: Color(0xFF7A2929),
+                          color: settingsMuted,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -258,7 +259,7 @@ class SettingsBrandSection extends StatelessWidget {
                   const SizedBox(width: 16),
                   const Expanded(
                     child: Text(
-                      'Kích thước đề xuất: 32x32px\nDùng làm biểu tượng trên tab trình duyệt',
+                      'Chưa hỗ trợ tải favicon\nKích thước đề xuất: 32x32px',
                       style: TextStyle(
                         fontSize: 12,
                         height: 16 / 12,
@@ -376,27 +377,9 @@ class SettingsNotificationsSection extends StatelessWidget {
               enabled: false,
               child: Tooltip(
                 message: 'Trạng thái chỉ đọc, chưa kết nối dịch vụ',
-                child: Container(
-                  width: 44,
-                  height: 24,
-                  padding: const EdgeInsets.all(4),
-                  alignment: enabled
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  decoration: BoxDecoration(
-                    color: enabled
-                        ? const Color(0xFFD97757)
-                        : const Color(0xFFE5E7EB),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
+                child: Text(
+                  enabled ? 'Bật (mẫu)' : 'Tắt (mẫu)',
+                  style: const TextStyle(fontSize: 12, color: settingsMuted),
                 ),
               ),
             ),

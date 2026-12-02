@@ -2,7 +2,11 @@
 
 Ngày lập: 05/11/2026. **PROPOSED - kế hoạch để nhóm duyệt, không phải lệnh triển khai.** Audit nền: [REMAINING-MVP-WORKFLOWS-AUDIT.md](REMAINING-MVP-WORKFLOWS-AUDIT.md).
 
-> Trạng thái mới (06/11/2026): V04a đã nghiệm thu kỹ thuật quote; [readiness V04b](P1-01-V04B-READINESS.md) đã hoàn thành; [R1](P1-01-R1.md) đã nghiệm thu. [R2](P1-01-R2.md) đã triển khai contract/provider shipping dùng chung và tests, chờ nghiệm thu: 789 PASS, analyzer sạch. Chưa wiring provider vào app demo, nối UI/re-quote hoặc triển khai R3–R7; COD voucher mới vẫn khóa. Một voucher/đơn, không stacking; Guest public read, usage private và không Cart Merge giữ nguyên. Typed demo/UI exit/pricing binding vẫn chờ duyệt theo readiness.
+> Trạng thái mới (07/11/2026): V01/V02a/V03a/V03b/V04a/R1/R2 là baseline đã hoàn tất. Chủ dự án đã duyệt UI-E1 và binding legacy sau exit cho riêng [R3](P1-01-R3.md); R3 đã nối “Không dùng voucher” → command R1 → Cart, đang bàn giao để nghiệm thu. Chưa R4–R7 hoặc wiring demo/quote-aware COD; COD voucher mới vẫn khóa. Guest public read/usage private và không Cart Merge giữ nguyên. Typed demo/shipping copy/binding quote none hoàn chỉnh vẫn chờ gate riêng.
+
+> Tiếp nối R4: chủ dự án đã duyệt ba fixture demo-only fixed10k/percent3333bps cap5k/capped ship10k, min0, explicit unlimited/version1/T0 một ngày và fee gross17k/eligible12k. [R4](P1-01-R4.md) có entrypoint riêng/shared bundle, app mặc định không đổi; đang bàn giao để nghiệm thu. Không seed full ship hoặc mở COD voucher mới. R5–R7 chưa làm.
+
+> Tiếp nối theo yêu cầu R5: [R5](P1-01-R5.md) đã tách copy giảm hàng/ship ở Cart và gross/giảm ship/phần còn trả ở Review; totals vẫn từ quote, legacy không đổi. Chưa R6/R7 hoặc COD voucher mới.
 
 ## 1. Ràng buộc và mức sẵn sàng
 
@@ -401,8 +405,10 @@ Backend design dùng các mã D01–D15 riêng, cần sửa register sau khi cá
 
 ## 8. Đề xuất bước tiếp theo để nghiệm thu
 
-**Task hiện tại: nghiệm thu R1 - command bỏ voucher đúng session/revision/target, chống pending response khôi phục selection.** Chưa có UI gọi command, chưa re-quote/pricing hoặc mở COD mới. Không tự chuyển R2–R7; tiếp tục các gate trong readiness sau khi được giao riêng.
+**Task hiện tại: nghiệm thu R5 — UI-S1 copy/breakdown shipping.** R4 là baseline demo riêng; sau exit vẫn dùng legacy fixture. Chưa re-quote none hoặc mở COD voucher mới. Không tự chuyển R6/R7 hoặc coi cấu hình demo là policy vận hành.
 
 R00 có thể thực hiện như đợt tài liệu riêng để tránh backlog cũ tiếp tục đề xuất merge. Chưa thực hiện các task này trong audit.
 
 Bộ kiểm tra audit gốc: 658 PASS; V02a: 669; V03a: 684; V03b: 714; V04a: 737. Sau R1: **762 PASS** (Customer 451, Shared 130, Admin 181), analyzer sạch cả ba project, 100 golden baseline không đổi. Đây là kiểm chứng mock/hồi quy, không phải API/Gemini/payment integration.
+
+> FE-01 (07/11/2026): binding Cart/Review/Payment dùng quote cho voucher mới, none/LEN50 dùng legacy nhất quán; Payment voucher mới chỉ xem. Guard session/context/method/response COD mock được bổ sung. Không mở COD voucher mới, không snapshot COD quote/API. Xem [FE-01](FE-01.md); ghi chú R6/R7 chưa triển khai phía trên là baseline lịch sử.

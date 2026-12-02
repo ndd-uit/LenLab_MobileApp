@@ -21,17 +21,37 @@ import '../shared/layout/pending_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/address_book/presentation/address_book_page.dart';
 import '../features/vouchers/presentation/voucher_page.dart';
+import '../features/vouchers/data/customer_voucher_services.dart';
 import '../features/help/presentation/faq_page.dart';
 import '../features/about/presentation/about_page.dart';
 import '../features/reviews/presentation/reviews_page.dart';
 import '../features/comments/presentation/comments_page.dart';
 import '../features/reviews/presentation/post_purchase_review_page.dart';
+import '../features/community/presentation/chat_page.dart';
+import '../features/community/presentation/custom_orders_page.dart';
+import '../features/auth/presentation/password_page.dart';
+import '../features/help/presentation/size_guide_page.dart';
 
 class CustomerApp extends StatelessWidget {
-  CustomerApp({super.key, LenlabStore? store, this.initialRoute = '/'})
-    : store = store ?? LenlabStore();
+  CustomerApp({
+    super.key,
+    LenlabStore? store,
+    this.initialRoute = '/',
+    this.voucherServices,
+  }) : store = store ?? voucherServices?.store ?? LenlabStore() {
+    final services = voucherServices;
+    if (services != null) {
+      if (!identical(this.store, services.store)) {
+        throw ArgumentError(
+          'Voucher services must belong to this Customer Store.',
+        );
+      }
+      this.store.configureCheckoutQuoteSource(services.quote);
+    }
+  }
   final LenlabStore store;
   final String initialRoute;
+  final CustomerVoucherServices? voucherServices;
   @override
   Widget build(BuildContext context) => CustomerScope(
     store: store,
@@ -80,9 +100,20 @@ class CustomerApp extends StatelessWidget {
           '/bank-transfer' => const BankTransferPage(),
           '/orders' => const OrderListPage(),
           '/profile' => const ProfilePage(),
+          '/chat' => const ChatPage(),
+          '/live-support' => const ChatPage(support: true),
+          '/material-estimate' => const MaterialEstimatePage(),
+          '/custom-orders' => const CustomOrdersPage(),
+          '/forgot-password' => const PasswordPage(),
+          '/change-password' => const PasswordPage(change: true),
           '/addresses' => const AddressBookPage(),
-          '/vouchers' => const VoucherPage(),
+          '/vouchers' => VoucherPage(
+            source: voucherServices?.wallet,
+            eligibilitySource: voucherServices?.eligibility,
+          ),
           '/faq' => const FaqPage(),
+          '/policies' => const FaqPage(),
+          '/size-guide' => const SizeGuidePage(),
           '/about' => const AboutPage(),
           '/reviews' =>
             settings.arguments is String &&
@@ -92,7 +123,9 @@ class CustomerApp extends StatelessWidget {
           '/comments' =>
             settings.arguments is String &&
                     (settings.arguments as String).trim().isNotEmpty
-                ? CommentsPage(productId: settings.arguments as String)
+                ? store.repository is MockLenlabRepository
+                      ? CommentsPage(productId: settings.arguments as String)
+                      : ReviewsPage(productId: settings.arguments as String)
                 : const ProductUnavailablePage(),
           '/write-review' =>
             settings.arguments is String &&

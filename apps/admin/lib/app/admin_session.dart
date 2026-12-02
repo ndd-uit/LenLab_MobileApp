@@ -1,11 +1,18 @@
 import 'package:flutter/foundation.dart';
 
 import '../features/auth/data/admin_auth_source.dart';
+import '../features/products/data/admin_products_source.dart';
+import '../features/orders/data/admin_orders_source.dart';
+import '../features/coupons/data/admin_voucher_source.dart';
 
 /// In-memory UI session. Real authorization must be enforced by the backend.
 class AdminSession extends ChangeNotifier {
   AdminSession({required this.source});
   final AdminAuthSource source;
+  final products = MockAdminProductsSource();
+  final orders = MockAdminOrdersSource();
+  final vouchers = MockAdminVoucherSource();
+  int get generation => _generation;
   AdminUser? _user;
   AdminUser? get user => _user;
   bool get signedIn => _user != null;
@@ -22,6 +29,9 @@ class AdminSession extends ChangeNotifier {
     try {
       final user = await source.signIn(email, password);
       if (!_disposed && generation == _generation) {
+        products.reset();
+        orders.reset();
+        vouchers.reset();
         _user = user;
       }
     } finally {
@@ -36,6 +46,9 @@ class AdminSession extends ChangeNotifier {
     _generation++;
     _user = null;
     _busy = false;
+    products.reset();
+    orders.reset();
+    vouchers.reset();
     notifyListeners();
   }
 
@@ -43,6 +56,9 @@ class AdminSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _generation++;
+    products.dispose();
+    orders.dispose();
+    vouchers.dispose();
     super.dispose();
   }
 }

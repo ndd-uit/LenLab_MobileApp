@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app/admin_destination.dart';
+import '../../app/admin_scope.dart';
+import '../../features/products/presentation/product_editor.dart';
 import '../../features/dashboard/presentation/dashboard_content.dart';
 import '../../features/products/presentation/admin_products_content.dart';
 import '../../features/products/presentation/widgets/products_header.dart';
@@ -23,10 +25,10 @@ import '../../features/conversations/data/admin_conversations_source.dart';
 import '../../features/conversations/presentation/admin_conversations_page.dart';
 import '../../features/conversations/presentation/admin_chatbot_page.dart';
 import '../../features/conversations/data/admin_chatbot_source.dart';
-import '../../features/coupons/presentation/admin_percentage_coupon_page.dart';
-import '../../features/coupons/presentation/admin_fixed_coupon_page.dart';
 import '../../features/coupons/data/admin_percentage_coupon_source.dart';
 import '../../features/coupons/data/admin_fixed_coupon_source.dart';
+import '../../features/coupons/presentation/admin_fixed_coupon_page.dart';
+import '../../features/coupons/presentation/admin_percentage_coupon_page.dart';
 
 class AdminShell extends StatelessWidget {
   const AdminShell({
@@ -108,7 +110,9 @@ class AdminShell extends StatelessWidget {
                 child: destination == AdminDestination.fixedCoupon
                     ? Builder(
                         builder: (scaffoldContext) => AdminFixedCouponPage(
-                          source: fixedCouponSource,
+                          source:
+                              fixedCouponSource ?? MockAdminFixedCouponSource(),
+                          memory: AdminScope.of(context).vouchers,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,
@@ -117,7 +121,10 @@ class AdminShell extends StatelessWidget {
                     : destination == AdminDestination.percentageCoupon
                     ? Builder(
                         builder: (scaffoldContext) => AdminPercentageCouponPage(
-                          source: percentageCouponSource,
+                          source:
+                              percentageCouponSource ??
+                              MockAdminPercentageCouponSource(),
+                          memory: AdminScope.of(context).vouchers,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,
@@ -183,6 +190,10 @@ class AdminShell extends StatelessWidget {
                             builder: (scaffoldContext) =>
                                 destination == AdminDestination.products
                                 ? ProductsHeader(
+                                    onAdd: () => editAdminProduct(
+                                      context,
+                                      AdminScope.of(context).products,
+                                    ),
                                     onMenu: compact
                                         ? () =>
                                               Scaffold.of(scaffoldContext)
@@ -236,7 +247,9 @@ class AdminShell extends StatelessWidget {
                               child: destination == AdminDestination.dashboard
                                   ? const DashboardContent()
                                   : destination == AdminDestination.products
-                                  ? const AdminProductsContent()
+                                  ? AdminProductsContent(
+                                      source: AdminScope.of(context).products,
+                                    )
                                   : destination == AdminDestination.orders
                                   ? AdminOrdersContent(source: ordersSource)
                                   : destination == AdminDestination.customers

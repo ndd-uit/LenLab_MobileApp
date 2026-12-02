@@ -1,5 +1,11 @@
 # P1-01 / V04b Preparation - Voucher Exit Flow & Demo Readiness
 
+> Cập nhật 07/11/2026: UI-E1 và quay về legacy sau exit cho riêng R3 đã được chủ dự án duyệt; xem [R3](P1-01-R3.md). Các nhãn CHƯA DUYỆT dưới đây là trạng thái lịch sử lúc readiness, không thay xác nhận mới. UI-S1/demo/R4–R7 và gate COD mới chưa được mở.
+
+> Quyết định R4 tiếp theo: bộ ba fixture kỹ thuật và phí demo ở [R4](P1-01-R4.md) đã được duyệt để chạy bằng entrypoint riêng; các nhãn “chờ duyệt demo” phía dưới là lịch sử. Full ship không được thêm. UI-S1/R5–R7 và COD voucher mới vẫn chờ riêng.
+
+> Tiếp nối yêu cầu R5: UI-S1 đã được triển khai trong [R5](P1-01-R5.md), giữ nguyên quote/legacy arithmetic và gate COD. Các phần “chờ UI-S1” bên dưới là lịch sử; R6/R7 và COD voucher mới vẫn chưa mở.
+
 Ngày rà soát: 05/11/2026. **READINESS REPORT - chưa triển khai.** Chỉ tạo tài liệu này. Không sửa source/test/presentation/Figma/Backend/Database/Admin; không mở COD mới hoặc Cart Merge.
 
 V04a được nghiệm thu kỹ thuật quote, **chưa phải voucher checkout end-to-end**. Baseline đã bàn giao: 737 PASS; không chạy lại tests/analyzer cho lượt tài liệu.

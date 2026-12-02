@@ -106,6 +106,10 @@ void main() {
           ownerId: draft.ownerId,
           lines: draft.lines,
           address: draft.address,
+          shipping: draft.shipping,
+          discount: draft.discount,
+          note: draft.note,
+          couponCode: draft.coupon.isEmpty ? null : draft.coupon,
         ),
       );
       final order = await first;
@@ -143,6 +147,10 @@ void main() {
           ownerId: draft.ownerId,
           lines: draft.lines,
           address: draft.address,
+          shipping: draft.shipping,
+          discount: draft.discount,
+          note: draft.note,
+          couponCode: draft.coupon.isEmpty ? null : draft.coupon,
         ),
       );
       final completed = await pending;

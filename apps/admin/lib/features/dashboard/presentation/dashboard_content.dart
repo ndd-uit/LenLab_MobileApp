@@ -54,14 +54,12 @@ class _DashboardContentState extends State<DashboardContent> {
             ),
           ),
           FilledButton.icon(
-            onPressed: () => adminPendingNotice(
-              context,
-              'Tạo đơn hàng mới',
-              'Tạo đơn chưa được triển khai. Dashboard hiện chỉ đọc dữ liệu minh họa.',
-            ),
+            onPressed: null,
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFD97757),
               foregroundColor: const Color(0xFF332620),
+              disabledBackgroundColor: adminDisabledBackground,
+              disabledForegroundColor: adminDisabledForeground,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -74,6 +72,15 @@ class _DashboardContentState extends State<DashboardContent> {
             ),
           ),
         ],
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Thống kê minh họa; chưa hỗ trợ tạo đơn trực tiếp từ Admin.',
+        style: TextStyle(
+          fontSize: 14,
+          height: 1.5,
+          color: adminDisabledForeground,
+        ),
       ),
       const SizedBox(height: 32),
       Wrap(
@@ -92,17 +99,14 @@ class _DashboardContentState extends State<DashboardContent> {
             ),
           ),
           OutlinedButton(
-            onPressed: () => adminPendingNotice(
-              context,
-              'Tháng này',
-              'Chỉ có kỳ minh họa theo P2. Các khoảng ngày và cách tính thống kê chưa chốt.',
-            ),
+            onPressed: null,
             style: OutlinedButton.styleFrom(
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               backgroundColor: Colors.white,
               foregroundColor: adminActive,
+              disabledForegroundColor: adminDisabledForeground,
               side: const BorderSide(color: Color(0xFFE5E7EB)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -112,7 +116,7 @@ class _DashboardContentState extends State<DashboardContent> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Tháng này',
+                  'Kỳ minh họa P2',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(width: 8),

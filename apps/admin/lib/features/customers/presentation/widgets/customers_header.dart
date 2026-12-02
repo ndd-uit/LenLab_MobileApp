@@ -38,7 +38,7 @@ class CustomersHeader extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Quản lý thông tin khách hàng và nhân viên hệ thống.',
+                    'Chỉ xem thông tin người dùng; chưa hỗ trợ thêm, sửa hoặc khóa tài khoản.',
                     style: TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
@@ -55,22 +55,17 @@ class CustomersHeader extends StatelessWidget {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: customerAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              customerAsset('imgContainer9', 17.96, 17.955),
             ),
             Tooltip(
               message: 'Thêm người dùng chưa triển khai trong bản chỉ đọc',
               child: FilledButton.icon(
                 onPressed: null,
                 style: FilledButton.styleFrom(
-                  disabledBackgroundColor: customerAccent,
-                  disabledForegroundColor: const Color(0xFF523A30),
+                  disabledBackgroundColor: adminDisabledBackground,
+                  disabledForegroundColor: adminDisabledForeground,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,

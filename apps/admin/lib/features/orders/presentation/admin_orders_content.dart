@@ -29,6 +29,9 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
   void initState() {
     super.initState();
     _source = widget.source ?? MockAdminOrdersSource();
+    if (_source is Listenable) {
+      (_source as Listenable).addListener(_changed);
+    }
     _load();
   }
 
@@ -36,17 +39,30 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
   void didUpdateWidget(covariant AdminOrdersContent oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
+      if (_source is Listenable) {
+        (_source as Listenable).removeListener(_changed);
+      }
       _source = widget.source ?? MockAdminOrdersSource();
+      if (_source is Listenable) {
+        (_source as Listenable).addListener(_changed);
+      }
       _load();
     }
   }
 
   @override
   void dispose() {
+    if (_source is Listenable) {
+      (_source as Listenable).removeListener(_changed);
+    }
     _generation++;
     _debounce?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) _load(page: _requestedPage);
   }
 
   void _load({int page = 1, bool debounce = false}) {
@@ -164,9 +180,11 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
               ),
       ),
       const SizedBox(height: 16),
-      const Text(
-        'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-        style: TextStyle(fontSize: 12, color: adminListMuted),
+      Text(
+        _source is AdminOrderCommands
+            ? 'Dữ liệu mock trong RAM • Mở Chi tiết để cập nhật trạng thái. Chưa hỗ trợ chọn hàng loạt.'
+            : 'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+        style: const TextStyle(fontSize: 12, color: adminListMuted),
       ),
     ],
   );

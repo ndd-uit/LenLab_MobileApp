@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
+import '../../../../shared/layout/admin_styles.dart';
+
 const couponCanvas = Color(0xFFF6F6F8);
 const couponInk = Color(0xFF0F172A);
 const couponLabelInk = Color(0xFF334155);
@@ -30,8 +32,8 @@ Widget couponCard(Widget child) => Container(
 ButtonStyle couponButtonStyle({bool create = false}) => FilledButton.styleFrom(
   backgroundColor: create ? couponAccent : const Color(0x1AE89F70),
   foregroundColor: couponBrown,
-  disabledBackgroundColor: create ? couponAccent : const Color(0x1AE89F70),
-  disabledForegroundColor: create ? const Color(0xFF523A30) : couponBrown,
+  disabledBackgroundColor: adminDisabledBackground,
+  disabledForegroundColor: adminDisabledForeground,
   minimumSize: Size(0, create ? 48 : 36),
   padding: EdgeInsets.symmetric(
     horizontal: create ? 24 : 16,

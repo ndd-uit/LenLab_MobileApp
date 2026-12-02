@@ -10,9 +10,19 @@ Mốc lịch sử đợt 3: profile/avatar, địa chỉ, đơn hàng, favorites
 
 Đăng nhập mock dùng `nguyenvan.a@example.com` / `0901234567` (A) hoặc `nguyenvan.b@example.com` / `0901234568` (B). Mật khẩu bất kỳ không rỗng, chỉ dùng giá trị thử nghiệm; mock không lưu mật khẩu. Email/số điện thoại mới phải qua Đăng ký để tạo ID riêng trong RAM. Fixture cũ thuộc A tường minh; B và người đăng ký mới không nhận hồ sơ, địa chỉ hoặc đơn của A. Nền tảng identity/session: [báo cáo đợt 1](../../docs/P0-04-BATCH-1.md).
 
-Phạm vi mới: sản phẩm vật lý; đã bỏ Blog, sản phẩm số, thư viện số và checkout số. Giữ Chatbot/Custom ở trạng thái hiện có. COD/chuyển khoản vẫn mock; VNPay thuộc MVP nhưng chưa tích hợp. Báo cáo và giới hạn: [FE-SCOPE-CLEANUP.md](../../docs/FE-SCOPE-CLEANUP.md).
+Phạm vi mới: sản phẩm vật lý; đã bỏ Blog, sản phẩm số, thư viện số và checkout số. Giữ Chatbot/Custom ở trạng thái hiện có. COD mock tạo đơn RAM; chuyển khoản chỉ QR/preview, chưa tạo đơn hoặc xác nhận tiền. VNPay chưa tích hợp. Báo cáo và giới hạn: [FE-SCOPE-CLEANUP.md](../../docs/FE-SCOPE-CLEANUP.md).
 
-Voucher: public campaign/usage riêng, candidate/evaluation/quote kỹ thuật, exit command R1 và provider shipping R2 đã có. Chưa nối UI bỏ voucher, fixture/provider demo mặc định hoặc Payment/COD quote hoàn chỉnh. COD voucher mới vẫn bị safety gate chặn; LEN50 và phí legacy chỉ là fixture. Không có payment API hoặc quota/stock transaction có thẩm quyền tại Flutter. Xem [R2](../../docs/P1-01-R2.md).
+Voucher: public campaign/usage riêng, candidate/evaluation/quote kỹ thuật, exit command R1 và provider shipping R2 đã có. [R3](../../docs/P1-01-R3.md) thêm “Không dùng voucher” trong Ví, gọi R1 và về Cart với pricing legacy sau exit; không mất draft/giỏ hoặc tự đặt đơn. Shared demo provider đã nối vào entrypoint mặc định; Payment xem quote, chưa nối COD voucher mới. COD voucher mới vẫn bị safety gate chặn; LEN50 và phí legacy chỉ là fixture. Không có payment API hoặc quota/stock transaction có thẩm quyền tại Flutter.
+
+App mock mặc định đã bật ba voucher DEMO R4; không cần entrypoint riêng:
+
+```powershell
+flutter run -d <device-id>
+```
+
+Ba campaign DEMO không code (fixed10k, percent33,33% cap5k, capped ship10k) và gross17k/eligible12k đã được duyệt chỉ cho demo, clock T0 cố định; không chính sách vận hành. Ví–Evaluator–Quote dùng cùng bundle/provider. Nếu thiếu địa chỉ: Dùng ngay giữ candidate → về Cart → nhập địa chỉ ở form checkout hiện có → Back về Cart/Ví và Dùng ngay lại; không tự áp hoặc đặt đơn. Sau thay đổi bootstrap này cần hot restart hoặc dừng/chạy lại; hot reload không chạy lại main. Target main_voucher_demo.dart cũ gọi cùng bootstrap. Xem [R4](../../docs/P1-01-R4.md) về cấu hình/giới hạn. 829 tests PASS và debug APK target demo build thành công; chưa native smoke/release. Gate COD voucher mới giữ nguyên; các bước hiển thị/guard R5/FE-01–04 đã tiếp nối sau mốc R4.
+
+[R5](../../docs/P1-01-R5.md) đã tiếp nối copy/breakdown: Cart ghi riêng giảm tiền hàng/phí ship; Review hiển thị gross ship, giảm ship và phần còn trả. Tổng lấy từ quote, không trừ ship lần hai; legacy và gate COD giữ nguyên. Kiểm chứng R5: 845 tests PASS, analyzer sạch; chưa build/native smoke mới. [FE-01](../../docs/FE-01.md) nối quote đến Payment chỉ để xem và tăng bảo vệ COD legacy; COD voucher mới vẫn khóa.
 
 - `lib/app/`: route và scope.
 - `lib/features/`: auth, home, catalog, products, cart, checkout.
@@ -39,3 +49,9 @@ C05 kiểm chứng: 321 test customer/33 shared qua, analyze customer sạch. L�
 Xem [hướng dẫn dự án](../../README.md) và [bản đồ codebase](../../docs/CODEBASE.md).
 
 P0-04: avatar recovery native sau restart không có owner RAM xác minh được nên không tự áp vào tài khoản đăng nhập đầu tiên. Chọn ảnh mới trong phiên vẫn hoạt động; kết quả picker phiên cũ bị bỏ qua.
+
+[FE-04](../../docs/FE-04.md) xác minh Catalog/variant/cart/checkout/COD legacy/history bằng tests và Android debug build; snapshot mã legacy được giữ, Source order sai ID/owner bị từ chối. Không có Customer Web target/browser smoke; Admin Web là phép kiểm riêng. Không đổi LEN50/campaign/COD gate hoặc thêm hủy đơn.
+
+Theo yêu cầu mới 08/11/2026, đã bỏ dòng Tạm tính khỏi Cart. Giữ Tiền hàng, Tiền giảm giá và hướng dẫn nhỏ khi quote thiếu địa chỉ/phí ship, đang tải, lỗi hoặc stale. Tổng thanh toán đầy đủ vẫn ở Xem lại đơn hàng/Payment khi quote hợp lệ. Công thức voucher, phí legacy và khóa COD voucher mới giữ nguyên.
+
+Ví voucher: card đo chiều cao theo nội dung riêng và dùng padding ngang nhỏ hơn ở màn hẹp. Copy ba voucher DEMO được rút gọn, vẫn giữ nhãn DEMO, min/cap và thông tin phí ship còn trả; typed rules/IDs/clock không đổi. Không giới hạn chiều cao hoặc thu nhỏ chữ để che nội dung khi người dùng phóng lớn chữ.

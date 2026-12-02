@@ -27,6 +27,15 @@ class SelectedConversation extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
+                const Text(
+                  'Hội thoại mẫu chỉ đọc; chưa hỗ trợ gửi phản hồi hoặc đánh dấu đã xử lý.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 conversationText(
                   item.supportLabel ?? 'Chưa có dữ liệu trạng thái hỗ trợ',
                   size: 13,
@@ -72,7 +81,8 @@ class SelectedConversation extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFDBBAA8)),
+                      color: const Color(0xFFF9FAFB),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -89,8 +99,8 @@ class SelectedConversation extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             filled: false,
-                            hintText: 'Nhập phản hồi cho khách hàng…',
-                            hintStyle: TextStyle(color: conversationInk),
+                            hintText: 'Chưa hỗ trợ nhập phản hồi',
+                            hintStyle: TextStyle(color: Color(0xFF6B7280)),
                             border: InputBorder.none,
                             disabledBorder: InputBorder.none,
                             isDense: true,

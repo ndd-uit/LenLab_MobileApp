@@ -9,6 +9,7 @@ import 'package:lenlab_customer/features/checkout/data/mock_checkout_quote_sourc
 import 'package:lenlab_customer/features/cart/presentation/widgets/cart_summary.dart';
 import 'package:lenlab_customer/features/checkout/presentation/widgets/order_review_totals.dart';
 import 'package:lenlab_customer/features/checkout/presentation/order_review_page.dart';
+import 'package:lenlab_customer/features/checkout/presentation/widgets/payment_method_footer.dart';
 
 import 'voucher_evaluation_test.dart' as v;
 
@@ -445,7 +446,26 @@ void main() {
               find.widgetWithText(ElevatedButton, 'Chọn thanh toán'),
             )
             .onPressed,
-        isNull,
+        isNotNull,
+      );
+      await t.tap(find.text('Chọn thanh toán'));
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widget<OrderReviewPaymentDetails>(
+              find.byType(OrderReviewPaymentDetails),
+            )
+            .quote,
+        same(q),
+      );
+      final payment = t.widget<PaymentMethodFooter>(
+        find.byType(PaymentMethodFooter),
+      );
+      expect(payment.total, q.grandTotalVnd);
+      expect(payment.onContinue, isNull);
+      expect(
+        () => s.requireVoucherCheckoutReady(),
+        throwsA(isA<RepositoryException>()),
       );
       expect(t.takeException(), isNull);
     },
@@ -459,7 +479,12 @@ void main() {
       s.configureCheckoutQuoteSource(source(s, c, shipping: false));
       await t.pumpWidget(CustomerApp(store: s, initialRoute: '/cart'));
       await t.pumpAndSettle();
-      expect(find.text('Chưa đủ thông tin'), findsOneWidget);
+      expect(
+        find.textContaining('Cần xác định phí vận chuyển'),
+        findsOneWidget,
+      );
+      expect(find.text('Tạm tính'), findsNothing);
+      expect(find.text('—'), findsNothing);
       expect(s.checkoutQuote!.grandTotalVnd, isNull);
       t
           .state<NavigatorState>(find.byType(Navigator))

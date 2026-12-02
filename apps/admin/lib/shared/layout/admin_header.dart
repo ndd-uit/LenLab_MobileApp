@@ -40,11 +40,7 @@ class AdminHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => adminPendingNotice(
-                      context,
-                      'Tìm kiếm',
-                      'Tìm kiếm sản phẩm và đơn hàng chưa được triển khai.',
-                    ),
+                    onTap: null,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -60,7 +56,7 @@ class AdminHeader extends StatelessWidget {
                           const SizedBox(width: 12),
                           const Expanded(
                             child: Text(
-                              'Tìm kiếm sản phẩm, đơn hàng...',
+                              'Tìm kiếm toàn hệ thống chưa hỗ trợ',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 14, color: adminText),
@@ -76,47 +72,13 @@ class AdminHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        IconButton(
-          tooltip: 'Thông báo',
-          onPressed: () => adminPendingNotice(
-            context,
-            'Thông báo',
-            'Thông báo admin chưa được tích hợp.',
-          ),
-          icon: SizedBox(
-            width: 20,
-            height: 22,
-            child: Stack(
-              children: [
-                Align(
-                  alignment: Alignment.center,
-                  child: adminAsset('imgContainer9', 15.197, 19.5),
-                ),
-                Positioned(
-                  top: 0,
-                  right: 1,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        adminUnavailableIcon(
+          'Thông báo',
+          adminAsset('imgContainer9', 15.197, 19.5),
         ),
-        IconButton(
-          tooltip: 'Đổi giao diện',
-          onPressed: () => adminPendingNotice(
-            context,
-            'Đổi giao diện',
-            'Giao diện tối chưa được triển khai.',
-          ),
-          icon: adminAsset('imgContainer10', 17.96, 17.955),
+        adminUnavailableIcon(
+          'Đổi giao diện',
+          adminAsset('imgContainer10', 17.96, 17.955),
         ),
       ],
     ),

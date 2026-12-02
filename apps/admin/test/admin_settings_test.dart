@@ -226,10 +226,21 @@ void main() {
       );
       final before = Theme.of(tester.element(find.byType(AdminSettingsPage)))
           .colorScheme;
-      await tester.tap(find.byTooltip('Đổi giao diện'));
+      expect(find.byTooltip('Đổi giao diện chưa hỗ trợ'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is IconButton && w.tooltip == 'Đổi giao diện chưa hỗ trợ',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byTooltip('Đổi giao diện chưa hỗ trợ'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đóng'));
-      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
       expect(
         Theme.of(tester.element(find.byType(AdminSettingsPage))).colorScheme,
         before,

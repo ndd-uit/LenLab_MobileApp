@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 enum ProductCategory {
   toys('Thú bông len'),
   fashion('Thời trang & Phụ kiện');
@@ -65,13 +67,93 @@ abstract interface class AdminProductsSource {
   Future<AdminProductsResult> fetch(AdminProductsQuery query);
 }
 
-class MockAdminProductsSource implements AdminProductsSource {
+abstract interface class AdminProductsCommands {
+  int get revision;
+  void save(
+    AdminProduct product, {
+    String? originalSku,
+    required int expectedRevision,
+  });
+  void delete(String sku, {required int expectedRevision});
+}
+
+class MockAdminProductsSource extends ChangeNotifier
+    implements AdminProductsSource, AdminProductsCommands {
   MockAdminProductsSource({
     this.latency = const Duration(milliseconds: 300),
     List<AdminProduct>? products,
-  }) : products = List.unmodifiable(products ?? adminProductFixtures);
+  }) : _seed = List.unmodifiable(products ?? adminProductFixtures),
+       _products = List.of(products ?? adminProductFixtures);
   final Duration latency;
-  final List<AdminProduct> products;
+  final List<AdminProduct> _seed, _products;
+  List<AdminProduct> get products => List.unmodifiable(_products);
+  @override
+  int get revision => _revision;
+  int _revision = 0;
+  void reset() {
+    _products
+      ..clear()
+      ..addAll(_seed);
+    _revision++;
+    notifyListeners();
+  }
+
+  void _check(int expected) {
+    if (expected != revision) {
+      throw StateError('Dữ liệu sản phẩm đã thay đổi. Vui lòng mở lại form.');
+    }
+    if (failNext) {
+      failNext = false;
+      throw StateError('Không thể lưu sản phẩm. Vui lòng thử lại.');
+    }
+  }
+
+  @override
+  void save(
+    AdminProduct p, {
+    String? originalSku,
+    required int expectedRevision,
+  }) {
+    _check(expectedRevision);
+    if (p.sku != p.sku.trim() ||
+        p.name != p.name.trim() ||
+        p.sku.trim().isEmpty ||
+        p.name.trim().isEmpty ||
+        p.price <= 0 ||
+        p.stock < 0) {
+      throw ArgumentError(
+        'SKU/tên bắt buộc; giá phải dương, tồn kho không âm.',
+      );
+    }
+    if (_products.any(
+      (v) => v.sku.toUpperCase() == p.sku.toUpperCase() && v.sku != originalSku,
+    )) {
+      throw ArgumentError('SKU đã tồn tại.');
+    }
+    if (originalSku == null) {
+      _products.insert(0, p);
+    } else {
+      final index = _products.indexWhere((v) => v.sku == originalSku);
+      if (index < 0 || p.sku != originalSku) {
+        throw StateError('Không tìm thấy SKU cần sửa.');
+      }
+      _products[index] = p;
+    }
+    _revision++;
+    notifyListeners();
+  }
+
+  @override
+  void delete(String sku, {required int expectedRevision}) {
+    _check(expectedRevision);
+    if (!_products.any((v) => v.sku == sku)) {
+      throw StateError('Không tìm thấy sản phẩm.');
+    }
+    _products.removeWhere((v) => v.sku == sku);
+    _revision++;
+    notifyListeners();
+  }
+
   bool failNext = false;
 
   @override

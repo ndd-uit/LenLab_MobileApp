@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../../shared/widgets/admin_list_styles.dart';
+import '../../../../shared/layout/admin_styles.dart';
 import '../../data/admin_reviews_source.dart';
 
 Widget reviewAsset(String alias, double width, double height) =>
@@ -243,11 +244,18 @@ class ReviewCard extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        disabledBackgroundColor: background,
-        disabledForegroundColor: foreground,
+        disabledBackgroundColor: adminDisabledBackground,
+        disabledForegroundColor: adminDisabledForeground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      icon: reviewAsset(icon, icon == 'imgContainer11' ? 13.333 : 14.667, 13.2),
+      icon: Opacity(
+        opacity: 0.45,
+        child: reviewAsset(
+          icon,
+          icon == 'imgContainer11' ? 13.333 : 14.667,
+          13.2,
+        ),
+      ),
       label: Text(
         label,
         textAlign: TextAlign.center,

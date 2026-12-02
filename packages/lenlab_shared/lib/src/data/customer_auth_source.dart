@@ -13,6 +13,16 @@ abstract interface class CustomerAuthSource {
   });
 }
 
+abstract interface class PersistentCustomerAuthSource {
+  Future<CustomerIdentity?> restore();
+  Future<void> saveSession(CustomerIdentity identity);
+  Future<void> clearSession();
+}
+
+abstract interface class GoogleCustomerAuthSource {
+  Future<CustomerIdentity> signInWithGoogle();
+}
+
 const mockCustomerAId = 'customer-demo-a';
 const mockCustomerA = CustomerIdentity(
   id: mockCustomerAId,

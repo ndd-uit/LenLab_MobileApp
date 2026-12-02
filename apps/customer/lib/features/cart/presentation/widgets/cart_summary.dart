@@ -14,6 +14,7 @@ class CartSummary extends StatelessWidget {
   final bool useQuote;
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Divider(color: Color(0x0DFFFFFF), height: 1),
       const SizedBox(height: 16),
@@ -28,26 +29,44 @@ class CartSummary extends StatelessWidget {
             ? 'Chưa xác định'
             : '${discount > 0 ? '-' : ''}${money(discount)}',
       ),
-      const SizedBox(height: 20),
-      _row(
-        'Tạm tính',
-        useQuote
-            ? (quote?.status == CheckoutQuoteStatus.ready
-                  ? money(quote!.itemsPayableVnd!)
-                  : 'Chưa đủ thông tin')
-            : money(subtotal - discount),
-        total: true,
-      ),
+      if (useQuote && quote?.grandTotalVnd == null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _quoteMessage,
+          key: const ValueKey('cart-quote-status'),
+          style: const TextStyle(fontSize: 14, height: 1.5, color: P2.brown),
+        ),
+      ],
     ],
   );
-  Widget _row(String label, String value, {bool total = false}) => Row(
+  String get _quoteMessage {
+    if (quote == null || quote!.status == CheckoutQuoteStatus.loading) {
+      return 'Đang tính ưu đãi và phí vận chuyển…';
+    }
+    return switch (quote!.reason) {
+      'ADDRESS_REQUIRED' =>
+        'Nhập địa chỉ ở bước Thanh toán để tính phí vận chuyển.',
+      'SHIPPING_CONTEXT_REQUIRED' =>
+        'Cần xác định phí vận chuyển cho địa chỉ nhận hàng ở bước Thanh toán.',
+      'EMPTY_SELECTION' => 'Chọn ít nhất một sản phẩm để tính tiền.',
+      'CONFIG_INCOMPLETE' => 'Ưu đãi chưa đủ cấu hình. Chọn ưu đãi khác hoặc Không dùng voucher trong Ví.',
+      'LEGACY_COUPON_CONFLICT' =>
+        'Không thể cộng dồn mã giảm giá. Kiểm tra lựa chọn trong Ví voucher.',
+      _ =>
+        quote!.status == CheckoutQuoteStatus.stale
+            ? 'Thông tin tính tiền đã thay đổi. Kiểm tra lại ở bước Thanh toán.'
+            : 'Chưa tính được tổng tiền. Kiểm tra lại ở bước Thanh toán hoặc bỏ voucher trong Ví.',
+    };
+  }
+
+  Widget _row(String label, String value) => Row(
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
       Expanded(
         child: Text(
           label,
           style: P2
-              .serif(total ? 16 : 14, color: P2.brown)
+              .serif(14, color: P2.brown)
               .copyWith(height: 1.5, letterSpacing: 0),
         ),
       ),
@@ -56,17 +75,9 @@ class CartSummary extends StatelessWidget {
         child: Text(
           value,
           textAlign: TextAlign.right,
-          style: total
-              ? const TextStyle(
-                  fontSize: 24,
-                  height: 32 / 24,
-                  fontWeight: FontWeight.w700,
-                  color: P2.ink,
-                  letterSpacing: 0,
-                )
-              : P2
-                    .serif(14, color: const Color(0xFF0F0F0F))
-                    .copyWith(height: 20 / 14, letterSpacing: 0),
+          style: P2
+              .serif(14, color: const Color(0xFF0F0F0F))
+              .copyWith(height: 20 / 14, letterSpacing: 0),
         ),
       ),
     ],

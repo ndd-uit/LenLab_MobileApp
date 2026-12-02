@@ -14,11 +14,20 @@ class CartVoucher extends StatelessWidget {
     final store = CustomerScope.of(context);
     final quote = store.checkoutQuote;
     final newVoucher = store.hasUnquotedVoucherSelection;
-    final discount = newVoucher
-        ? (quote?.status == CheckoutQuoteStatus.ready
-              ? quote!.itemsDiscountVnd! + quote.shippingDiscountVnd!
-              : 0)
-        : store.checkoutDiscount;
+    final discounts = <String>[];
+    if (newVoucher && quote?.grandTotalVnd != null) {
+      if (quote!.itemsDiscountVnd! > 0) {
+        discounts.add(
+          'Ước tính giảm tiền hàng ${money(quote.itemsDiscountVnd!)}',
+        );
+      }
+      if (quote.shippingDiscountVnd! > 0) {
+        discounts.add(
+          'Ước tính giảm phí ship ${money(quote.shippingDiscountVnd!)}',
+        );
+      }
+    }
+    final discount = store.checkoutDiscount;
     return InkWell(
       onTap: () => go(context, '/vouchers'),
       borderRadius: BorderRadius.circular(32),
@@ -37,8 +46,8 @@ class CartVoucher extends StatelessWidget {
               Expanded(
                 child: Text(
                   newVoucher
-                      ? (discount > 0
-                            ? 'Ước tính giảm ${money(discount)}'
+                      ? (discounts.isNotEmpty
+                            ? discounts.join('\n')
                             : 'Kiểm tra ưu đãi đã chọn')
                       : discount > 0
                       ? '${store.coupon} · Giảm ${money(discount)}'

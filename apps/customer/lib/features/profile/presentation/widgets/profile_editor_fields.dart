@@ -130,7 +130,8 @@ class ProfilePasswordPlaceholder extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   child: InkWell(
-                    onTap: () => missingSpec(context, 'Đổi mật khẩu'),
+                    onTap: () =>
+                        Navigator.pushNamed(context, '/change-password'),
                     borderRadius: BorderRadius.circular(24),
                     child: Container(
                       padding: const EdgeInsets.symmetric(

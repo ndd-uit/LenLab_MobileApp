@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/unavailable_bulk_checkbox.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,8 +8,14 @@ import '../../data/admin_products_source.dart';
 import 'product_styles.dart';
 
 class ProductsTable extends StatefulWidget {
-  const ProductsTable({super.key, required this.products});
+  const ProductsTable({
+    super.key,
+    required this.products,
+    this.onEdit,
+    this.onDelete,
+  });
   final List<AdminProduct> products;
+  final ValueChanged<AdminProduct>? onEdit, onDelete;
   @override
   State<ProductsTable> createState() => _ProductsTableState();
 }
@@ -116,6 +124,22 @@ class _ProductsTableState extends State<ProductsTable> {
                                       color: productMuted,
                                     ),
                                   ),
+                                  if (widget.onEdit != null)
+                                    TextButton(
+                                      key: ValueKey(
+                                        'product-edit-${product.sku}',
+                                      ),
+                                      onPressed: () => widget.onEdit!(product),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: productInk,
+                                        minimumSize: const Size(44, 44),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      child: const Text(
+                                        'Sửa sản phẩm',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -175,50 +199,77 @@ class _ProductsTableState extends State<ProductsTable> {
                         product.category.label,
                         color: const Color(0xFF4B5563),
                       ),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                      Tooltip(
+                        message: widget.onEdit == null
+                            ? 'Trạng thái hiển thị'
+                            : 'Chọn Sửa sản phẩm để thay đổi trạng thái.',
                         child: Padding(
-                          padding: const EdgeInsets.only(left: 20),
-                          child: Semantics(
-                            label:
-                                '${product.name}: ${product.visible ? 'Đang hiển thị' : 'Đang ẩn'}, chỉ đọc',
-                            child: Tooltip(
-                              message: 'Trạng thái chỉ đọc',
-                              child: Container(
-                                width: 36,
-                                height: 20,
-                                alignment: product.visible
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: product.visible
-                                      ? productAccent
-                                      : productBorder,
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Container(
-                                  width: 16,
-                                  height: 16,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            product.visible ? 'Hiển thị' : 'Đang ẩn',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: product.visible
+                                  ? productInk
+                                  : productMuted,
                             ),
                           ),
                         ),
                       ),
-                      const Tooltip(
-                        message: 'Thêm/sửa/xóa chưa triển khai',
-                        child: Center(
-                          child: Text(
-                            '—',
-                            style: TextStyle(color: productMuted),
+                      if (widget.onEdit != null || widget.onDelete != null)
+                        PopupMenuButton<String>(
+                          tooltip: 'Thao tác ${product.name}',
+                          onSelected: (v) {
+                            if (v == 'edit') {
+                              widget.onEdit?.call(product);
+                            } else {
+                              widget.onDelete?.call(product);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            if (widget.onEdit != null)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Sửa sản phẩm'),
+                              ),
+                            if (widget.onDelete != null)
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Xóa sản phẩm'),
+                              ),
+                          ],
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 14),
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Thao tác',
+                                      style: TextStyle(
+                                        color: productInk,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(Icons.arrow_drop_down, size: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const Tooltip(
+                          message: 'Thêm/sửa/xóa chưa triển khai',
+                          child: Center(
+                            child: Text(
+                              '—',
+                              style: TextStyle(color: productMuted),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
               ],
@@ -229,22 +280,7 @@ class _ProductsTableState extends State<ProductsTable> {
     },
   );
 
-  Widget _check() => const Tooltip(
-    message: 'Chọn hàng loạt chưa triển khai',
-    child: Center(
-      child: SizedBox(
-        width: 16,
-        height: 16,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color(0xFFF9FAFB),
-            shape: BoxShape.circle,
-            border: Border.fromBorderSide(BorderSide(color: Color(0xFFD1D5DB))),
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget _check() => const UnavailableBulkCheckbox();
 
   Widget _cell(
     String text, {

@@ -4,8 +4,9 @@ import '../../../../shared/layout/admin_styles.dart';
 import 'product_styles.dart';
 
 class ProductsHeader extends StatelessWidget {
-  const ProductsHeader({super.key, this.onMenu});
+  const ProductsHeader({super.key, this.onMenu, this.onAdd});
   final VoidCallback? onMenu;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -55,14 +56,9 @@ class ProductsHeader extends StatelessWidget {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: productAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              productAsset('imgContainer9', 17.96, 17.955),
             ),
             _action(
               'Xóa mục đã chọn',
@@ -77,10 +73,12 @@ class ProductsHeader extends StatelessWidget {
               13.969,
               13.969,
               productAccent,
+              onPressed: onAdd,
             ),
           ],
         );
-        return constraints.maxWidth >= 850 &&
+        final header =
+            constraints.maxWidth >= 850 &&
                 MediaQuery.textScalerOf(context).scale(14) <= 16
             ? Row(
                 children: [
@@ -93,6 +91,20 @@ class ProductsHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [title, const SizedBox(height: 12), actions],
               );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            if (onAdd != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Chưa hỗ trợ chọn/xóa hàng loạt. Dùng Sửa sản phẩm hoặc Thao tác ở từng dòng.',
+                  style: TextStyle(fontSize: 12, color: productMuted),
+                ),
+              ),
+          ],
+        );
       },
     ),
   );
@@ -102,14 +114,19 @@ class ProductsHeader extends StatelessWidget {
     String asset,
     double width,
     double height,
-    Color color,
-  ) => Tooltip(
-    message: '$label chưa triển khai trong bản chỉ đọc',
+    Color color, {
+    VoidCallback? onPressed,
+  }) => Tooltip(
+    message: onPressed == null
+        ? 'Chưa hỗ trợ thao tác này. Dùng thao tác của từng sản phẩm.'
+        : label,
     child: FilledButton.icon(
-      onPressed: null,
+      onPressed: onPressed,
       style: FilledButton.styleFrom(
-        disabledBackgroundColor: color,
-        disabledForegroundColor: const Color(0xFF523A30),
+        disabledBackgroundColor: const Color(0xFFE5E7EB),
+        backgroundColor: color,
+        foregroundColor: const Color(0xFF523A30),
+        disabledForegroundColor: productMuted,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),

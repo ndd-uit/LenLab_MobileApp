@@ -7,6 +7,8 @@ import 'widgets/product_styles.dart';
 import 'widgets/products_filters.dart';
 import 'widgets/products_pagination.dart';
 import 'widgets/products_table.dart';
+import 'product_editor.dart';
+import '../../../app/admin_scope.dart';
 
 class AdminProductsContent extends StatefulWidget {
   const AdminProductsContent({super.key, this.source});
@@ -30,6 +32,9 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
   void initState() {
     super.initState();
     _source = widget.source ?? MockAdminProductsSource();
+    if (_source is Listenable) {
+      (_source as Listenable).addListener(_changed);
+    }
     _load();
   }
 
@@ -37,17 +42,30 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
   void didUpdateWidget(covariant AdminProductsContent oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
+      if (_source is Listenable) {
+        (_source as Listenable).removeListener(_changed);
+      }
       _source = widget.source ?? MockAdminProductsSource();
+      if (_source is Listenable) {
+        (_source as Listenable).addListener(_changed);
+      }
       _load();
     }
   }
 
   @override
   void dispose() {
+    if (_source is Listenable) {
+      (_source as Listenable).removeListener(_changed);
+    }
     _generation++;
     _debounce?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) _load(page: _requestedPage);
   }
 
   void _load({int page = 1, bool debounce = false}) {
@@ -149,7 +167,19 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ProductsTable(products: _result!.items),
+                  ProductsTable(
+                    products: _result!.items,
+                    onEdit:
+                        _source is AdminProductsCommands &&
+                            AdminScope.maybeOf(context)?.signedIn == true
+                        ? (p) => editAdminProduct(context, _source, product: p)
+                        : null,
+                    onDelete:
+                        _source is AdminProductsCommands &&
+                            AdminScope.maybeOf(context)?.signedIn == true
+                        ? (p) => deleteAdminProduct(context, _source, p)
+                        : null,
+                  ),
                   ProductsPagination(
                     result: _result!,
                     onPage: (page) => _load(page: page),
@@ -158,9 +188,11 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
               ),
       ),
       const SizedBox(height: 16),
-      const Text(
-        'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-        style: TextStyle(fontSize: 12, color: productMuted),
+      Text(
+        _source is AdminProductsCommands
+            ? 'Dữ liệu mock trong RAM • Chưa kết nối backend'
+            : 'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+        style: const TextStyle(fontSize: 12, color: productMuted),
       ),
     ],
   );

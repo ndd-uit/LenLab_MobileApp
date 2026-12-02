@@ -49,7 +49,7 @@ class ReviewsHeader extends StatelessWidget {
                   ),
                   SizedBox(height: 4),
                   Text(
-                    'Quản lý phản hồi và đánh giá từ khách hàng.',
+                    'Chỉ xem đánh giá; chưa hỗ trợ duyệt, ẩn hoặc phản hồi.',
                     style: TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
