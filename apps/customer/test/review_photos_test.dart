@@ -283,6 +283,24 @@ void main() {
         ),
         findsOneWidget,
       );
+      final thumbnail = find.byTooltip(RegExp('^Xem ảnh đánh giá của '));
+      expect(tester.getSize(thumbnail), const Size.square(80));
+      await tester.ensureVisible(thumbnail);
+      await tester.tap(thumbnail);
+      await tester.pumpAndSettle();
+      final viewer = find.byType(InteractiveViewer);
+      expect(viewer, findsOneWidget);
+      expect(
+        tester
+            .widget<Image>(
+              find.descendant(of: viewer, matching: find.byType(Image)),
+            )
+            .fit,
+        BoxFit.contain,
+      );
+      await tester.tap(find.byTooltip('Đóng ảnh'));
+      await tester.pumpAndSettle();
+      expect(viewer, findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

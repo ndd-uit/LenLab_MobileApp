@@ -39,6 +39,9 @@ export class PaymentsService {
     if (order.payment_method !== PaymentMethod.BANK_TRANSFER) {
       throw new BadRequestException('Đơn hàng không sử dụng chuyển khoản');
     }
+    if (order.status !== 'pending' || order.payment_status !== 'pending') {
+      throw new BadRequestException('Đơn hàng không còn chờ chuyển khoản');
+    }
     const totalAmount = Number(order.total_amount);
     const { bank, account, holder } = this.bankConfig();
     const reference = `LL${orderCode.replace(/^WOOL-/, '').replaceAll('-', '').toUpperCase()}`;

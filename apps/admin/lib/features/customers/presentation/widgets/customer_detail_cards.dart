@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../../shared/widgets/admin_detail_card.dart';
+import '../../../../app/admin_order_navigation.dart';
 import '../../data/admin_customer_detail.dart';
 import '../../data/admin_customer.dart';
 import 'customer_styles.dart';
@@ -34,8 +35,13 @@ InputDecoration customerLockedInput({String? hint, Widget? prefix}) =>
     );
 
 class CustomerPersonalCard extends StatelessWidget {
-  const CustomerPersonalCard({super.key, required this.detail});
+  const CustomerPersonalCard({
+    super.key,
+    required this.detail,
+    this.live = false,
+  });
   final AdminCustomerDetail detail;
+  final bool live;
   @override
   Widget build(BuildContext context) => AdminDetailCard(
     title: 'Thông tin cá nhân',
@@ -123,11 +129,20 @@ class CustomerPersonalCard extends StatelessWidget {
                           ? 'Chưa có dữ liệu'
                           : adminListMoney(detail.totalSpent!),
                     ),
-                    ('HẠNG THÀNH VIÊN', detail.membership ?? 'Chưa có dữ liệu'),
-                    (
-                      'ĐỊA CHỈ MẶC ĐỊNH',
-                      detail.defaultAddress ?? 'Chưa có dữ liệu',
-                    ),
+                    if (!live)
+                      (
+                        'HẠNG THÀNH VIÊN',
+                        detail.membership ?? 'Chưa có dữ liệu',
+                      ),
+                    if (!live ||
+                        detail.customer.role == AdminCustomerRole.customer)
+                      (
+                        'ĐỊA CHỈ MẶC ĐỊNH',
+                        detail.defaultAddress ??
+                            (live
+                                ? 'Chưa đặt địa chỉ mặc định'
+                                : 'Chưa có dữ liệu'),
+                      ),
                   ])
                     SizedBox(
                       width: width,
@@ -203,8 +218,17 @@ class CustomerPersonalCard extends StatelessWidget {
 }
 
 class CustomerAccountCard extends StatelessWidget {
-  const CustomerAccountCard({super.key, required this.customer});
+  const CustomerAccountCard({
+    super.key,
+    required this.customer,
+    this.onLockChanged,
+    this.statusBusy = false,
+    this.notesAction,
+  });
   final AdminCustomer customer;
+  final ValueChanged<bool>? onLockChanged;
+  final bool statusBusy;
+  final Widget? notesAction;
   @override
   Widget build(BuildContext context) => AdminDetailCard(
     title: 'Quản lý tài khoản',
@@ -214,90 +238,120 @@ class CustomerAccountCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Trạng thái khóa',
-            style: TextStyle(fontSize: 14, color: adminListInk),
-          ),
-          Row(
-            children: [
-              SizedBox(
-                width: 44,
-                height: 24,
-                child: FittedBox(
-                  fit: BoxFit.fill,
-                  child: Switch(
-                    value: customer.status == AdminCustomerStatus.blocked,
-                    onChanged: null,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    thumbColor: const WidgetStatePropertyAll(Colors.white),
-                    trackOutlineColor: const WidgetStatePropertyAll(
-                      Colors.transparent,
-                    ),
-                    trackColor: WidgetStatePropertyAll(
-                      customer.status == AdminCustomerStatus.blocked
-                          ? customerAccent
-                          : const Color(0xFFE5E7EB),
+          if (notesAction != null && onLockChanged != null)
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(customer.status.label),
+                subtitle: Text(
+                  statusBusy
+                      ? 'Đang cập nhật trạng thái…'
+                      : customer.status == AdminCustomerStatus.blocked
+                      ? 'Bấm để mở khóa tài khoản'
+                      : 'Bấm để khóa tài khoản',
+                ),
+                value: customer.status == AdminCustomerStatus.blocked,
+                onChanged: statusBusy ? null : onLockChanged,
+              ),
+            )
+          else if (notesAction != null)
+            Text('Trạng thái: ${customer.status.label}')
+          else ...[
+            const Text(
+              'Trạng thái khóa',
+              style: TextStyle(fontSize: 14, color: adminListInk),
+            ),
+            Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  height: 24,
+                  child: FittedBox(
+                    fit: BoxFit.fill,
+                    child: Switch(
+                      value: customer.status == AdminCustomerStatus.blocked,
+                      onChanged: statusBusy ? null : onLockChanged,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      thumbColor: const WidgetStatePropertyAll(Colors.white),
+                      trackOutlineColor: const WidgetStatePropertyAll(
+                        Colors.transparent,
+                      ),
+                      trackColor: WidgetStatePropertyAll(
+                        customer.status == AdminCustomerStatus.blocked
+                            ? customerAccent
+                            : const Color(0xFFE5E7EB),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Khóa tài khoản',
-                  style: TextStyle(fontSize: 14, color: adminListInk),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Lý do khóa / Mở khóa',
-            style: TextStyle(fontSize: 14, color: adminListInk),
-          ),
-          const SizedBox(height: 8),
-          InputDecorator(
-            decoration: customerLockedInput(),
-            child: Row(
-              children: [
+                const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Chưa có dữ liệu lý do',
-                    style: TextStyle(fontSize: 14, color: adminListMuted),
+                    'Khóa tài khoản',
+                    style: TextStyle(fontSize: 14, color: adminListInk),
                   ),
                 ),
-                customerDetailAsset('imgImage', 21, 21),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Ghi chú thêm',
-            style: TextStyle(fontSize: 14, color: adminListInk),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            enabled: false,
-            maxLines: 2,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 20 / 14,
-              color: adminListMuted,
+            const SizedBox(height: 16),
+            const Text(
+              'Lý do khóa / Mở khóa',
+              style: TextStyle(fontSize: 14, color: adminListInk),
             ),
-            decoration: customerLockedInput(
-              hint: 'Chưa có dữ liệu ghi chú quản trị',
+            const SizedBox(height: 8),
+            InputDecorator(
+              decoration: customerLockedInput(),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Chưa có dữ liệu lý do',
+                      style: TextStyle(fontSize: 14, color: adminListMuted),
+                    ),
+                  ),
+                  customerDetailAsset('imgImage', 21, 21),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Chỉ đọc • Chưa hỗ trợ thay đổi tài khoản',
-            style: TextStyle(fontSize: 12, color: adminListMuted),
-          ),
+            const SizedBox(height: 16),
+            const Text(
+              'Ghi chú thêm',
+              style: TextStyle(fontSize: 14, color: adminListInk),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              enabled: false,
+              maxLines: 2,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 20 / 14,
+                color: adminListMuted,
+              ),
+              decoration: customerLockedInput(
+                hint: 'Chưa có dữ liệu ghi chú quản trị',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              statusBusy
+                  ? 'Đang cập nhật trạng thái…'
+                  : onLockChanged != null
+                  ? 'Chọn công tắc để xác nhận thay đổi.'
+                  : 'Chỉ đọc • Chưa hỗ trợ thay đổi tài khoản',
+              style: const TextStyle(fontSize: 12, color: adminListMuted),
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             'Vai trò: ${customer.role.label}',
             style: const TextStyle(fontSize: 12, color: adminListMuted),
           ),
+          if (notesAction case final action?) ...[
+            const SizedBox(height: 16),
+            Align(alignment: Alignment.centerLeft, child: action),
+          ],
         ],
       ),
     ),
@@ -305,7 +359,8 @@ class CustomerAccountCard extends StatelessWidget {
 }
 
 class CustomerHistoryCard extends StatelessWidget {
-  const CustomerHistoryCard({super.key});
+  const CustomerHistoryCard({super.key, this.orders});
+  final List<AdminCustomerOrder>? orders;
   Widget _controls() => Row(
     children: [
       Expanded(
@@ -346,19 +401,37 @@ class CustomerHistoryCard extends StatelessWidget {
       return AdminDetailCard(
         title: 'Lịch sử mua hàng',
         icon: customerDetailAsset('imgContainer16', 20.267, 18.004),
-        trailing: wide ? SizedBox(width: 296, child: _controls()) : null,
+        trailing: wide && orders == null
+            ? SizedBox(width: 296, child: _controls())
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!wide)
+            if (!wide && orders == null)
               Padding(padding: const EdgeInsets.all(24), child: _controls()),
-            Padding(
-              padding: EdgeInsets.fromLTRB(24, wide ? 24 : 0, 24, 24),
-              child: const Text(
-                'Chưa có dữ liệu lịch sử mua hàng liên kết với người dùng này.',
-                style: TextStyle(fontSize: 14, color: adminListMuted),
+            if (orders?.isNotEmpty ?? false)
+              for (final order in orders!)
+                Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    title: Text(order.code),
+                    subtitle: Text(
+                      '${order.status} · ${adminListMoney(order.total)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openAdminOrderDetail(context, order.code),
+                  ),
+                )
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(24, wide ? 24 : 0, 24, 24),
+                child: Text(
+                  orders == null
+                      ? 'Chưa có dữ liệu lịch sử mua hàng liên kết với người dùng này.'
+                      : 'Khách hàng chưa có đơn hàng.',
+                  style: const TextStyle(fontSize: 14, color: adminListMuted),
+                ),
               ),
-            ),
           ],
         ),
       );

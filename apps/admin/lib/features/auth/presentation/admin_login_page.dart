@@ -80,7 +80,13 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = AdminScope.of(context).busy;
+    final session = AdminScope.of(context);
+    final busy = session.busy;
+    final notice =
+        error ??
+        (session.expired
+            ? 'Phiên quản trị hết hiệu lực. Đăng nhập lại để tiếp tục.'
+            : null);
     return Scaffold(
       backgroundColor: const Color(0xFFF8F7F6),
       body: AdminLoginBackground(
@@ -322,13 +328,13 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                       ),
                                     ],
                                   ),
-                                  if (error != null)
+                                  if (notice != null)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Semantics(
                                         liveRegion: true,
                                         child: Text(
-                                          error!,
+                                          notice,
                                           style: const TextStyle(
                                             color: Color(0xFFB91C1C),
                                             height: 1.5,

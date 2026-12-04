@@ -22,6 +22,7 @@ class PendingCartCod implements CodOrderSource {
         address: d.address,
         shipping: d.shipping,
         discount: d.discount,
+        couponCode: d.coupon.isEmpty ? null : d.coupon,
       ),
     );
   }

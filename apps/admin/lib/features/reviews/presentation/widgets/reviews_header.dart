@@ -10,12 +10,14 @@ class ReviewsHeader extends StatelessWidget {
     required this.onSearch,
     required this.stars,
     required this.onStars,
+    this.onRefresh,
     this.onMenu,
   });
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final int? stars;
   final ValueChanged<int?> onStars;
+  final VoidCallback? onRefresh;
   final VoidCallback? onMenu;
   @override
   Widget build(BuildContext context) => Container(
@@ -34,11 +36,11 @@ class ReviewsHeader extends StatelessWidget {
                 onPressed: onMenu,
                 icon: const Icon(Icons.menu, color: adminListInk),
               ),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Đánh giá sản phẩm',
                     style: TextStyle(
                       fontSize: 24,
@@ -47,10 +49,12 @@ class ReviewsHeader extends StatelessWidget {
                       color: adminListInk,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'Quản lý phản hồi và đánh giá từ khách hàng.',
-                    style: TextStyle(
+                    onRefresh == null
+                        ? 'Chỉ xem đánh giá; chưa hỗ trợ duyệt, ẩn hoặc phản hồi.'
+                        : 'Xem đánh giá của khách hàng và phản hồi với tư cách LENLAB.',
+                    style: const TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
                       color: adminListMuted,
@@ -139,6 +143,12 @@ class ReviewsHeader extends StatelessWidget {
           children: [
             SizedBox(width: c.maxWidth < 300 ? c.maxWidth : 264, child: input),
             filter,
+            if (onRefresh != null)
+              IconButton(
+                tooltip: 'Tải lại đánh giá',
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh),
+              ),
           ],
         );
         return c.maxWidth >= 930 &&

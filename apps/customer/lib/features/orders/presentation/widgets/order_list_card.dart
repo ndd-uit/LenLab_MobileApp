@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
+import '../../../../app/customer_scope.dart';
 import '../order_list_styles.dart';
 import '../../../reviews/presentation/review_navigation.dart';
 import '../buy_again_dialog.dart';
@@ -34,6 +35,7 @@ class _OrderListCardState extends State<OrderListCard> {
   @override
   Widget build(BuildContext context) {
     final order = widget.order;
+    final canReview = CustomerScope.of(context).canReviewOrder(order);
     final onDetails = widget.onDetails;
     final cancelled = order.state == OrderState.cancelled;
     final count = order.lines.fold<int>(0, (sum, line) => sum + line.quantity);
@@ -66,7 +68,7 @@ class _OrderListCardState extends State<OrderListCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Mã đơn: #${order.id}',
+                          'Mã đơn: #${order.displayCode}',
                           style: orderListType(
                             12,
                             serif: true,
@@ -162,6 +164,7 @@ class _OrderListCardState extends State<OrderListCard> {
                   padding: const EdgeInsets.only(top: 13),
                   child: _FooterLayout(
                     order: order,
+                    canReview: canReview,
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,11 +203,12 @@ class _OrderListCardState extends State<OrderListCard> {
                               outline: true,
                               onPressed: buyingAgain ? null : buyAgain,
                             ),
-                            _Action(
-                              'Đánh giá',
-                              onPressed: () =>
-                                  openOrderReview(context, order.id),
-                            ),
+                            if (canReview)
+                              _Action(
+                                'Đánh giá',
+                                onPressed: () =>
+                                    openOrderReview(context, order.id),
+                              ),
                           ],
                         )
                       else
@@ -227,8 +231,13 @@ class _OrderListCardState extends State<OrderListCard> {
 
 /// Keep the amount at the left; move only the actions when text needs more room.
 class _FooterLayout extends StatelessWidget {
-  const _FooterLayout({required this.order, required this.children});
+  const _FooterLayout({
+    required this.order,
+    required this.canReview,
+    required this.children,
+  });
   final Order order;
+  final bool canReview;
   final List<Widget> children;
 
   @override
@@ -253,9 +262,7 @@ class _FooterLayout extends StatelessWidget {
       final actionsWidth = order.state == OrderState.delivered
           ? textWidth('Mua lại', actionStyle) +
                 30 +
-                8 +
-                textWidth('Đánh giá', actionStyle) +
-                32
+                (canReview ? 8 + textWidth('Đánh giá', actionStyle) + 32 : 0)
           : textWidth(
                   order.state == OrderState.cancelled ? 'Xem lại' : 'Chi tiết',
                   actionStyle,

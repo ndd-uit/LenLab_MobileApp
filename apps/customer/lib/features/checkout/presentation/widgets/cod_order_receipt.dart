@@ -16,7 +16,12 @@ class CodOrderReceipt extends StatelessWidget {
     ),
     child: Column(
       children: [
-        _ReceiptRow('Mã đơn hàng', '#${order.id}', first: true, code: true),
+        _ReceiptRow(
+          'Mã đơn hàng',
+          '#${order.displayCode}',
+          first: true,
+          code: true,
+        ),
         _ReceiptRow(
           'Giao hàng dự kiến',
           order.deliveryEstimate ?? 'Chờ shop xác nhận',

@@ -1,3 +1,6 @@
+import '../../../../shared/widgets/unavailable_bulk_checkbox.dart';
+import '../../../../widgets/admin_catalog_image.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,8 +9,22 @@ import '../../data/admin_products_source.dart';
 import 'product_styles.dart';
 
 class ProductsTable extends StatefulWidget {
-  const ProductsTable({super.key, required this.products});
+  const ProductsTable({
+    super.key,
+    required this.products,
+    this.onEdit,
+    this.onVariants,
+    this.onDelete,
+    this.selected = const {},
+    this.onSelect,
+    this.onSelectPage,
+  });
   final List<AdminProduct> products;
+  final ValueChanged<AdminProduct>? onEdit, onDelete;
+  final ValueChanged<AdminProduct>? onVariants;
+  final Set<String> selected;
+  final void Function(AdminProduct, bool)? onSelect;
+  final ValueChanged<bool>? onSelectPage;
   @override
   State<ProductsTable> createState() => _ProductsTableState();
 }
@@ -53,7 +70,7 @@ class _ProductsTableState extends State<ProductsTable> {
                 TableRow(
                   decoration: const BoxDecoration(color: Color(0xFFF9FAFB)),
                   children: [
-                    _check(),
+                    _pageCheck(),
                     for (final label in [
                       'SẢN PHẨM',
                       'MÃ SKU',
@@ -82,9 +99,9 @@ class _ProductsTableState extends State<ProductsTable> {
                 ),
                 for (final product in widget.products)
                   TableRow(
-                    key: ValueKey('product-row-${product.sku}'),
+                    key: ValueKey('product-row-${product.key}'),
                     children: [
-                      _check(),
+                      _rowCheck(product),
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 20,
@@ -92,7 +109,7 @@ class _ProductsTableState extends State<ProductsTable> {
                         ),
                         child: Row(
                           children: [
-                            _thumbnail(product.thumbnail),
+                            _thumbnail(product),
                             const SizedBox(width: 16),
                             Expanded(
                               child: Column(
@@ -116,6 +133,22 @@ class _ProductsTableState extends State<ProductsTable> {
                                       color: productMuted,
                                     ),
                                   ),
+                                  if (widget.onEdit != null)
+                                    TextButton(
+                                      key: ValueKey(
+                                        'product-edit-${product.key}',
+                                      ),
+                                      onPressed: () => widget.onEdit!(product),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: productInk,
+                                        minimumSize: const Size(44, 44),
+                                        padding: EdgeInsets.zero,
+                                      ),
+                                      child: const Text(
+                                        'Sửa sản phẩm',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -175,50 +208,90 @@ class _ProductsTableState extends State<ProductsTable> {
                         product.category.label,
                         color: const Color(0xFF4B5563),
                       ),
-                      Align(
-                        alignment: Alignment.centerLeft,
+                      Tooltip(
+                        message: widget.onEdit == null
+                            ? 'Trạng thái hiển thị'
+                            : 'Chọn Sửa sản phẩm để thay đổi trạng thái.',
                         child: Padding(
-                          padding: const EdgeInsets.only(left: 20),
-                          child: Semantics(
-                            label:
-                                '${product.name}: ${product.visible ? 'Đang hiển thị' : 'Đang ẩn'}, chỉ đọc',
-                            child: Tooltip(
-                              message: 'Trạng thái chỉ đọc',
-                              child: Container(
-                                width: 36,
-                                height: 20,
-                                alignment: product.visible
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: product.visible
-                                      ? productAccent
-                                      : productBorder,
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Container(
-                                  width: 16,
-                                  height: 16,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            product.visible ? 'Hiển thị' : 'Đang ẩn',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: product.visible
+                                  ? productInk
+                                  : productMuted,
                             ),
                           ),
                         ),
                       ),
-                      const Tooltip(
-                        message: 'Thêm/sửa/xóa chưa triển khai',
-                        child: Center(
-                          child: Text(
-                            '—',
-                            style: TextStyle(color: productMuted),
+                      if (widget.onEdit != null ||
+                          widget.onDelete != null ||
+                          widget.onVariants != null)
+                        PopupMenuButton<String>(
+                          tooltip: 'Thao tác ${product.name}',
+                          onSelected: (v) {
+                            if (v == 'edit') {
+                              widget.onEdit?.call(product);
+                            } else if (v == 'variants') {
+                              widget.onVariants?.call(product);
+                            } else if (v == 'delete') {
+                              widget.onDelete?.call(product);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            if (widget.onVariants != null && product.id != null)
+                              const PopupMenuItem(
+                                value: 'variants',
+                                child: Text('Biến thể và tồn kho'),
+                              ),
+                            if (widget.onEdit != null)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Sửa sản phẩm'),
+                              ),
+                            if (widget.onDelete != null)
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  product.id != null
+                                      ? 'Ẩn sản phẩm'
+                                      : 'Xóa sản phẩm',
+                                ),
+                              ),
+                          ],
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 14),
+                            child: Center(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Thao tác',
+                                      style: TextStyle(
+                                        color: productInk,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(Icons.arrow_drop_down, size: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const Tooltip(
+                          message: 'Thêm/sửa/xóa chưa triển khai',
+                          child: Center(
+                            child: Text(
+                              '—',
+                              style: TextStyle(color: productMuted),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
               ],
@@ -229,22 +302,43 @@ class _ProductsTableState extends State<ProductsTable> {
     },
   );
 
-  Widget _check() => const Tooltip(
-    message: 'Chọn hàng loạt chưa triển khai',
-    child: Center(
-      child: SizedBox(
-        width: 16,
-        height: 16,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color(0xFFF9FAFB),
-            shape: BoxShape.circle,
-            border: Border.fromBorderSide(BorderSide(color: Color(0xFFD1D5DB))),
-          ),
-        ),
+  Widget _pageCheck() {
+    if (widget.onSelectPage == null) return const UnavailableBulkCheckbox();
+    final eligible = widget.products.where(
+      (p) => p.canChangeVisibility && p.id != null,
+    );
+    final selectedCount = eligible
+        .where((p) => widget.selected.contains(p.id))
+        .length;
+    final allSelected = eligible.isNotEmpty && selectedCount == eligible.length;
+    return Center(
+      child: Checkbox(
+        semanticLabel: 'Chọn tất cả sản phẩm khả dụng trên trang này',
+        tristate: true,
+        value: allSelected
+            ? true
+            : selectedCount == 0
+            ? false
+            : null,
+        onChanged: eligible.isEmpty
+            ? null
+            : (_) => widget.onSelectPage!(!allSelected),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _rowCheck(AdminProduct product) {
+    if (widget.onSelect == null) return const UnavailableBulkCheckbox();
+    return Center(
+      child: Checkbox(
+        semanticLabel: 'Chọn ${product.name}',
+        value: widget.selected.contains(product.id),
+        onChanged: product.canChangeVisibility && product.id != null
+            ? (value) => widget.onSelect!(product, value ?? false)
+            : null,
+      ),
+    );
+  }
 
   Widget _cell(
     String text, {
@@ -266,7 +360,7 @@ class _ProductsTableState extends State<ProductsTable> {
     ),
   );
 
-  Widget _thumbnail(ProductThumbnail thumbnail) => Container(
+  Widget _thumbnail(AdminProduct product) => Container(
     width: 48,
     height: 48,
     decoration: BoxDecoration(
@@ -274,15 +368,22 @@ class _ProductsTableState extends State<ProductsTable> {
       border: Border.all(color: productBorder),
       borderRadius: BorderRadius.circular(8),
     ),
-    child: Center(
-      child: switch (thumbnail) {
-        ProductThumbnail.image => productAsset('imgContainer14', 18, 18),
-        ProductThumbnail.camera => productAsset('imgContainer17', 23.016, 21),
-        ProductThumbnail.pending => const Text(
-          'CHỜ ẢNH',
-          style: TextStyle(fontSize: 9, color: Color(0xFF523A30)),
-        ),
-      },
-    ),
+    clipBehavior: Clip.antiAlias,
+    child: product.imageUrl != null
+        ? AdminCatalogImage(product.imageUrl!, errorIconSize: 18)
+        : Center(
+            child: switch (product.thumbnail) {
+              ProductThumbnail.image => productAsset('imgContainer14', 18, 18),
+              ProductThumbnail.camera => productAsset(
+                'imgContainer17',
+                23.016,
+                21,
+              ),
+              ProductThumbnail.pending => const Text(
+                'CHỜ ẢNH',
+                style: TextStyle(fontSize: 9, color: Color(0xFF523A30)),
+              ),
+            },
+          ),
   );
 }

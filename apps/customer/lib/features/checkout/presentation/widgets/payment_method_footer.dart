@@ -7,10 +7,12 @@ class PaymentMethodFooter extends StatelessWidget {
     required this.total,
     required this.onContinue,
     this.busy = false,
+    this.actionLabel = 'Đặt hàng COD',
   });
   final int? total;
   final VoidCallback? onContinue;
   final bool busy;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -80,7 +82,7 @@ class PaymentMethodFooter extends StatelessWidget {
                 ],
                 Flexible(
                   child: Text(
-                    busy ? 'Đang đặt đơn…' : 'Đặt hàng COD',
+                    busy ? 'Đang đặt đơn…' : actionLabel,
                     textAlign: TextAlign.center,
                   ),
                 ),

@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { configureMediaBodyParser } from '../src/common/media-body-parser.js';
+import { ContentService } from '../src/features/content.service.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -57,7 +58,13 @@ describe('AppController (e2e)', () => {
   ])('requires authentication for %s', (path) => {
     return request(app.getHttpServer()).get(path).expect(401);
   });
-  it.each(['/blogs', '/library', '/content/banners', '/returns'])(
+  it('serves the public banner feed without an admin token', async () => {
+    const banner = { id: 'banner-test', title: 'Test banner', image: 'https://example.test/banner.png' };
+    const spy = vi.spyOn(app.get(ContentService), 'banners').mockResolvedValue([banner]);
+    await request(app.getHttpServer()).get('/content/banners').expect(200, [banner]);
+    expect(spy).toHaveBeenCalledOnce();
+  });
+  it.each(['/blogs', '/library', '/returns'])(
     'keeps the excluded %s API out of the app',
     (path) => request(app.getHttpServer()).get(path).expect(404),
   );

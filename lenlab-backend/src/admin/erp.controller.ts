@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -11,13 +12,16 @@ import {
 import {
   IsBoolean,
   IsInt,
+  IsISO8601,
   IsString,
   Length,
   Max,
   Min,
   Matches,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
@@ -35,6 +39,18 @@ class NoteDto {
 class AdvanceOrderDto {
   @IsIn(['processing', 'shipping', 'delivered']) status!: string;
   @IsString() expectedStatus!: string;
+}
+class UpdateOrderRecipientDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString() @Length(1, 255) recipientName!: string;
+
+  @Transform(({ value }) => typeof value === 'string' ? value.replace(/\s+/g, '') : value)
+  @IsString() @Length(8, 16) @Matches(/^\+?[0-9]{8,15}$/)
+  phone!: string;
+
+  @ValidateIf((_object, value) => value !== null)
+  @IsISO8601()
+  expectedUpdatedAt!: string | null;
 }
 @Controller('admin/erp')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -63,6 +79,13 @@ export class ErpController {
     @CurrentUser('id') admin: string,
   ) {
     return this.erp.advanceOrder(id, body.status, body.expectedStatus, admin);
+  }
+  @Patch('orders/:id/recipient')
+  updateRecipient(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateOrderRecipientDto,
+  ) {
+    return this.erp.updateOrderRecipient(id, body);
   }
   @Get('cases') cases(@Query('page') page?: string) {
     return this.erp.cases(page);

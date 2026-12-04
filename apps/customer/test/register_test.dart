@@ -9,11 +9,12 @@ void main() {
   Future<void> fill(
     WidgetTester tester, {
     String confirmation = 'khacmatkhau',
+    String identity = 'khach@example.com',
   }) async {
     final fields = find.byType(TextFormField);
     for (final entry in [
       'Nguyễn Văn A',
-      'khach@example.com',
+      identity,
       'matkhau',
       confirmation,
     ].asMap().entries) {
@@ -23,6 +24,21 @@ void main() {
     await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Đăng ký'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('mock registration still accepts a phone number', (tester) async {
+    final store = LenlabStore(
+      repository: MockLenlabRepository(latency: Duration.zero),
+    );
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      CustomerApp(initialRoute: '/register', store: store),
+    );
+    await tester.pumpAndSettle();
+    await fill(tester, confirmation: 'matkhau', identity: '0900000999');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Đăng ký'));
+    await tester.pumpAndSettle();
+    expect(store.signedIn, isTrue);
+  });
 
   testWidgets(
     'mismatch blocks registration and updates when either password changes',

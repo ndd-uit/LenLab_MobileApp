@@ -43,12 +43,21 @@ class ProfileAvatar extends StatelessWidget {
             height: 42.667,
           )
         : ClipOval(
-            child: P2Asset(
-              file!,
-              width: size,
-              height: size,
-              label: 'Ảnh đại diện mẫu',
-            ),
+            child: file!.startsWith('https://')
+                ? Image.network(
+                    file!,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.person_outline, color: P2.brown),
+                  )
+                : P2Asset(
+                    file!,
+                    width: size,
+                    height: size,
+                    label: 'Ảnh đại diện mẫu',
+                  ),
           ),
   );
 }

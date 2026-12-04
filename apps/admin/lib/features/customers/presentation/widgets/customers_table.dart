@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/unavailable_bulk_checkbox.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,8 +10,18 @@ import 'customer_styles.dart';
 import '../../../../app/admin_customer_navigation.dart';
 
 class CustomersTable extends StatefulWidget {
-  const CustomersTable({super.key, required this.customers});
+  const CustomersTable({
+    super.key,
+    required this.customers,
+    this.onDetailsClosed,
+    this.showUnsupportedBulk = true,
+    this.onStatusChanged,
+    this.statusBusy = false,
+  });
   final List<AdminCustomer> customers;
+  final VoidCallback? onDetailsClosed;
+  final bool showUnsupportedBulk, statusBusy;
+  final ValueChanged<AdminCustomer>? onStatusChanged;
   @override
   State<CustomersTable> createState() => _CustomersTableState();
 }
@@ -39,14 +51,17 @@ class _CustomersTableState extends State<CustomersTable> {
           ),
           child: Table(
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            columnWidths: const {
-              0: FixedColumnWidth(64),
-              1: FlexColumnWidth(270),
-              2: FlexColumnWidth(150),
-              3: FlexColumnWidth(127),
-              4: FlexColumnWidth(107),
-              5: FlexColumnWidth(133),
-              6: FixedColumnWidth(104),
+            columnWidths: {
+              if (widget.showUnsupportedBulk) 0: const FixedColumnWidth(64),
+              for (final (index, width) in const [
+                FlexColumnWidth(270),
+                FlexColumnWidth(150),
+                FlexColumnWidth(127),
+                FlexColumnWidth(107),
+                FlexColumnWidth(133),
+                FixedColumnWidth(104),
+              ].indexed)
+                index + (widget.showUnsupportedBulk ? 1 : 0): width,
             },
             border: const TableBorder(
               horizontalInside: BorderSide(color: adminListBorder),
@@ -55,7 +70,7 @@ class _CustomersTableState extends State<CustomersTable> {
               TableRow(
                 decoration: const BoxDecoration(color: Color(0xFFF9FAFB)),
                 children: [
-                  _check(header: true),
+                  if (widget.showUnsupportedBulk) _check(header: true),
                   for (final label in [
                     'NGƯỜI DÙNG',
                     'SỐ ĐIỆN THOẠI',
@@ -90,7 +105,7 @@ class _CustomersTableState extends State<CustomersTable> {
                         : Colors.white,
                   ),
                   children: [
-                    _check(),
+                    if (widget.showUnsupportedBulk) _check(),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -193,19 +208,42 @@ class _CustomersTableState extends State<CustomersTable> {
                         child: _status(customer.status),
                       ),
                     ),
-                    Center(
-                      child: IconButton(
-                        key: ValueKey('customer-detail-${customer.id}'),
-                        tooltip: 'Xem chi tiết ${customer.name}',
-                        onPressed: () =>
-                            openAdminCustomerDetail(context, customer.id),
-                        icon: P2Asset.node(
-                          '2026:9129',
-                          'imgContainer19',
-                          width: 20,
-                          height: 20,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          key: ValueKey('customer-detail-${customer.id}'),
+                          tooltip: 'Xem chi tiết ${customer.name}',
+                          onPressed: () async {
+                            await openAdminCustomerDetail(context, customer.id);
+                            if (mounted) widget.onDetailsClosed?.call();
+                          },
+                          icon: P2Asset.node(
+                            '2026:9129',
+                            'imgContainer19',
+                            width: 20,
+                            height: 20,
+                          ),
                         ),
-                      ),
+                        if (widget.onStatusChanged != null &&
+                            customer.role == AdminCustomerRole.customer)
+                          IconButton(
+                            key: ValueKey('customer-status-${customer.id}'),
+                            tooltip:
+                                customer.status == AdminCustomerStatus.active
+                                ? 'Khóa tài khoản ${customer.name}'
+                                : 'Mở khóa tài khoản ${customer.name}',
+                            onPressed: widget.statusBusy
+                                ? null
+                                : () => widget.onStatusChanged!(customer),
+                            icon: Icon(
+                              customer.status == AdminCustomerStatus.active
+                                  ? Icons.lock_outline
+                                  : Icons.lock_open_outlined,
+                              size: 20,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -287,23 +325,6 @@ class _CustomersTableState extends State<CustomersTable> {
   );
   Widget _check({bool header = false}) => SizedBox(
     height: header ? 64 : 72,
-    child: const Tooltip(
-      message: 'Chọn hàng loạt chưa triển khai',
-      child: Center(
-        child: SizedBox(
-          width: 16,
-          height: 16,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Color(0xFFF9FAFB),
-              shape: BoxShape.circle,
-              border: Border.fromBorderSide(
-                BorderSide(color: Color(0xFFD1D5DB)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
+    child: const UnavailableBulkCheckbox(),
   );
 }

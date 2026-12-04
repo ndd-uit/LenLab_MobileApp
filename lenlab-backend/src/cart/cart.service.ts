@@ -125,6 +125,10 @@ export class CartService {
         variant_id: dto.variant,
         quantity: dto.quantity,
       });
+      if (error?.code === '23503' &&
+          error.message.includes('cart_items_variant_reference_fk')) {
+        throw new BadRequestException('Biến thể không còn bán. Vui lòng tải lại sản phẩm.');
+      }
       if (error) {
         throw new ServiceUnavailableException('Không thể thêm sản phẩm vào giỏ hàng');
       }

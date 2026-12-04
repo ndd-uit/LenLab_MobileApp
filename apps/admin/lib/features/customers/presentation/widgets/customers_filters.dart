@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../data/admin_customers_source.dart';
 import 'customer_styles.dart';
@@ -13,9 +13,11 @@ class CustomersFilters extends StatelessWidget {
     required this.onRole,
     required this.onStatus,
     required this.onClear,
+    this.includeAdmin = false,
   });
   final TextEditingController search;
   final AdminCustomerRole? role;
+  final bool includeAdmin;
   final AdminCustomerStatus? status;
   final ValueChanged<String> onSearch;
   final ValueChanged<AdminCustomerRole?> onRole;
@@ -85,7 +87,8 @@ class CustomersFilters extends StatelessWidget {
               entries: {
                 -1: 'Tất cả vai trò',
                 for (final value in AdminCustomerRole.values)
-                  value.index: value.label,
+                  if (includeAdmin || value != AdminCustomerRole.admin)
+                    value.index: value.label,
               },
               onChanged: (value) =>
                   onRole(value == -1 ? null : AdminCustomerRole.values[value]),
@@ -203,4 +206,3 @@ class CustomersFilters extends StatelessWidget {
     ),
   );
 }
-

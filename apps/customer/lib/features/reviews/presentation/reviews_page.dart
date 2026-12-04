@@ -6,6 +6,7 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 import 'review_styles.dart';
 import 'widgets/review_summary.dart';
 import 'widgets/review_card.dart';
+import '../data/api_review_source.dart';
 
 class ReviewsPage extends StatefulWidget {
   const ReviewsPage({super.key, required this.productId, this.source});
@@ -29,7 +30,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
       reviewsCount = count;
       source =
           widget.source ??
-          MockReviewSource(store.repository, reviews: store.productReviews);
+          (store.repository is MockLenlabRepository
+              ? MockReviewSource(
+                  store.repository,
+                  reviews: store.productReviews,
+                )
+              : ApiReviewSource(store));
       request = source!.load(widget.productId);
     }
   }
@@ -41,10 +47,12 @@ class _ReviewsPageState extends State<ReviewsPage> {
         oldWidget.source != widget.source) {
       source =
           widget.source ??
-          MockReviewSource(
-            CustomerScope.of(context).repository,
-            reviews: CustomerScope.of(context).productReviews,
-          );
+          (CustomerScope.of(context).repository is MockLenlabRepository
+              ? MockReviewSource(
+                  CustomerScope.of(context).repository,
+                  reviews: CustomerScope.of(context).productReviews,
+                )
+              : ApiReviewSource(CustomerScope.of(context)));
       filter = ReviewFilter.all;
       request = source!.load(widget.productId);
     }
@@ -70,51 +78,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
       ),
       actions: const [SizedBox(width: 64)],
     ),
-    bottomNavigationBar: Container(
-      color: P2.rose,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: ElevatedButton(
-            onPressed: () => reviewNotice(
-              context,
-              'Để viết đánh giá, hãy mở Đơn hàng của tôi và chọn đơn Đã giao. Có thể đính kèm tối đa 5 ảnh JPG/PNG, mỗi ảnh tối đa 5 MB.',
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: P2.productDetailButton,
-              foregroundColor: reviewText,
-              minimumSize: const Size.fromHeight(56),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              shape: const StadiumBorder(),
-              elevation: 4,
-              shadowColor: P2.productDetailButton.withValues(alpha: .25),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                reviewAsset('imgContainer2', 16.667, 16.688),
-                const SizedBox(width: 8),
-                const Flexible(
-                  child: Text(
-                    'Viết đánh giá của bạn',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
     body: SafeArea(
       top: false,
-      bottom: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
         child: FutureBuilder<ReviewCollection>(

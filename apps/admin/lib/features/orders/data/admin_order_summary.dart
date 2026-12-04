@@ -1,5 +1,6 @@
 enum AdminOrderStatus {
   pending('Chờ duyệt'),
+  processing('Đang xử lý'),
   shipping('Đang giao'),
   delivered('Đã giao'),
   cancelled('Đã hủy');
@@ -26,6 +27,9 @@ class AdminOrderSummary {
     required this.payment,
     required this.status,
     this.note,
+    this.nextStatus,
+    this.paymentStatusLabel,
+    this.publicCode,
   });
   final String id, customerName, phone;
   final DateTime? placedAt;
@@ -33,4 +37,8 @@ class AdminOrderSummary {
   final AdminOrderPayment payment;
   final AdminOrderStatus status;
   final String? note;
+  final String? paymentStatusLabel;
+  final String? publicCode;
+  String get displayCode => publicCode ?? id;
+  final AdminOrderStatus? nextStatus;
 }

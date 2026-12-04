@@ -59,11 +59,13 @@ class DashboardProductPreview {
     this.priceLabel,
     this.stock,
     this.badge,
-    this.imageAlias,
-  );
+    this.imageAlias, {
+    this.imageUrl,
+  });
   final String name, priceLabel, badge;
   final int stock;
   final String? imageAlias;
+  final String? imageUrl;
 }
 
 // P2 illustration only; these previews are not linked to catalog SKU records.

@@ -1,14 +1,52 @@
 import { describe, it, expect, vi } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ErpService, periodBounds, summarizeSales } from './erp.service.js';
 import { AdminCatalogService, catalogResources } from './catalog.service.js';
 describe('ERP business rules', () => {
-  it('preserves variant identity referenced by historical orders',async()=>{
-    const variantQuery:any={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data:{id:'v',product_id:'p',name:'Standard'},error:null})};
-    const usageQuery:any={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),limit:vi.fn().mockResolvedValue({data:[{id:'ordered-item'}],error:null})};
-    const from=vi.fn((table:string)=>table==='product_variants'?variantQuery:usageQuery);
-    const service=new AdminCatalogService({client:{from}} as any,{} as any);
-    await expect(service.remove('variants','v')).rejects.toThrow(BadRequestException);
+  it('changes only the recipient of a pending order at the expected revision', async () => {
+    const revision = '2026-12-03T04:00:00Z';
+    const recipient = { id: 'order', recipient_name: 'New buyer', phone: '0123456789' };
+    const query = {
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn()
+        .mockResolvedValueOnce({ data: recipient, error: null })
+        .mockResolvedValueOnce({ data: null, error: null }),
+    };
+    const from = vi.fn().mockReturnValue(query);
+    const service = new ErpService({ client: { from } } as any);
+    const input = { recipientName: 'New buyer', phone: '0123456789' };
+    await expect(service.updateOrderRecipient('order', {
+      ...input, expectedUpdatedAt: revision,
+    })).resolves.toEqual(recipient);
+    expect(from).toHaveBeenCalledWith('orders');
+    expect(query.update).toHaveBeenCalledWith({
+      recipient_name: input.recipientName, phone: input.phone, updated_at: expect.any(String),
+    });
+    expect(query.eq.mock.calls).toEqual([
+      ['id', 'order'], ['status', 'pending'], ['updated_at', revision],
+    ]);
+    await expect(service.updateOrderRecipient('order', {
+      ...input, expectedUpdatedAt: null,
+    })).rejects.toThrow(ConflictException);
+    expect(query.is).toHaveBeenCalledWith('updated_at', null);
+  });
+  it('preserves referenced variants and never falls back to direct delete', async () => {
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: null, error: { code: '23503' } })
+      .mockResolvedValueOnce({ data: null, error: { code: 'PGRST202' } });
+    const from = vi.fn();
+    const service = new AdminCatalogService({ client: { rpc, from } } as any, {} as any);
+    await expect(service.remove('variants', 'v')).rejects.toThrow(ConflictException);
+    await expect(service.remove('variants', 'v')).rejects.toThrow(ServiceUnavailableException);
+    expect(rpc).toHaveBeenCalledWith('admin_delete_variant', { p_id: 'v' });
+    expect(from).not.toHaveBeenCalled();
   });
   it('does not permit deleting, hiding or rewriting customer feedback', async () => {
     const service = new AdminCatalogService({} as any, {} as any);

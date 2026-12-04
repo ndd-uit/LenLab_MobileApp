@@ -58,40 +58,13 @@ class SettingsHeader extends StatelessWidget {
         final actions = Wrap(
           spacing: 12,
           children: [
-            IconButton(
-              tooltip: 'Thông báo',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Thông báo',
-                'Chưa kết nối thông báo quản trị.',
-              ),
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  settingsAsset('imgContainer8', 15.197, 19.5),
-                  Positioned(
-                    top: -2,
-                    right: -2,
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEF4444),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            adminUnavailableIcon(
+              'Thông báo',
+              settingsAsset('imgContainer8', 15.197, 19.5),
             ),
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: settingsAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              settingsAsset('imgContainer9', 17.96, 17.955),
             ),
           ],
         );
@@ -156,8 +129,8 @@ class SettingsFooter extends StatelessWidget {
               key: const ValueKey('settings-save'),
               onPressed: null,
               style: FilledButton.styleFrom(
-                disabledBackgroundColor: const Color(0xFFD97757),
-                disabledForegroundColor: const Color(0xFF332620),
+                disabledBackgroundColor: adminDisabledBackground,
+                disabledForegroundColor: adminDisabledForeground,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 10,

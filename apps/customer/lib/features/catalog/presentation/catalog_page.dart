@@ -23,6 +23,8 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<List<Product>>? request;
   late String category = widget.initialCategory;
   String sort = 'Mặc định';
+  int? minPrice, maxPrice;
+  List<String> categories = List.of(catalogCategoryLabels);
   int page = 0;
   @override
   void didChangeDependencies() {
@@ -45,6 +47,8 @@ class _CatalogPageState extends State<CatalogPage> {
     category = 'Tất cả';
     search.clear();
     sort = 'Mặc định';
+    minPrice = null;
+    maxPrice = null;
     page = 0;
   });
   void changePage(int value) {
@@ -68,7 +72,31 @@ class _CatalogPageState extends State<CatalogPage> {
                 style: P2.serif(22, weight: FontWeight.w700),
               ),
               gap,
-              for (final value in catalogCategoryLabels)
+              if (CustomerScope.of(context).repository
+                  is! MockLenlabRepository) ...[
+                for (final range in <(String, int?, int?)>[
+                  ('Tất cả mức giá', null, null),
+                  ('Dưới 100.000đ', null, 100000),
+                  ('100.000đ – 300.000đ', 100000, 300000),
+                  ('Trên 300.000đ', 300000, null),
+                ])
+                  ListTile(
+                    title: Text(range.$1),
+                    trailing: minPrice == range.$2 && maxPrice == range.$3
+                        ? const Icon(Icons.check)
+                        : null,
+                    onTap: () {
+                      setState(() {
+                        minPrice = range.$2;
+                        maxPrice = range.$3;
+                        page = 0;
+                      });
+                      Navigator.pop(sheet);
+                    },
+                  ),
+                const Divider(),
+              ],
+              for (final value in categories)
                 ListTile(
                   title: Text(value),
                   selected: category == value,
@@ -97,7 +125,7 @@ class _CatalogPageState extends State<CatalogPage> {
       child: Column(
         children: [
           CatalogCategories(
-            labels: catalogCategoryLabels,
+            labels: categories,
             value: category,
             onChanged: selectCategory,
             onFilter: filter,
@@ -126,10 +154,27 @@ class _CatalogPageState extends State<CatalogPage> {
                       ),
                     );
                   }
+                  if (CustomerScope.of(context).repository
+                      is! MockLenlabRepository) {
+                    final actual = <String>{
+                      'Tất cả',
+                      ...snapshot.data!
+                          .map((p) => p.category)
+                          .where((name) => name.isNotEmpty),
+                    }.toList();
+                    if (actual.join('|') != categories.join('|')) {
+                      categories = actual;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() {});
+                      });
+                    }
+                  }
                   final products = snapshot.data!
                       .where(
                         (p) =>
                             p.published &&
+                            (minPrice == null || p.price >= minPrice!) &&
+                            (maxPrice == null || p.price <= maxPrice!) &&
                             (category == 'Tất cả' || p.category == category) &&
                             p.name.toLowerCase().contains(
                               search.text.trim().toLowerCase(),

@@ -1,6 +1,7 @@
 enum AdminCustomerRole {
   customer('Khách hàng'),
-  staff('Nhân viên');
+  staff('Nhân viên'),
+  admin('Quản trị viên');
 
   const AdminCustomerRole(this.label);
   final String label;

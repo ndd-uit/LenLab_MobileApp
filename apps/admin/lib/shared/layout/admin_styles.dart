@@ -6,6 +6,14 @@ const adminText = Color(0xFF523A30);
 const adminHeading = Color(0xFF4A403A);
 const adminActive = Color(0xFF7A2929);
 const adminDivider = Color(0xFFF3F4F6);
+const adminDisabledBackground = Color(0xFFE5E7EB);
+const adminDisabledForeground = Color(0xFF6B7280);
+
+Widget adminUnavailableIcon(String label, Widget icon) => IconButton(
+  tooltip: '$label chưa hỗ trợ',
+  onPressed: null,
+  icon: Opacity(opacity: 0.45, child: icon),
+);
 
 Widget adminAsset(String name, double width, double height) =>
     P2Asset.node('2026:5862', name, width: width, height: height);

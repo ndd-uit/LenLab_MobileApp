@@ -7,8 +7,9 @@ import 'coupon_styles.dart';
 import 'coupon_readonly_field.dart';
 
 class CouponSections extends StatelessWidget {
-  const CouponSections({super.key, required this.example});
+  const CouponSections({super.key, required this.example, this.controllers});
   final AdminCouponFields example;
+  final Map<String, TextEditingController>? controllers;
   bool get fixed => example is AdminFixedCoupon;
   Widget limited(Widget child) => Align(
     alignment: Alignment.centerLeft,
@@ -44,6 +45,7 @@ class CouponSections extends StatelessWidget {
             limited(
               CouponReadonlyField(
                 label: 'Mã giảm giá',
+                controller: controllers?['code'],
                 valueSize: 16,
                 value: example.code,
                 placeholder: 'VÍ DỤ: LENLABSALE50',
@@ -123,6 +125,7 @@ class CouponSections extends StatelessWidget {
             if (example case final AdminFixedCoupon value)
               CouponReadonlyField(
                 label: 'Giá trị giảm *',
+                controller: controllers?['value'],
                 value: couponNumber(value.amount),
                 unit: 'đ',
                 valueColor: const Color(0xFF523A30),
@@ -132,11 +135,13 @@ class CouponSections extends StatelessWidget {
               pair(
                 CouponReadonlyField(
                   label: 'Giá trị giảm *',
+                  controller: controllers?['value'],
                   value: couponNumber(value.percentage),
                   unit: '%',
                 ),
                 CouponReadonlyField(
                   label: 'Giảm tối đa (nếu theo %)',
+                  controller: controllers?['cap'],
                   value: couponNumber(value.maximumDiscount),
                   unit: 'đ',
                 ),
@@ -154,6 +159,7 @@ class CouponSections extends StatelessWidget {
             limited(
               CouponReadonlyField(
                 label: 'Giá trị đơn hàng tối thiểu',
+                controller: controllers?['minimum'],
                 valueSize: 16,
                 value: couponNumber(example.minimumOrder),
                 unit: 'VNĐ',
@@ -163,6 +169,7 @@ class CouponSections extends StatelessWidget {
             limited(
               CouponReadonlyField(
                 label: 'Giới hạn số lượng',
+                controller: controllers?['quantity'],
                 valueSize: 16,
                 value: couponNumber(example.quantityLimit),
                 placeholder: 'Nhập số lượng mã (ví dụ: 100)',
@@ -178,12 +185,14 @@ class CouponSections extends StatelessWidget {
         pair(
           CouponReadonlyField(
             label: 'NGÀY BẮT ĐẦU',
+            controller: controllers?['start'],
             value: example.startDateLabel,
             assetAlias: 'imgContainer15',
             uppercaseLabel: true,
           ),
           CouponReadonlyField(
             label: 'NGÀY HẾT HẠN',
+            controller: controllers?['end'],
             value: example.expiryDateLabel,
             placeholder: 'dd/mm/yyyy',
             assetAlias: 'imgContainer16',

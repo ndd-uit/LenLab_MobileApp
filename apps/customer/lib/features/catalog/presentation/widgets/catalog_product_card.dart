@@ -30,7 +30,12 @@ class CatalogProductCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              P2Asset(product.image, radius: 32, label: product.name),
+              P2Asset(
+                product.image,
+                radius: 32,
+                label: product.name,
+                thumbnail: true,
+              ),
               if (CustomerScope.of(context)
                   .reviewsFor(product.id)
                   .reviews

@@ -9,6 +9,7 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 import 'package:lenlab_customer/features/auth/presentation/auth_validators.dart';
 
 import '../data/profile_editor_source.dart';
+import '../data/api_profile_source.dart';
 import '../data/avatar_picker_source.dart';
 import 'widgets/profile_editor_fields.dart';
 import 'widgets/profile_avatar.dart';
@@ -53,7 +54,7 @@ class _ProfileEditorPageState extends State<_ProfileEditorPageContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
-    source ??= widget.source ?? MockProfileEditorSource(store);
+    source ??= widget.source ?? (store.repository is MockLenlabRepository ? MockProfileEditorSource(store) : ApiProfileSource(store));
     if (store.signedIn) request ??= loadProfile();
   }
 

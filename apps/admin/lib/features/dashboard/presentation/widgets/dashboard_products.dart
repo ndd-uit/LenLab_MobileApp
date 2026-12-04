@@ -3,6 +3,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../data/dashboard_source.dart';
 import '../../../../shared/layout/admin_styles.dart';
+import '../../../../widgets/admin_catalog_image.dart';
 
 class DashboardProducts extends StatelessWidget {
   const DashboardProducts({super.key, required this.items});
@@ -76,7 +77,9 @@ class DashboardProducts extends StatelessWidget {
             SizedBox(
               height: 220,
               width: double.infinity,
-              child: item.imageAlias == null
+              child: item.imageUrl != null
+                  ? AdminCatalogImage(item.imageUrl!)
+                  : item.imageAlias == null
                   ? ColoredBox(
                       color: const Color(0xFFE5E7EB),
                       child: Center(

@@ -8,7 +8,7 @@ class OrderStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground) = switch (status) {
-      AdminOrderStatus.pending => (
+      AdminOrderStatus.pending || AdminOrderStatus.processing => (
         const Color(0xFFFEF9C3),
         const Color(0xFF854D0E),
       ),

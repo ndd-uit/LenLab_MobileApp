@@ -10,4 +10,6 @@ class AdminScope extends InheritedNotifier<AdminSession> {
   }) : super(notifier: session);
   static AdminSession of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AdminScope>()!.notifier!;
+  static AdminSession? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AdminScope>()?.notifier;
 }

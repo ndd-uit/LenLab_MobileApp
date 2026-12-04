@@ -4,13 +4,18 @@ import '../../../../shared/layout/admin_styles.dart';
 import '../../data/dashboard_source.dart';
 
 class DashboardCard extends StatelessWidget {
-  const DashboardCard({super.key, required this.child, this.padding = 20});
+  const DashboardCard({
+    super.key,
+    required this.child,
+    this.padding = 20,
+    this.onTap,
+  });
   final Widget child;
   final double padding;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(color: const Color(0xFFF9FAFB)),
@@ -23,13 +28,29 @@ class DashboardCard extends StatelessWidget {
         ),
       ],
     ),
-    child: child,
+    child: onTap == null
+        ? Padding(padding: EdgeInsets.all(padding), child: child)
+        : Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Padding(padding: EdgeInsets.all(padding), child: child),
+            ),
+          ),
   );
 }
 
 class DashboardMetrics extends StatelessWidget {
-  const DashboardMetrics({super.key, required this.snapshot});
+  const DashboardMetrics({
+    super.key,
+    required this.snapshot,
+    this.live = false,
+    this.onLowStockTap,
+  });
   final DashboardSnapshot snapshot;
+  final bool live;
+  final VoidCallback? onLowStockTap;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -43,40 +64,41 @@ class DashboardMetrics extends StatelessWidget {
       final width = (constraints.maxWidth - (columns - 1) * 24) / columns;
       final cards = [
         _Metric(
-          'Tổng doanh số',
+          live ? 'Tổng doanh thu' : 'Tổng doanh số',
           snapshot.salesLabel,
           'imgBackground',
-          snapshot.salesChange ?? '—',
+          live ? null : snapshot.salesChange ?? '—',
           const Color(0xFFF0FDF4),
           const Color(0xFF344D24),
           'imgContainer13',
         ),
         _Metric(
-          'Đơn hàng mới',
+          live ? 'Đơn đang chờ hoặc đang thực hiện' : 'Đơn hàng mới',
           '${snapshot.newOrders}',
           'imgBackground1',
-          snapshot.ordersChange ?? '—',
+          live ? null : snapshot.ordersChange ?? '—',
           const Color(0xFFEFF6FF),
           const Color(0xFF244968),
           'imgContainer14',
         ),
         _Metric(
-          'Khách hàng mới',
+          live ? 'Tổng khách hàng' : 'Khách hàng mới',
           '${snapshot.newCustomers}',
           'imgBackground2',
-          snapshot.customersChange ?? '—',
+          live ? null : snapshot.customersChange ?? '—',
           const Color(0xFFFFF7ED),
           adminActive,
           'imgContainer15',
         ),
         _Metric(
-          'Sắp hết kho',
+          live ? 'Biến thể tồn dưới 5' : 'Sắp hết kho',
           '${snapshot.lowStock}',
           'imgBackground3',
-          snapshot.lowStock > 0 ? '!' : '—',
+          live ? null : (snapshot.lowStock > 0 ? '!' : '—'),
           const Color(0xFFFEF2F2),
           adminActive,
           null,
+          onTap: onLowStockTap,
         ),
       ];
       return Wrap(
@@ -98,17 +120,21 @@ class _Metric extends StatelessWidget {
     this.change,
     this.badgeBackground,
     this.badgeColor,
-    this.arrow,
-  );
-  final String label, value, icon, change;
+    this.arrow, {
+    this.onTap,
+  });
+  final String label, value, icon;
+  final String? change;
   final Color badgeBackground, badgeColor;
   final String? arrow;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 144),
     child: DashboardCard(
       padding: 16,
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -116,37 +142,40 @@ class _Metric extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               SizedBox(width: 35, height: 36, child: adminAsset(icon, 35, 36)),
-              Tooltip(
-                message: 'Chỉ số minh họa P2; chưa có kỳ đối chiếu thực tế.',
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeBackground,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (arrow != null) ...[
-                        adminAsset(arrow!, 8, 8),
-                        const SizedBox(width: 4),
-                      ],
-                      Text(
-                        change,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 16 / 12,
-                          fontWeight: FontWeight.w600,
-                          color: badgeColor,
+              if (onTap != null)
+                const Icon(Icons.chevron_right, color: adminActive),
+              if (change case final badge?)
+                Tooltip(
+                  message: 'Chỉ số minh họa P2; chưa có kỳ đối chiếu thực tế.',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBackground,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (arrow != null) ...[
+                          adminAsset(arrow!, 8, 8),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          badge,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 16 / 12,
+                            fontWeight: FontWeight.w600,
+                            color: badgeColor,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),

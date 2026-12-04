@@ -37,6 +37,7 @@ class DetailRelated extends StatelessWidget {
                           aspectRatio: 3 / 4,
                           child: P2Asset(
                             product.image,
+                            thumbnail: true,
                             radius: 16,
                             label: product.name,
                           ),

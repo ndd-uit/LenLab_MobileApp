@@ -334,41 +334,6 @@ void main() {
     });
   }
   for (final width in [1280.0, 800.0, 390.0]) {
-    testWidgets('Chatbot P2 $width render', (tester) async {
-      tester.view.physicalSize = Size(width, width == 390 ? 1900 : 1300);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      if (width != 1280) {
-        tester.platformDispatcher.textScaleFactorTestValue = 1.2;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      }
-      await tester.pumpWidget(
-        AdminApp(
-          initialRoute: '/conversations/chatbot',
-          session: await createSession(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        final context = tester.element(find.byType(Scaffold));
-        await Future.wait(
-          tester
-              .widgetList<Image>(find.byType(Image))
-              .map((img) => precacheImage(img.image, context)),
-        );
-      });
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile(
-          'goldens/admin-chatbot-${width.toInt()}${width != 1280 ? '-text120' : ''}.png',
-        ),
-      );
-    });
-  }
-  for (final width in [1280.0, 800.0, 390.0]) {
     testWidgets('Percentage coupon P2 $width render', (tester) async {
       tester.view.physicalSize = Size(width, width == 390 ? 1900 : 1400);
       tester.view.devicePixelRatio = 1;

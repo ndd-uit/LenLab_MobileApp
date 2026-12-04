@@ -23,11 +23,23 @@ class AdminOrderDetail {
     this.address,
     this.shipping,
     this.discount,
+    this.nextStatus,
+    this.canCancel = false,
+    this.paymentStatusLabel,
+    this.apiId,
+    this.canEditRecipient = false,
+    this.updatedAt,
   }) : lines = List.unmodifiable(lines);
   final AdminOrderSummary summary;
   final List<AdminOrderLine> lines;
   final String? email, address;
   final int? shipping, discount;
+  final AdminOrderStatus? nextStatus;
+  final bool canCancel;
+  final String? paymentStatusLabel;
+  final String? apiId;
+  final bool canEditRecipient;
+  final String? updatedAt;
   int? get subtotal => lines.isEmpty
       ? null
       : lines.fold<int>(0, (sum, line) => sum + line.total);
@@ -42,6 +54,9 @@ AdminOrderDetail mockAdminOrderDetail(AdminOrderSummary summary) =>
         address: 'Số 15, Ngõ 123 đường Xuân Thủy, Cầu Giấy, Hà Nội',
         shipping: 30000,
         discount: 0,
+        nextStatus: summary.status == AdminOrderStatus.shipping
+            ? AdminOrderStatus.delivered
+            : null,
         lines: const [
           AdminOrderLine(
             sku: 'MC125-05',
@@ -61,4 +76,12 @@ AdminOrderDetail mockAdminOrderDetail(AdminOrderSummary summary) =>
           ),
         ],
       )
-    : AdminOrderDetail(summary: summary);
+    : AdminOrderDetail(
+        summary: summary,
+        nextStatus: switch (summary.status) {
+          AdminOrderStatus.pending => AdminOrderStatus.shipping,
+          AdminOrderStatus.shipping => AdminOrderStatus.delivered,
+          _ => null,
+        },
+        canCancel: summary.status == AdminOrderStatus.pending,
+      );

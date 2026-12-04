@@ -4,6 +4,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import '../../../../shared/widgets/admin_detail_card.dart';
 
 import '../../data/admin_order_detail.dart';
+import '../../data/api_admin_orders_source.dart';
 import 'order_styles.dart';
 
 Widget detailAsset(String alias, double width, double height) =>
@@ -20,24 +21,36 @@ class OrderDetailCard extends AdminDetailCard {
 }
 
 class OrderCustomerCard extends StatelessWidget {
-  const OrderCustomerCard({super.key, required this.detail});
+  const OrderCustomerCard({
+    super.key,
+    required this.detail,
+    this.onEditRecipient,
+  });
   final AdminOrderDetail detail;
+  final VoidCallback? onEditRecipient;
   @override
   Widget build(BuildContext context) => OrderDetailCard(
     title: 'Thông tin khách hàng',
     icon: detailAsset('imgContainer12', 12.023, 12.023),
-    trailing: const Tooltip(
-      message: 'Sửa khách hàng chưa triển khai',
-      child: TextButton(
-        onPressed: null,
-        style: ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size.zero),
-          padding: WidgetStatePropertyAll(EdgeInsets.zero),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        child: Text('Sửa'),
-      ),
-    ),
+    trailing: onEditRecipient != null
+        ? TextButton(
+            onPressed: onEditRecipient,
+            child: const Text('Sửa người nhận'),
+          )
+        : detail.apiId != null
+        ? null
+        : const Tooltip(
+            message: 'Sửa khách hàng chưa triển khai',
+            child: TextButton(
+              onPressed: null,
+              style: ButtonStyle(
+                minimumSize: WidgetStatePropertyAll(Size.zero),
+                padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text('Sửa'),
+            ),
+          ),
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -157,9 +170,9 @@ class OrderPaymentCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Trạng thái: Chưa có dữ liệu xác nhận',
-            style: TextStyle(fontSize: 14, color: adminListMuted),
+          Text(
+            'Trạng thái: ${detail.paymentStatusLabel ?? 'Chưa có dữ liệu xác nhận'}',
+            style: const TextStyle(fontSize: 14, color: adminListMuted),
           ),
         ],
       ),
@@ -167,17 +180,73 @@ class OrderPaymentCard extends StatelessWidget {
   );
 }
 
-class OrderHistoryCard extends StatelessWidget {
-  const OrderHistoryCard({super.key});
+class OrderHistoryCard extends StatefulWidget {
+  const OrderHistoryCard({super.key, this.load});
+  final Future<List<AdminOrderEvent>> Function()? load;
+
+  @override
+  State<OrderHistoryCard> createState() => _OrderHistoryCardState();
+}
+
+class _OrderHistoryCardState extends State<OrderHistoryCard> {
+  late var request = widget.load?.call();
+
   @override
   Widget build(BuildContext context) => OrderDetailCard(
     title: 'Lịch sử đơn hàng',
     icon: detailAsset('imgContainer18', 15.201, 13.503),
-    child: const Padding(
-      padding: EdgeInsets.all(24),
-      child: Text(
-        'Chưa có dữ liệu lịch sử đơn hàng.',
-        style: TextStyle(fontSize: 14, color: adminListMuted),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: FutureBuilder<List<AdminOrderEvent>>(
+        future: request,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const LinearProgressIndicator(
+              semanticsLabel: 'Đang tải lịch sử đơn hàng',
+            );
+          }
+          if (snapshot.hasError) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Không tải được lịch sử đơn hàng.'),
+                TextButton(
+                  onPressed: () =>
+                      setState(() => request = widget.load?.call()),
+                  child: const Text('Thử lại lịch sử'),
+                ),
+              ],
+            );
+          }
+          final events = snapshot.data;
+          if (events == null || events.isEmpty) {
+            return const Text(
+              'Chưa có dữ liệu lịch sử đơn hàng.',
+              style: TextStyle(fontSize: 14, color: adminListMuted),
+            );
+          }
+          final time = MaterialLocalizations.of(context);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final event in events.reversed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(event.label),
+                      if (event.at case final at?)
+                        Text(
+                          '${orderDate(at)} · ${time.formatTimeOfDay(TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: true)}',
+                          style: const TextStyle(color: adminListMuted),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     ),
   );

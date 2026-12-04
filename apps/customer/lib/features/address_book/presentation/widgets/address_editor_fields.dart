@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
+import '../../../../app/customer_scope.dart';
+import '../../../../shared/widgets/region_text_field.dart';
+
 const addressEditorNode = '2026:3872';
 const addressEditorText = Color(0xFF523A30);
 InputDecoration editorDecoration(
@@ -92,67 +95,78 @@ class EditorRegionSelect extends StatelessWidget {
   Widget build(BuildContext context) => EditorField(
     label: label,
     bold: true,
-    child: DropdownButtonFormField<String>(
-      key: ValueKey('$label-$value-${options.join()}'),
-      initialValue: options.contains(value) ? value : null,
-      isExpanded: true,
-      hint: Text(
-        hint,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 13, color: addressEditorText),
-      ),
-      decoration: editorDecoration('').copyWith(
-        hintStyle: const TextStyle(fontSize: 13, color: addressEditorText),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-      ),
-      style: const TextStyle(
-        fontFamily: 'packages/lenlab_shared/BeVietnamPro',
-        color: addressEditorText,
-        fontSize: 13,
-      ),
-      icon: small
-          ? SizedBox(
-              width: 24,
-              height: 24,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  P2Asset.node(
-                    addressEditorNode,
-                    'imgImage',
-                    width: 24,
-                    height: 24,
-                  ),
-                  P2Asset.node(
-                    addressEditorNode,
-                    'imgContainer1',
-                    width: 12,
-                    height: 7.4,
-                  ),
-                ],
+    child: CustomerScope.of(context).repository is! MockLenlabRepository
+        ? RegionTextField(
+            value: value,
+            label: label,
+            options: options,
+            onChanged: onChanged,
+            decoration: editorDecoration(hint.replaceFirst('Chọn', 'Nhập')),
+          )
+        : DropdownButtonFormField<String>(
+            key: ValueKey('$label-$value-${options.join()}'),
+            initialValue: options.contains(value) ? value : null,
+            isExpanded: true,
+            hint: Text(
+              hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: addressEditorText),
+            ),
+            decoration: editorDecoration('').copyWith(
+              hintStyle: const TextStyle(
+                fontSize: 13,
+                color: addressEditorText,
               ),
-            )
-          : Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: P2Asset.node(
-                addressEditorNode,
-                'imgContainer1',
-                width: 12,
-                height: 7.4,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
               ),
             ),
-      items: [
-        for (final option in options)
-          DropdownMenuItem(value: option, child: Text(option)),
-      ],
-      onChanged: onChanged,
-      validator: (value) =>
-          value == null ? 'Vui lòng chọn ${label.toLowerCase()}.' : null,
-    ),
+            style: const TextStyle(
+              fontFamily: 'packages/lenlab_shared/BeVietnamPro',
+              color: addressEditorText,
+              fontSize: 13,
+            ),
+            icon: small
+                ? SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        P2Asset.node(
+                          addressEditorNode,
+                          'imgImage',
+                          width: 24,
+                          height: 24,
+                        ),
+                        P2Asset.node(
+                          addressEditorNode,
+                          'imgContainer1',
+                          width: 12,
+                          height: 7.4,
+                        ),
+                      ],
+                    ),
+                  )
+                : Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: P2Asset.node(
+                      addressEditorNode,
+                      'imgContainer1',
+                      width: 12,
+                      height: 7.4,
+                    ),
+                  ),
+            items: [
+              for (final option in options)
+                DropdownMenuItem(value: option, child: Text(option)),
+            ],
+            onChanged: onChanged,
+            validator: (value) =>
+                value == null ? 'Vui lòng chọn ${label.toLowerCase()}.' : null,
+          ),
   );
 }

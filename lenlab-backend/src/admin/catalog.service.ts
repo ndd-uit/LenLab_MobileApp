@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { isUUID } from 'class-validator';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { MediaService } from '../features/media.service.js';
 
@@ -86,7 +88,7 @@ export const catalogResources: Record<string, Resource> = {
     fields: {
       product_id: ref('Sản phẩm', 'products', true),
       name: text('Tên biến thể', true),
-      sku: text('SKU', true),
+      sku: text('SKU'),
       price: number('Giá biến thể', true),
       stock: number('Tồn kho', true),
       color: text('Màu sắc'),
@@ -141,6 +143,17 @@ export const catalogResources: Record<string, Resource> = {
       keywords: { label: 'Từ khóa, cách nhau bằng dấu phẩy', type: 'list' },
       category: choice('Nhóm', ['products', 'orders', 'payments', 'shipping']),
       is_active: { label: 'Kích hoạt', type: 'boolean' },
+    },
+  },
+  banners: {
+    label: 'Banner trang chủ',
+    table: 'banners',
+    fields: {
+      title: text('Tiêu đề', true),
+      image: { label: 'Ảnh', type: 'image', required: true },
+      link: choice('Trang đích', ['/products', '/vouchers', '/custom-orders', '/chat']),
+      is_active: { label: 'Hiển thị', type: 'boolean' },
+      sort_order: number('Thứ tự'),
     },
   },
 };
@@ -246,7 +259,9 @@ export class AdminCatalogService {
         !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value as string)
       )
         throw new BadRequestException(`${field.label} không hợp lệ`);
-      if (field.type === 'image' && !(value as string).startsWith('https://'))
+      if (field.type === 'image' &&
+          !(value as string).startsWith('https://') &&
+          !this.db.isLocalPublicImageUrl(value as string))
         throw new BadRequestException(`${field.label} phải là liên kết HTTPS`);
       result[key] = typeof value === 'string' ? value.trim() : value;
     }
@@ -266,18 +281,43 @@ export class AdminCatalogService {
     const resource = this.definition(name);
     if (!id && resource.noCreate)
       throw new BadRequestException('Không thể tạo bản ghi này');
+    let expectedVersion: number | undefined;
+    let expectedStock: number | undefined;
+    if (name === 'variants' && id && input && typeof input === 'object' &&
+        !Array.isArray(input) && 'expected_stock' in input) {
+      const { expected_stock, ...fields } = input;
+      if (typeof expected_stock !== 'number' ||
+          !Number.isSafeInteger(expected_stock) || expected_stock < 0 ||
+          expected_stock > 2147483647 || !('stock' in fields)) {
+        throw new BadRequestException('Số tồn kho gốc không hợp lệ');
+      }
+      expectedStock = expected_stock;
+      input = fields;
+    }
+    if (name === 'vouchers' && id && input && typeof input === 'object' &&
+        !Array.isArray(input) && 'expected_version' in input) {
+      const { expected_version, ...fields } = input;
+      if (typeof expected_version !== 'number' ||
+          !Number.isSafeInteger(expected_version) || expected_version < 1) {
+        throw new BadRequestException('Phiên bản voucher không hợp lệ');
+      }
+      expectedVersion = expected_version;
+      input = fields;
+    }
     const data = this.validate(resource, input, !id);
+    if (name === 'variants' && id && data.sku === null) {
+      throw new BadRequestException('Không thể để trống SKU của biến thể đã lưu.');
+    }
+    let voucherVersion: number | undefined;
     if (
       name === 'variants' &&
       id &&
       (data.name !== undefined || data.product_id !== undefined)
     ) {
       const variant = await this.variantIdentity(id);
-      if (
-        (data.name !== undefined && data.name !== variant.name) ||
-        (data.product_id !== undefined &&
-          data.product_id !== variant.product_id)
-      )
+      if (data.product_id !== undefined && data.product_id !== variant.product_id)
+        throw new BadRequestException('Không thể chuyển biến thể sang sản phẩm khác.');
+      if (data.name !== undefined && data.name !== variant.name)
         await this.ensureUnusedVariant(variant);
     }
     if (name === 'vouchers') {
@@ -290,6 +330,11 @@ export class AdminCatalogService {
           .single();
         if (row.error) throw new NotFoundException();
         previous = row.data;
+        voucherVersion = Number(previous.version);
+        if (expectedVersion !== undefined && expectedVersion !== voucherVersion) {
+          throw new ConflictException('Voucher đã thay đổi. Hãy tải lại danh sách.');
+        }
+        data.version = voucherVersion + 1;
       }
       const final = { ...previous, ...data };
       if (
@@ -335,6 +380,8 @@ export class AdminCatalogService {
     let query = id
       ? this.db.client.from(resource.table).update(data).eq('id', id)
       : this.db.client.from(resource.table).insert(data);
+    if (voucherVersion !== undefined) query = query.eq('version', voucherVersion);
+    if (expectedStock !== undefined) query = query.eq('stock', expectedStock);
     const { data: saved, error } = await query.select('*').maybeSingle();
     if (error?.code === '23505')
       throw new BadRequestException('Mã hoặc tên đã được sử dụng');
@@ -342,15 +389,93 @@ export class AdminCatalogService {
       throw new BadRequestException(
         'Không lưu được dữ liệu. Kiểm tra liên kết và các trường bắt buộc.',
       );
-    if (!saved) throw new NotFoundException();
+    if (!saved) {
+      if (expectedStock !== undefined) {
+        throw new ConflictException('Tồn kho đã thay đổi. Hãy tải lại trước khi lưu.');
+      }
+      if (voucherVersion !== undefined) {
+        throw new ConflictException('Voucher đã thay đổi. Hãy tải lại danh sách.');
+      }
+      throw new NotFoundException();
+    }
     return saved;
   }
-  async remove(name: string, id: string) {
+
+  async productVariants(productId: string) {
+    const { data, error } = await this.db.client
+      .from('product_variants')
+      .select('id, name, sku, price, stock, color, size')
+      .eq('product_id', productId)
+      .order('name')
+      .order('id');
+    if (error) throw new ServiceUnavailableException('Không tải được biến thể');
+    return data ?? [];
+  }
+  async setProductsVisibility(input: unknown, visible: boolean) {
+    if (!Array.isArray(input) || input.length === 0 || input.length > 50 ||
+        input.some((id) => typeof id !== 'string' || !isUUID(id))) {
+      throw new BadRequestException('Chọn từ 1 đến 50 sản phẩm hợp lệ.');
+    }
+    const ids = [...new Set(input.map((id: string) => id.toLowerCase()))];
+    const { data, error } = await this.db.client.from('products')
+      .update({ status: visible ? 'active' : 'hidden' })
+      .in('id', ids)
+      .eq('status', visible ? 'hidden' : 'active')
+      .select('id');
+    if (error)
+      throw new ServiceUnavailableException('Không thể đổi trạng thái sản phẩm. Hãy thử lại.');
+    return visible
+      ? { shownCount: data?.length ?? 0 }
+      : { hiddenCount: data?.length ?? 0 };
+  }
+
+  async remove(name: string, id: string, expectedVersion?: string) {
     const resource = this.definition(name);
     if (resource.noDelete)
       throw new BadRequestException('Không thể xóa bản ghi này');
-    if (name === 'variants')
-      await this.ensureUnusedVariant(await this.variantIdentity(id));
+    if (name === 'vouchers') {
+      const version = Number(expectedVersion);
+      if (!expectedVersion || !/^\d+$/.test(expectedVersion) ||
+          version < 1 || version > 2147483647) {
+        throw new BadRequestException('Phiên bản voucher không hợp lệ.');
+      }
+      const { data, error } = await this.db.client.rpc('admin_delete_unused_voucher', {
+        p_id: id,
+        p_expected_version: version,
+      });
+      if (data === 'used' || error?.code === '23503') {
+        throw new ConflictException('Voucher đã dùng trong đơn hàng. Hãy ngừng công bố thay vì xóa.');
+      }
+      if (data === 'changed') {
+        throw new ConflictException('Voucher đã thay đổi. Hãy tải lại danh sách.');
+      }
+      if (data === 'missing') throw new NotFoundException('Voucher không tồn tại.');
+      if (error || data !== 'deleted') {
+        throw new ServiceUnavailableException('Không thể xóa voucher lúc này.');
+      }
+      return { success: true };
+    }
+    if (name === 'variants') {
+      const { data, error } = await this.db.client.rpc('admin_delete_variant', {
+        p_id: id,
+      });
+      if (error?.code === '23503') {
+        throw new ConflictException(
+          'Biến thể đang có trong giỏ hàng hoặc đơn hàng. Hãy chỉnh tồn kho nếu muốn ngừng bán.',
+        );
+      }
+      if (error || !data)
+        throw new ServiceUnavailableException('Không thể xóa biến thể lúc này.');
+      if (data === 'missing')
+        throw new NotFoundException('Biến thể không tồn tại.');
+      if (data === 'default_variant')
+        throw new ConflictException('Không thể xóa biến thể Tiêu chuẩn của sản phẩm.');
+      if (data === 'last_variant')
+        throw new ConflictException('Sản phẩm phải giữ ít nhất một biến thể.');
+      if (data !== 'deleted')
+        throw new ServiceUnavailableException('Không thể xác nhận kết quả xóa biến thể.');
+      return { success: true };
+    }
     const query =
       name === 'products'
         ? this.db.client

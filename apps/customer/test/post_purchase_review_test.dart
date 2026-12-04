@@ -134,8 +134,10 @@ void main() {
         await tester.ensureVisible(find.text('Về đơn hàng'));
         await tester.tap(find.text('Về đơn hàng'));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Đánh giá'));
-        await tester.tap(find.text('Đánh giá'));
+        expect(find.text('Đánh giá'), findsNothing);
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .pushNamed('/write-review', arguments: 'WOOL-8805');
         await tester.pumpAndSettle();
         expect(find.textContaining('Bạn đã đánh giá'), findsOneWidget);
         expect(find.text('Gửi đánh giá'), findsNothing);

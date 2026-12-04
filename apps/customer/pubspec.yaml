@@ -8,11 +8,18 @@ dependencies:
   flutter:
     sdk: flutter
   image_picker: ^1.2.4
+  http: ^1.0.0
   lenlab_shared:
     path: ../../packages/lenlab_shared
+  flutter_secure_storage: ^11.2.0
+  url_launcher: ^6.3.3
+  google_sign_in: ^7.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/address/vietnam-regions.json
+    - assets/address/NOTICE.txt

@@ -210,7 +210,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AdminFixedCouponPage), findsOneWidget);
       expect(find.text('FIXEDAPP'), findsOneWidget);
-      expect(find.text('75.000'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('coupon-field-Giá trị giảm *')),
+            )
+            .controller!
+            .text,
+        '75000',
+      );
       expect(
         tester
             .widget<Semantics>(

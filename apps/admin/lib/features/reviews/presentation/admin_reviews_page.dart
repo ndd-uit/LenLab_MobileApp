@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/admin_list_styles.dart';
 import '../../../shared/widgets/admin_list_pagination.dart';
+import '../../../app/admin_scope.dart';
 import '../data/admin_reviews_source.dart';
+import '../data/api_admin_reviews_source.dart';
 import 'widgets/review_card.dart';
 import 'widgets/reviews_header.dart';
 
@@ -102,6 +104,30 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
     _load();
   }
 
+  Future<void> _reply(
+    AdminReview review,
+    AdminReviewReplyCommands commands,
+  ) async {
+    final session = AdminScope.maybeOf(context);
+    final sessionGeneration = session?.generation;
+    bool stillCurrent() =>
+        mounted &&
+        identical(_source, commands) &&
+        session?.generation == sessionGeneration;
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ReplyDialog(
+        review: review,
+        submit: (message) async {
+          if (!stillCurrent()) throw StateError('Phiên quản trị đã thay đổi.');
+          await commands.reply(review.id, message);
+        },
+      ),
+    );
+    if (saved == true && stillCurrent()) _load(page: _requestedPage);
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
@@ -113,6 +139,9 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
           _stars = value;
           _load();
         },
+        onRefresh: _source is ApiAdminReviewsSource
+            ? () => _load(page: _requestedPage)
+            : null,
         onMenu: widget.onMenu,
       ),
       Expanded(
@@ -126,7 +155,12 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final value in AdminReviewFilter.values)
+                  for (final value in AdminReviewFilter.values.where(
+                    (value) =>
+                        value != AdminReviewFilter.hidden &&
+                        (_source is! ApiAdminReviewsSource ||
+                            value != AdminReviewFilter.pending),
+                  ))
                     Semantics(
                       selected: _filter == value,
                       child: OutlinedButton(
@@ -161,6 +195,7 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                             'Chờ duyệt (${_result?.pendingCount ?? '—'})',
                           AdminReviewFilter.fiveStars => '5 Sao',
                           AdminReviewFilter.withImages => 'Có hình ảnh',
+                          AdminReviewFilter.hidden => 'Đã ẩn',
                         }, style: const TextStyle(fontSize: 14)),
                       ),
                     ),
@@ -199,7 +234,15 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                 )
               else ...[
                 for (final review in _result!.items) ...[
-                  ReviewCard(review: review),
+                  ReviewCard(
+                    review: review,
+                    onReply: _source is AdminReviewReplyCommands
+                        ? () => _reply(
+                            review,
+                            _source as AdminReviewReplyCommands,
+                          )
+                        : null,
+                  ),
                   const SizedBox(height: 16),
                 ],
                 AdminListPagination(
@@ -217,10 +260,11 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                 ),
               ],
               const SizedBox(height: 16),
-              const Text(
-                'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-                style: TextStyle(fontSize: 12, color: adminListMuted),
-              ),
+              if (_source is! ApiAdminReviewsSource)
+                const Text(
+                  'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+                  style: TextStyle(fontSize: 12, color: adminListMuted),
+                ),
             ],
           ),
         ),
@@ -257,6 +301,116 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
         ),
         const SizedBox(height: 16),
         OutlinedButton(onPressed: action, child: Text(button)),
+      ],
+    ),
+  );
+}
+
+class _ReplyDialog extends StatefulWidget {
+  const _ReplyDialog({required this.review, required this.submit});
+
+  final AdminReview review;
+  final Future<void> Function(String) submit;
+
+  @override
+  State<_ReplyDialog> createState() => _ReplyDialogState();
+}
+
+class _ReplyDialogState extends State<_ReplyDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _input = TextEditingController(text: widget.review.adminReply);
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _send() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.submit(_input.text.trim());
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: AlertDialog(
+      title: Text(
+        widget.review.adminReply?.isNotEmpty == true
+            ? 'Sửa phản hồi'
+            : 'Phản hồi đánh giá',
+      ),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${widget.review.customerName} · ${widget.review.productName}',
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey('review-reply-input'),
+                  controller: _input,
+                  enabled: !_busy,
+                  minLines: 3,
+                  maxLines: 6,
+                  maxLength: 50000,
+                  decoration: const InputDecoration(
+                    labelText: 'Nội dung phản hồi',
+                    counterText: '',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Nhập nội dung phản hồi.'
+                      : null,
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _send,
+          child: Text(_busy ? 'Đang lưu…' : 'Lưu phản hồi'),
+        ),
       ],
     ),
   );

@@ -40,6 +40,10 @@ export class SupportController {
 @Controller('content')
 export class ContentController {
   constructor(private readonly content: ContentService) {}
+  @Get('banners') banners() {
+    return this.content.banners();
+  }
+
   @Get('faq') faq(@Query('q') q?: string) {
     return this.content.faq(q);
   }

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../data/admin_products_source.dart';
 import 'product_styles.dart';
@@ -13,6 +13,7 @@ class ProductsFilters extends StatelessWidget {
     required this.onCategory,
     required this.onVisibility,
     required this.onClear,
+    this.categories = ProductCategory.values,
   });
   final TextEditingController search;
   final ProductCategory? category;
@@ -21,6 +22,7 @@ class ProductsFilters extends StatelessWidget {
   final ValueChanged<ProductCategory?> onCategory;
   final ValueChanged<ProductVisibility> onVisibility;
   final VoidCallback onClear;
+  final List<ProductCategory> categories;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -80,14 +82,14 @@ class ProductsFilters extends StatelessWidget {
             _select<int>(
               key: const ValueKey('products-category'),
               label: 'Danh mục',
-              value: category == null ? -1 : category!.index,
+              value: category == null ? -1 : categories.indexOf(category!),
               entries: {
                 -1: 'Tất cả danh mục',
-                for (final c in ProductCategory.values) c.index: c.label,
+                for (var index = 0; index < categories.length; index++)
+                  index: categories[index].label,
               },
-              onChanged: (value) => onCategory(
-                value == -1 ? null : ProductCategory.values[value],
-              ),
+              onChanged: (value) =>
+                  onCategory(value == -1 ? null : categories[value]),
             ),
             _select<ProductVisibility>(
               key: const ValueKey('products-visibility'),
@@ -209,4 +211,3 @@ class ProductsFilters extends StatelessWidget {
     ),
   );
 }
-

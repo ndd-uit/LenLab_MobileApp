@@ -5,42 +5,50 @@ import 'package:lenlab_customer/app/navigation.dart';
 import '../home_styles.dart';
 
 class HomeHero extends StatelessWidget {
-  const HomeHero({super.key});
+  const HomeHero({super.key, this.imageUrl, this.imageLabel, this.link});
+
+  final String? imageUrl, imageLabel, link;
+  static const aspectRatio = 358 / 508.696;
+
+  static NetworkImage networkImage(String url) => NetworkImage(
+    url,
+    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+  );
+
+  static const _defaultImage = P2Asset(
+    'home-knit-hero.jpg',
+    label: 'Áo len đan và cuộn len',
+  );
+
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(15),
     child: AspectRatio(
-      aspectRatio: 358 / 508.696,
+      aspectRatio: aspectRatio,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const P2Asset('a7b0e.png', label: 'Thủ công và bền vững'),
-          const Positioned(
-            right: 23,
-            top: 34.5,
-            child: SizedBox(
-              width: 177,
-              child: Text(
-                'THỦ CÔNG\nVÀ BỀN VỮNG',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontFamily: 'packages/lenlab_shared/Bangers',
-                  fontSize: 48,
-                  height: 1,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
+          if (imageUrl case final url?)
+            Image(
+              key: ValueKey(url),
+              image: networkImage(url),
+              semanticLabel: imageLabel,
+              fit: BoxFit.cover,
+              frameBuilder: (_, child, frame, _) =>
+                  frame == null ? _defaultImage : child,
+              errorBuilder: (_, _, _) => _defaultImage,
+            )
+          else
+            _defaultImage,
           Positioned(
             bottom: 16.5,
-            left: 24,
+            left: 0,
             right: 0,
             child: Center(
               child: SizedBox(
                 width: 142,
                 child: InkWell(
-                  onTap: () => go(context, '/about'),
+                  onTap: () => go(context, link ?? '/about'),
                   borderRadius: BorderRadius.circular(99),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),

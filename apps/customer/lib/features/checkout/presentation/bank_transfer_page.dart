@@ -38,6 +38,11 @@ class _BankTransferPageState extends State<_BankTransferPageContent> {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
     source ??= widget.source ?? MockBankTransferSource(store.repository);
+    if (store.hasUnquotedVoucherSelection) {
+      request = null;
+      requestKey = null;
+      return;
+    }
     if (store.deliveryAddress == null || store.checkoutLines.isEmpty) return;
     store.checkoutPaymentMethod = CheckoutPaymentMethod.bankTransfer;
     store.bankTransferReference ??= 'WOOL${9000 + store.orders.length}';
@@ -65,6 +70,21 @@ class _BankTransferPageState extends State<_BankTransferPageContent> {
     final store = CustomerScope.of(context);
     final ready =
         store.checkoutLines.isNotEmpty && store.deliveryAddress != null;
+    if (store.hasUnquotedVoucherSelection) {
+      return Scaffold(
+        appBar: BankTransferHeader(height: 64),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyPanel(
+            'Chưa hỗ trợ chuyển khoản với voucher mới',
+            action: P2Button(
+              'Chọn hoặc bỏ voucher',
+              onPressed: () => go(context, '/vouchers'),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: BankTransferHeader(
         height: MediaQuery.textScalerOf(context).scale(18) > 18 ? 88 : 64,
@@ -113,8 +133,8 @@ class _BankTransferPageState extends State<_BankTransferPageContent> {
                     return SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: EmptyPanel(
-                        'Không thể tải thông tin chuyển khoản',
-                        description: 'Vui lòng thử lại.',
+                        store.repository is MockLenlabRepository ? 'Không thể tải thông tin chuyển khoản' : 'Chuyển khoản chưa được kết nối',
+                        description: store.repository is MockLenlabRepository ? 'Vui lòng thử lại.' : 'Chưa có thông tin ngân hàng và đơn hàng để tạo mã chuyển khoản.',
                         action: P2Button(
                           'Thử lại',
                           onPressed: () {

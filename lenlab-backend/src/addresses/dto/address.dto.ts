@@ -17,10 +17,10 @@ export class CreateAddressDto {
   @IsString()
   city!: string;
 
-  @ApiProperty({ example: 'Quận 1' })
-  @IsNotEmpty()
+  @ApiPropertyOptional({ example: 'Quận 1', description: 'Dành cho địa chỉ cũ' })
+  @IsOptional()
   @IsString()
-  district!: string;
+  district?: string;
 
   @ApiProperty({ example: 'Phường Bến Nghé' })
   @IsNotEmpty()

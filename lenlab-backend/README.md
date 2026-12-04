@@ -31,7 +31,7 @@ Sau khi clone repo, mở terminal tại `lenlab-backend`, chạy `npm ci`, tạo
 
 Áp dụng [008_checkout_guards.sql](database/008_checkout_guards.sql) trước khi chạy bản API mới. Migration cập nhật cả hai hàm checkout và chặn chuyển trạng thái giao hàng khi chuyển khoản chưa được xác nhận.
 
-Database mới cần schema nền rồi các migration theo thứ tự 001–009. Database đã có dữ liệu chỉ chạy phần còn thiếu sau khi đối chiếu; không tự chạy lại seed/import catalog khi khởi động. [Migration 009](database/009_physical_checkout_scope.sql) ngăn tạo mới dòng đơn sản phẩm số và giữ nguyên dữ liệu cũ.
+Database mới cần schema nền rồi các migration theo thứ tự 001–014. Với database đã có dữ liệu, đối chiếu và áp dụng các migration còn thiếu. [Migration 009](database/009_physical_checkout_scope.sql) ngăn tạo mới dòng đơn sản phẩm số và giữ nguyên dữ liệu cũ. [Migration 010](database/010_variant_delete_guards.sql) bảo vệ các liên kết giỏ và đơn hàng khi xóa biến thể. Bản Admin dùng phân trang từ backend cần [migration 013](database/013_admin_list_pagination.sql) cho danh sách đơn hàng, khách hàng và hội thoại. [Migration 014](database/014_readable_order_codes_and_skus.sql) thêm mã đơn hiển thị `LEN-000001` và tự cấp SKU theo tên sản phẩm khi để trống. Tra cứu và đối soát SePay vẫn dùng mã nội bộ hiện có.
 
 ### 1. Khởi động ở chế độ Development (Hot Reload)
 Mở PowerShell hoặc Terminal tại thư mục `lenlab-backend`:

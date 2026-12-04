@@ -10,10 +10,16 @@ class CouponExamplePage<T extends AdminCouponFields> extends StatefulWidget {
     required this.source,
     required this.sections,
     this.onMenu,
+    this.onSave,
+    this.live = false,
+    this.management,
   });
   final AdminCouponSource<T> source;
   final Widget Function(T) sections;
   final VoidCallback? onMenu;
+  final VoidCallback? onSave;
+  final bool live;
+  final Widget? management;
   @override
   State<CouponExamplePage<T>> createState() => _CouponExamplePageState<T>();
 }
@@ -44,7 +50,7 @@ class _CouponExamplePageState<T extends AdminCouponFields>
     color: couponCanvas,
     child: Column(
       children: [
-        CouponHeader(onMenu: widget.onMenu),
+        CouponHeader(onMenu: widget.onMenu, onDraft: widget.onSave, live: widget.live),
         Expanded(
           child: LayoutBuilder(
             builder: (context, c) => SingleChildScrollView(
@@ -142,14 +148,22 @@ class _CouponExamplePageState<T extends AdminCouponFields>
                           },
                         ),
                         const SizedBox(height: 24),
-                        const Text(
-                          'Dữ liệu minh họa P2 • Chỉ đọc • Chưa tạo mã. Các ô ví dụ/chưa điền chưa phải dữ liệu mã đã lưu.',
-                          style: TextStyle(
+                        Text(
+                          widget.live
+                              ? 'Lưu nháp trước, sau đó công bố để khách sử dụng. Ngày áp dụng tính theo giờ Việt Nam.'
+                              : widget.onSave == null
+                              ? 'Dữ liệu minh họa P2 • Chỉ đọc • Chưa tạo mã. Các ô ví dụ/chưa điền chưa phải dữ liệu mã đã lưu.'
+                              : 'Lưu/Tạo mã là lưu nháp. Voucher demo chỉ hiển thị trong phiên quản trị, chưa dùng để đặt hàng trên ứng dụng khách.',
+                          style: const TextStyle(
                             fontSize: 12,
                             height: 1.5,
                             color: Color(0xFF64748B),
                           ),
                         ),
+                        if (widget.management != null) ...[
+                          const SizedBox(height: 24),
+                          widget.management!,
+                        ],
                       ],
                     ),
                   ),
@@ -158,7 +172,7 @@ class _CouponExamplePageState<T extends AdminCouponFields>
             ),
           ),
         ),
-        const CouponFooter(),
+        CouponFooter(onCreate: widget.onSave, live: widget.live),
       ],
     ),
   );

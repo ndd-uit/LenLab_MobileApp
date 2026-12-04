@@ -4,8 +4,9 @@ import '../../../../shared/layout/admin_styles.dart';
 import 'order_styles.dart';
 
 class OrdersHeader extends StatelessWidget {
-  const OrdersHeader({super.key, this.onMenu});
+  const OrdersHeader({super.key, this.onMenu, this.live = false});
   final VoidCallback? onMenu;
+  final bool live;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -24,11 +25,11 @@ class OrdersHeader extends StatelessWidget {
                 onPressed: onMenu,
                 icon: const Icon(Icons.menu, color: adminText),
               ),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Danh sách đơn hàng',
                     style: TextStyle(
                       fontSize: 24,
@@ -38,8 +39,8 @@ class OrdersHeader extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Quản lý và theo dõi trạng thái các đơn hàng.',
-                    style: TextStyle(
+                    live ? 'Chọn đơn để cập nhật trạng thái hoặc xuất CSV.' : 'Mở Chi tiết để cập nhật trạng thái. Chưa hỗ trợ tạo đơn trực tiếp.',
+                    style: const TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
                       color: adminListMuted,
@@ -50,27 +51,23 @@ class OrdersHeader extends StatelessWidget {
             ),
           ],
         );
+        if (live) return title;
         final actions = Wrap(
           spacing: 12,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: orderAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              orderAsset('imgContainer9', 17.96, 17.955),
             ),
             Tooltip(
-              message: 'Tạo đơn hàng chưa triển khai trong bản chỉ đọc',
+              message: 'Chưa hỗ trợ tạo đơn trực tiếp từ Admin',
               child: FilledButton.icon(
                 onPressed: null,
                 style: FilledButton.styleFrom(
-                  disabledBackgroundColor: orderAccent,
-                  disabledForegroundColor: const Color(0xFF523A30),
+                  disabledBackgroundColor: adminDisabledBackground,
+                  disabledForegroundColor: adminDisabledForeground,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,

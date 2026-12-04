@@ -7,6 +7,7 @@ import 'package:lenlab_customer/app/navigation.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import '../data/profile_source.dart';
+import '../data/api_profile_source.dart';
 import 'widgets/profile_section.dart';
 import 'widgets/profile_avatar.dart';
 import 'profile_editor_page.dart';
@@ -35,7 +36,11 @@ class _ProfilePageState extends State<_ProfilePageContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
-    source ??= widget.source ?? MockProfileSource(store);
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockProfileSource(store)
+            : ApiProfileSummarySource(store));
     if (store.signedIn) request ??= source!.load();
   }
 
@@ -207,7 +212,7 @@ class _ProfilePageState extends State<_ProfilePageContent> {
                               'Cài đặt tài khoản',
                               'imgContainer6',
                               20.1,
-                              () => missingSpec(context, 'Cài đặt tài khoản'),
+                              () => go(context, '/change-password'),
                             ),
                             ProfileEntry(
                               'Trung tâm trợ giúp',

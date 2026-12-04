@@ -88,7 +88,10 @@ class VoucherCard extends StatelessWidget {
                       Expanded(
                         child: Container(
                           color: P2.rose,
-                          padding: const EdgeInsets.all(16),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: layout.horizontalPadding,
+                            vertical: 16,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [

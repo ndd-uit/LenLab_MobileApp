@@ -141,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chi tiết').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Liên hệ hỗ trợ'));
+      await tester.tap(find.text('Hỗ trợ'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<FaqPage>(find.byType(FaqPage)).orderId,
