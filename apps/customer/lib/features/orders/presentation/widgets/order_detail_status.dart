@@ -49,7 +49,7 @@ class OrderDetailStatus extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '#${order.id}',
+                      '#${order.displayCode}',
                       style: orderDetailType(
                         18,
                         weight: FontWeight.w700,

@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/unavailable_bulk_checkbox.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,8 +10,20 @@ import 'order_styles.dart';
 import 'order_status_badge.dart';
 
 class OrdersTable extends StatefulWidget {
-  const OrdersTable({super.key, required this.orders});
+  const OrdersTable({
+    super.key,
+    required this.orders,
+    this.fromApi = false,
+    this.selected = const {},
+    this.onOrderSelected,
+    this.onPageSelected,
+    this.selectionBusy = false,
+  });
+  final bool fromApi, selectionBusy;
   final List<AdminOrderSummary> orders;
+  final Set<String> selected;
+  final void Function(String orderId, bool selected)? onOrderSelected;
+  final ValueChanged<bool>? onPageSelected;
   @override
   State<OrdersTable> createState() => _OrdersTableState();
 }
@@ -56,7 +70,7 @@ class _OrdersTableState extends State<OrdersTable> {
                 TableRow(
                   decoration: const BoxDecoration(color: Color(0xFFF9FAFB)),
                   children: [
-                    _check(header: true),
+                    _check(),
                     for (final label in [
                       'MÃ ĐƠN',
                       'KHÁCH HÀNG',
@@ -88,8 +102,8 @@ class _OrdersTableState extends State<OrdersTable> {
                   TableRow(
                     key: ValueKey('order-row-${order.id}'),
                     children: [
-                      _check(),
-                      _idCell(order.id),
+                      _check(order.id),
+                      _idCell(order.displayCode),
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -132,22 +146,44 @@ class _OrdersTableState extends State<OrdersTable> {
                           horizontal: 10,
                           vertical: 20,
                         ),
-                        child: Tooltip(
-                          message: order.payment == AdminOrderPayment.cod
-                              ? 'Thanh toán khi nhận hàng (dữ liệu mẫu)'
-                              : 'Chuyển khoản (dữ liệu mẫu; chưa tích hợp cổng thanh toán)',
-                          child: Text(
-                            order.payment.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color:
-                                  order.payment ==
-                                      AdminOrderPayment.bankTransfer
-                                  ? const Color(0xFF2563EB)
-                                  : const Color(0xFF4B5563),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Tooltip(
+                              message: order.payment == AdminOrderPayment.cod
+                                  ? (widget.fromApi
+                                        ? 'Thanh toán khi nhận hàng'
+                                        : 'Thanh toán khi nhận hàng (dữ liệu mẫu)')
+                                  : (widget.fromApi
+                                        ? 'Chuyển khoản'
+                                        : 'Chuyển khoản (dữ liệu mẫu; chưa tích hợp cổng thanh toán)'),
+                              child: Text(
+                                order.payment.label,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color:
+                                      order.payment ==
+                                          AdminOrderPayment.bankTransfer
+                                      ? const Color(0xFF2563EB)
+                                      : const Color(0xFF4B5563),
+                                ),
+                              ),
                             ),
-                          ),
+                            if (order.paymentStatusLabel
+                                case final String label)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  label,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: adminListMuted,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       Padding(
@@ -219,27 +255,46 @@ class _OrdersTableState extends State<OrdersTable> {
     },
   );
 
-  Widget _check({bool header = false}) => SizedBox(
-    height: header ? 64 : 94,
-    child: const Tooltip(
-      message: 'Chọn hàng loạt chưa triển khai',
+  Widget _check([String? id]) {
+    final header = id == null;
+    if (!widget.fromApi) {
+      return SizedBox(
+        height: header ? 64 : 94,
+        child: const UnavailableBulkCheckbox(),
+      );
+    }
+    final allSelected =
+        widget.orders.isNotEmpty &&
+        widget.orders.every((order) => widget.selected.contains(order.id));
+    final label = header ? 'Chọn tất cả đơn trên trang này' : 'Chọn đơn $id';
+    return SizedBox(
+      height: header ? 64 : 94,
       child: Center(
-        child: SizedBox(
-          width: 16,
-          height: 16,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Color(0xFFF9FAFB),
-              shape: BoxShape.circle,
-              border: Border.fromBorderSide(
-                BorderSide(color: Color(0xFFD1D5DB)),
-              ),
-            ),
+        child: Tooltip(
+          message: label,
+          excludeFromSemantics: true,
+          child: Checkbox(
+            key: ValueKey(header ? 'select-orders-page' : 'select-order-$id'),
+            semanticLabel: label,
+            tristate: header,
+            value: header
+                ? (allSelected
+                      ? true
+                      : widget.selected.isEmpty
+                      ? false
+                      : null)
+                : widget.selected.contains(id),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: widget.selectionBusy
+                ? null
+                : id == null
+                ? (_) => widget.onPageSelected?.call(!allSelected)
+                : (value) => widget.onOrderSelected?.call(id, value == true),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _idCell(String id) {
     final separator = id.lastIndexOf('-');

@@ -93,8 +93,9 @@ export class OrdersService {
 
     const { data: orders, error } = await this.supabase.client
       .from('orders')
-      .select('*, order_items(*, products(*, product_images(url, is_primary, sort_order)))')
+      .select('*, order_items(*, products(*, product_images(url, is_primary, sort_order))), own_reviews:reviews!reviews_order_id_fkey(product_id)')
       .eq('user_id', userId)
+      .eq('own_reviews.user_id', userId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -115,10 +116,13 @@ export class OrdersService {
 
     const query = this.supabase.client
       .from('orders')
-      .select('*, order_items(*, products(*, product_images(url, is_primary, sort_order)))')
-      .eq('user_id', userId);
-    const field = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? 'id' : 'order_code';
-    const { data: order, error } = await query.eq(field, id).maybeSingle();
+      .select('*, order_items(*, products(*, product_images(url, is_primary, sort_order))), own_reviews:reviews!reviews_order_id_fkey(product_id)')
+      .eq('user_id', userId)
+      .eq('own_reviews.user_id', userId);
+    const displayCode = /^LEN-\d{6,}$/i.test(id);
+    const field = displayCode ? 'display_code'
+      : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? 'id' : 'order_code';
+    const { data: order, error } = await query.eq(field, displayCode ? id.toUpperCase() : id).maybeSingle();
 
     if (error) {
       throw new ServiceUnavailableException('Không thể tải chi tiết đơn hàng');

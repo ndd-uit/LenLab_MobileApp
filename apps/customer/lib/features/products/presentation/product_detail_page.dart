@@ -11,6 +11,8 @@ import 'widgets/detail_action_bar.dart';
 import 'widgets/detail_reviews.dart';
 import 'widgets/detail_related.dart';
 import 'widgets/merino_variant_sheet.dart';
+import '../../cart/data/api_cart.dart';
+import '../../reviews/data/api_review_source.dart';
 
 class ProductDetailPage extends StatefulWidget {
   const ProductDetailPage({super.key, required this.product});
@@ -24,6 +26,87 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   int quantity = 1;
   bool expanded = false;
   bool choosingVariant = false;
+  bool reviewsLoaded = false;
+  int imageIndex = 0;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = CustomerScope.of(context);
+    if (!reviewsLoaded && store.repository is! MockLenlabRepository) {
+      reviewsLoaded = true;
+      ApiReviewSource(store)
+          .load(widget.product.id)
+          .then((_) {
+            if (mounted) setState(() {});
+          })
+          .catchError((Object _) {});
+    }
+  }
+
+  Future<void> addApiVariant() async {
+    if (choosingVariant) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final variants = widget.product.variants.where((v) => v.stock > 0).toList();
+    if (variants.isEmpty) {
+      toast(context, 'Sản phẩm hiện hết hàng.');
+      return;
+    }
+    choosingVariant = true;
+    try {
+      ProductVariant? selected = variants.first;
+      if (variants.length > 1) {
+        selected = await showModalBottomSheet<ProductVariant>(
+          context: context,
+          isScrollControlled: true,
+          builder: (context) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'Chọn biến thể',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                for (final variant in variants)
+                  ListTile(
+                    title: Text(variant.name),
+                    subtitle: Text(
+                      '${money(variant.price)} · Còn ${variant.stock}',
+                    ),
+                    onTap: () => Navigator.pop(context, variant),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+      if (selected == null || !mounted || !store.isCurrentSession(actor))
+        return;
+      final existing = store.cart
+          .where(
+            (line) =>
+                line.product.id == widget.product.id &&
+                line.variant == selected!.name,
+          )
+          .fold(0, (sum, line) => sum + line.quantity);
+      if (quantity + existing > selected.stock)
+        throw const RepositoryException('Số lượng vượt tồn kho của biến thể.');
+      final product = Product.snapshot(widget.product)..price = selected.price;
+      if (store.signedIn) {
+        await ApiCart.of(store).add(product, quantity, selected.name);
+      } else {
+        store.addToCart(product, quantity, selected.name);
+      }
+      if (mounted) toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    } finally {
+      choosingVariant = false;
+    }
+  }
 
   Future<void> chooseVariant() async {
     if (choosingVariant) return;
@@ -70,11 +153,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
   }
 
-  void add() {
+  Future<void> add() async {
     final store = CustomerScope.of(context);
+    if (store.repository is! MockLenlabRepository) {
+      await addApiVariant();
+      return;
+    }
     final variant = widget.product.id == 'merino'
         ? '$color · $size'
-        : widget.product.detail;
+        : store.repository is MockLenlabRepository
+        ? widget.product.detail
+        : 'Tiêu chuẩn';
     final existing = store.cart
         .where(
           (line) =>
@@ -85,8 +174,22 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       toast(context, 'Số lượng trong giỏ vượt tồn kho hiện có.');
       return;
     }
-    store.addToCart(widget.product, quantity, variant);
-    toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
+    try {
+      if (store.repository is MockLenlabRepository || !store.signedIn) {
+        store.addToCart(widget.product, quantity, variant);
+      } else {
+        await ApiCart.of(store).add(widget.product, quantity, variant);
+      }
+      if (mounted) toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
+    } catch (e) {
+      if (mounted)
+        toast(
+          context,
+          e is RepositoryException
+              ? e.message
+              : 'Không thể thêm sản phẩm vào giỏ hàng.',
+        );
+    }
   }
 
   @override
@@ -112,38 +215,59 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   children: [
                     AspectRatio(
                       aspectRatio: 390 / 480,
-                      child: P2Asset(p.image, label: p.name),
+                      child: p.images.isEmpty
+                          ? P2Asset(p.image, label: p.name)
+                          : PageView(
+                              children: [
+                                for (final image in p.images)
+                                  P2Asset(image, label: p.name),
+                              ],
+                              onPageChanged: (index) =>
+                                  setState(() => imageIndex = index),
+                            ),
                     ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 32,
-                      child: Center(
-                        child: TextButton(
-                          onPressed: () =>
-                              missingSpec(context, 'Ảnh bổ sung sản phẩm'),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (int i = 0; i < 4; i++)
-                                Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
-                                  width: i == 0 ? 24 : 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(
-                                      alpha: i == 0 ? 1 : .5,
+                    if (CustomerScope.of(context).repository
+                        is MockLenlabRepository)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 32,
+                        child: Center(
+                          child: TextButton(
+                            onPressed: () =>
+                                missingSpec(context, 'Ảnh bổ sung sản phẩm'),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (int i = 0; i < 4; i++)
+                                  Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 4,
                                     ),
-                                    borderRadius: BorderRadius.circular(99),
+                                    width: i == 0 ? 24 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: i == 0 ? 1 : .5,
+                                      ),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    if (CustomerScope.of(context).repository
+                            is! MockLenlabRepository &&
+                        p.images.length > 1)
+                      Positioned(
+                        right: 16,
+                        bottom: 40,
+                        child: Chip(
+                          label: Text('${imageIndex + 1}/${p.images.length}'),
+                        ),
+                      ),
                   ],
                 ),
                 Transform.translate(
@@ -339,7 +463,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               ),
                               TextButton(
                                 onPressed: () =>
-                                    missingSpec(context, 'Hướng dẫn đo'),
+                                    Navigator.pushNamed(context, '/size-guide'),
                                 child: const Text(
                                   'Hướng dẫn đo',
                                   style: TextStyle(

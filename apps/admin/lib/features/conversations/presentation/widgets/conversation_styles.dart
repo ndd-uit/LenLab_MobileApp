@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/layout/admin_styles.dart';
+
 const conversationInk = Color(0xFF523629);
 const conversationSelected = Color(0xFFF7EBDE);
 
@@ -34,8 +36,8 @@ Widget conversationDisabledAction(String label, {Key? key}) => Tooltip(
     key: key,
     onPressed: null,
     style: FilledButton.styleFrom(
-      disabledBackgroundColor: const Color(0xFFD1A373),
-      disabledForegroundColor: const Color(0xFF4D2B1A),
+      disabledBackgroundColor: adminDisabledBackground,
+      disabledForegroundColor: adminDisabledForeground,
       minimumSize: const Size(0, 48),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,

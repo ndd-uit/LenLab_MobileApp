@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/features/products/presentation/product_detail_page.dart';
+import 'package:lenlab_customer/features/help/presentation/size_guide_page.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
@@ -15,6 +16,7 @@ void main() {
         store: store,
         child: MaterialApp(
           theme: P2.theme(),
+          routes: {'/size-guide': (_) => const SizeGuidePage()},
           home: ProductDetailPage(product: product),
         ),
       ),
@@ -101,7 +103,7 @@ void main() {
     await tester.tap(find.text('Hủy lựa chọn'));
     await tester.pumpAndSettle();
   });
-  testWidgets('Merino favorite, missing measurement and description work', (
+  testWidgets('Merino favorite, size guide and description work', (
     tester,
   ) async {
     final store = await open(tester);
@@ -113,8 +115,8 @@ void main() {
     await tester.ensureVisible(find.text('Hướng dẫn đo'));
     await tester.tap(find.text('Hướng dẫn đo'));
     await tester.pumpAndSettle();
-    expect(find.text('Hướng dẫn đo'), findsWidgets);
-    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    expect(find.text('Hướng dẫn chọn kích thước'), findsOneWidget);
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Xem thêm...'));
     await tester.tap(find.text('Xem thêm...'));

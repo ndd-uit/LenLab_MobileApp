@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
@@ -19,10 +19,42 @@ export class AdminController {
     return this.adminService.getDashboardStats();
   }
 
+  @Get('dashboard/revenue')
+  getDashboardRevenue(@Query('from') from: string, @Query('to') to: string) {
+    return this.adminService.getDashboardRevenue(from, to);
+  }
+
+  @Get('dashboard/low-stock')
+  getLowStockVariants() {
+    return this.adminService.getLowStockVariants();
+  }
+
   @Get('orders')
   @ApiOperation({ summary: 'Lấy toàn bộ đơn hàng (lọc theo trạng thái)' })
-  getAllOrders(@Query('status') status?: string) {
-    return this.adminService.getAllOrders(status);
+  getAllOrders(
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('q') search = '',
+    @Query('payment') payment?: string,
+  ) {
+    return page === undefined
+      ? this.adminService.getAllOrders(status)
+      : this.adminService.orderPage(page, search, status, payment);
+  }
+
+  @Get('orders/recent')
+  getRecentOrders() {
+    return this.adminService.getRecentOrders();
+  }
+
+  @Get('orders/by-code/:code')
+  getOrderByCode(@Param('code') code: string) {
+    return this.adminService.getOrderByCode(code);
+  }
+
+  @Get('orders/by-code/:code/history')
+  getOrderHistory(@Param('code') code: string) {
+    return this.adminService.getOrderHistory(code);
   }
 
   @Patch('orders/:id/status')
@@ -31,16 +63,22 @@ export class AdminController {
     return this.adminService.updateOrderStatus(id, status);
   }
 
-  @Patch('orders/:id/confirm-payment')
-  @ApiOperation({ summary: 'Đối soát và xác nhận tiền chuyển khoản (không dùng ảnh biên lai)' })
-  confirmBankTransfer(@Param('id') id: string) {
-    return this.adminService.confirmBankTransfer(id);
-  }
 
   @Get('users')
   @ApiOperation({ summary: 'Danh sách người dùng hệ thống' })
-  getAllUsers() {
-    return this.adminService.getAllUsers();
+  getAllUsers(
+    @Query('page') page?: string,
+    @Query('q') search = '',
+    @Query('role') role?: string,
+    @Query('status') status?: string,
+  ) {
+    return page === undefined
+      ? this.adminService.getAllUsers()
+      : this.adminService.userPage(page, search, role, status);
+  }
+  @Get('users/:id')
+  user(@Param('id', ParseUUIDPipe) id: string) {
+    return this.adminService.getUserSummary(id);
   }
   @Get('users/:id/orders') userOrders(@Param('id') id:string){return this.adminService.userOrders(id);}
   @Get('users/:id/chat-history') userChat(@Param('id') id:string){return this.adminService.userChat(id);}

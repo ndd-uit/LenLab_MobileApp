@@ -1,12 +1,14 @@
 enum AdminReviewStatus {
   pending('Chờ duyệt'),
-  approved('Đã duyệt');
+  approved('Đã duyệt'),
+  visible('Đang hiển thị'),
+  hidden('Đã ẩn');
 
   const AdminReviewStatus(this.label);
   final String label;
 }
 
-enum AdminReviewFilter { all, pending, fiveStars, withImages }
+enum AdminReviewFilter { all, pending, fiveStars, withImages, hidden }
 
 class AdminReview {
   const AdminReview({
@@ -20,12 +22,16 @@ class AdminReview {
     this.avatarAlias,
     this.productAlias,
     this.photos = const [],
+    this.networkPhotos = false,
+    this.adminReply,
   });
   final String id, customerName, productName, comment, timeLabel;
   final int rating;
   final AdminReviewStatus status;
   final String? avatarAlias, productAlias;
   final List<String> photos;
+  final bool networkPhotos;
+  final String? adminReply;
 }
 
 class AdminReviewsQuery {
@@ -60,6 +66,10 @@ abstract interface class AdminReviewsSource {
   Future<AdminReviewsResult> fetch(AdminReviewsQuery query);
 }
 
+abstract interface class AdminReviewReplyCommands {
+  Future<void> reply(String id, String message);
+}
+
 class MockAdminReviewsSource implements AdminReviewsSource {
   MockAdminReviewsSource({
     this.latency = const Duration(milliseconds: 300),
@@ -75,37 +85,46 @@ class MockAdminReviewsSource implements AdminReviewsSource {
       failNext = false;
       throw StateError('Mock reviews unavailable');
     }
-    final search = query.search.trim().toLowerCase();
-    final matching = reviews
-        .where(
-          (review) =>
-              (search.isEmpty ||
-                  review.customerName.toLowerCase().contains(search) ||
-                  review.productName.toLowerCase().contains(search)) &&
-              (query.stars == null || review.rating == query.stars) &&
-              switch (query.filter) {
-                AdminReviewFilter.all => true,
-                AdminReviewFilter.pending =>
-                  review.status == AdminReviewStatus.pending,
-                AdminReviewFilter.fiveStars => review.rating == 5,
-                AdminReviewFilter.withImages => review.photos.isNotEmpty,
-              },
-        )
-        .toList();
-    final pages = (matching.length / AdminReviewsQuery.pageSize).ceil();
-    final page = pages == 0 ? 1 : query.page.clamp(1, pages);
-    return AdminReviewsResult(
-      items: matching
-          .skip((page - 1) * AdminReviewsQuery.pageSize)
-          .take(AdminReviewsQuery.pageSize)
-          .toList(),
-      total: matching.length,
-      page: page,
-      pendingCount: reviews
-          .where((r) => r.status == AdminReviewStatus.pending)
-          .length,
-    );
+    return filterAdminReviews(reviews, query);
   }
+}
+
+AdminReviewsResult filterAdminReviews(
+  List<AdminReview> reviews,
+  AdminReviewsQuery query,
+) {
+  final search = query.search.trim().toLowerCase();
+  final matching = reviews
+      .where(
+        (review) =>
+            (search.isEmpty ||
+                review.customerName.toLowerCase().contains(search) ||
+                review.productName.toLowerCase().contains(search)) &&
+            (query.stars == null || review.rating == query.stars) &&
+            switch (query.filter) {
+              AdminReviewFilter.all => true,
+              AdminReviewFilter.pending =>
+                review.status == AdminReviewStatus.pending,
+              AdminReviewFilter.fiveStars => review.rating == 5,
+              AdminReviewFilter.withImages => review.photos.isNotEmpty,
+              AdminReviewFilter.hidden =>
+                review.status == AdminReviewStatus.hidden,
+            },
+      )
+      .toList();
+  final pages = (matching.length / AdminReviewsQuery.pageSize).ceil();
+  final page = pages == 0 ? 1 : query.page.clamp(1, pages);
+  return AdminReviewsResult(
+    items: matching
+        .skip((page - 1) * AdminReviewsQuery.pageSize)
+        .take(AdminReviewsQuery.pageSize)
+        .toList(),
+    total: matching.length,
+    page: page,
+    pendingCount: reviews
+        .where((r) => r.status == AdminReviewStatus.pending)
+        .length,
+  );
 }
 
 final adminReviewFixtures = List<AdminReview>.unmodifiable([

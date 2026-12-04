@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'admin_order_detail.dart';
+
+import 'package:flutter/foundation.dart';
 
 import 'admin_order_summary.dart';
 export 'admin_order_summary.dart';
@@ -35,13 +39,65 @@ abstract interface class AdminOrdersSource {
   Future<AdminOrderDetail?> detail(String id);
 }
 
-class MockAdminOrdersSource implements AdminOrdersSource {
+abstract interface class AdminOrderCommands {
+  FutureOr<void> transition(
+    String id,
+    AdminOrderStatus expected,
+    AdminOrderStatus next,
+  );
+}
+
+class MockAdminOrdersSource extends ChangeNotifier
+    implements AdminOrdersSource, AdminOrderCommands {
   MockAdminOrdersSource({
     this.latency = const Duration(milliseconds: 300),
     List<AdminOrderSummary>? orders,
-  }) : orders = List.unmodifiable(orders ?? adminOrderFixtures);
+  }) : _seed = List.unmodifiable(orders ?? adminOrderFixtures),
+       _orders = List.of(orders ?? adminOrderFixtures);
   final Duration latency;
-  final List<AdminOrderSummary> orders;
+  final List<AdminOrderSummary> _seed, _orders;
+  List<AdminOrderSummary> get orders => List.unmodifiable(_orders);
+  void reset() {
+    _orders
+      ..clear()
+      ..addAll(_seed);
+    notifyListeners();
+  }
+
+  @override
+  void transition(String id, AdminOrderStatus expected, AdminOrderStatus next) {
+    final index = _orders.indexWhere((o) => o.id == id);
+    if (index < 0) throw StateError('Không tìm thấy đơn.');
+    final old = _orders[index];
+    if (old.status != expected) throw StateError('Trạng thái đơn đã thay đổi.');
+    final allowed = switch (old.status) {
+      AdminOrderStatus.pending => [
+        AdminOrderStatus.shipping,
+        AdminOrderStatus.cancelled,
+      ],
+      AdminOrderStatus.shipping => [AdminOrderStatus.delivered],
+      _ => <AdminOrderStatus>[],
+    };
+    if (!allowed.contains(next)) {
+      throw StateError('Không cho phép chuyển trạng thái này.');
+    }
+    if (failNext) {
+      failNext = false;
+      throw StateError('Không thể cập nhật đơn. Vui lòng thử lại.');
+    }
+    _orders[index] = AdminOrderSummary(
+      id: old.id,
+      customerName: old.customerName,
+      phone: old.phone,
+      placedAt: old.placedAt,
+      total: old.total,
+      payment: old.payment,
+      status: next,
+      note: old.note,
+    );
+    notifyListeners();
+  }
+
   bool failNext = false;
 
   @override
@@ -64,30 +120,44 @@ class MockAdminOrdersSource implements AdminOrdersSource {
       failNext = false;
       throw StateError('Mock orders unavailable');
     }
-    final search = query.search.trim().toLowerCase();
-    final matching = orders
-        .where(
-          (order) =>
-              (search.isEmpty ||
-                  '#${order.id}'.toLowerCase().contains(search) ||
-                  order.customerName.toLowerCase().contains(search)) &&
-              (query.status == null || order.status == query.status) &&
-              (query.payment == null || order.payment == query.payment),
-        )
-        .toList();
-    // Preserve source order; do not infer missing timestamps or a sorting policy.
-    final pages = (matching.length / AdminOrdersQuery.pageSize).ceil();
-    final page = pages == 0 ? 1 : query.page.clamp(1, pages);
-    return AdminOrdersResult(
-      items: matching
-          .skip((page - 1) * AdminOrdersQuery.pageSize)
-          .take(AdminOrdersQuery.pageSize)
-          .toList(),
-      total: matching.length,
-      page: page,
-    );
+    return filterAdminOrders(orders, query);
   }
 }
+
+AdminOrdersResult filterAdminOrders(
+  Iterable<AdminOrderSummary> orders,
+  AdminOrdersQuery query,
+) {
+  final search = query.search.trim().toLowerCase();
+  final matching = orders
+      .where(
+        (order) =>
+            (search.isEmpty ||
+                '#${order.id}'.toLowerCase().contains(search) ||
+                order.customerName.toLowerCase().contains(search)) &&
+            (query.status == null || order.status == query.status) &&
+            (query.payment == null || order.payment == query.payment),
+      )
+      .toList();
+  // Preserve source order; do not infer missing timestamps or a sorting policy.
+  final pages = (matching.length / AdminOrdersQuery.pageSize).ceil();
+  final page = pages == 0 ? 1 : query.page.clamp(1, pages);
+  return AdminOrdersResult(
+    items: matching
+        .skip((page - 1) * AdminOrdersQuery.pageSize)
+        .take(AdminOrdersQuery.pageSize)
+        .toList(),
+    total: matching.length,
+    page: page,
+  );
+}
+
+const _fixtureStatuses = [
+  AdminOrderStatus.pending,
+  AdminOrderStatus.shipping,
+  AdminOrderStatus.delivered,
+  AdminOrderStatus.cancelled,
+];
 
 final adminOrderFixtures = List<AdminOrderSummary>.unmodifiable([
   AdminOrderSummary(
@@ -149,7 +219,7 @@ final adminOrderFixtures = List<AdminOrderSummary>.unmodifiable([
       payment: i.isEven
           ? AdminOrderPayment.cod
           : AdminOrderPayment.bankTransfer,
-      status: AdminOrderStatus.values[(i - 6) % AdminOrderStatus.values.length],
+      status: _fixtureStatuses[(i - 6) % _fixtureStatuses.length],
       note: 'Dữ liệu mock',
     ),
 ]);

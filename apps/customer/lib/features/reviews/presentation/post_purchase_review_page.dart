@@ -7,6 +7,7 @@ import '../../../app/customer_scope.dart';
 import '../../../app/navigation.dart';
 import '../../../shared/widgets/header_widgets.dart';
 import '../data/review_order_source.dart';
+import '../data/api_review_source.dart';
 import '../data/review_photo_picker.dart';
 import '../data/review_photo_error.dart';
 import '../../../shared/data/local_image_validation.dart';
@@ -121,6 +122,9 @@ class _PostPurchaseReviewPageState
     });
     try {
       final result = await store.submitProductReview(
+        source: store.repository is MockLenlabRepository
+            ? null
+            : ApiPostPurchaseReviewSource(store),
         orderId: widget.orderId,
         productId: productId!,
         rating: rating,
@@ -296,7 +300,7 @@ class _PostPurchaseReviewPageState
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text('Đơn #${order.id}'),
+                    Text('Đơn #${order.displayCode}'),
                     Text(
                       products[saved!.productId]?.name ?? saved!.productId,
                       textAlign: TextAlign.center,
@@ -343,7 +347,7 @@ class _PostPurchaseReviewPageState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Đơn #${order.id}',
+                    'Đơn #${order.displayCode}',
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       color: P2.ink,
@@ -441,9 +445,11 @@ class _PostPurchaseReviewPageState
                       }),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Mỗi sản phẩm trong một đơn được đánh giá một lần. Chưa hỗ trợ sửa đánh giá. Ảnh chỉ lưu mock trong phiên, chưa upload.',
-                      style: TextStyle(fontSize: 12, color: P2.brown),
+                    Text(
+                      store.repository is MockLenlabRepository
+                          ? 'Mỗi sản phẩm trong một đơn được đánh giá một lần. Chưa hỗ trợ sửa đánh giá. Ảnh chỉ lưu mock trong phiên, chưa upload.'
+                          : 'Mỗi sản phẩm trong một đơn được đánh giá một lần. Ảnh JPG, PNG hoặc WebP sẽ được tải lên khi gửi.',
+                      style: const TextStyle(fontSize: 12, color: P2.brown),
                     ),
                     if (error != null)
                       Padding(

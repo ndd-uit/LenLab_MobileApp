@@ -11,11 +11,15 @@ class ConversationsList extends StatelessWidget {
     required this.onSelect,
     required this.search,
     required this.onSearch,
+    this.loading = false,
+    this.footer,
   });
   final List<AdminConversation> items;
   final String? selectedId;
   final ValueChanged<String> onSelect, onSearch;
   final TextEditingController search;
+  final bool loading;
+  final Widget? footer;
   @override
   Widget build(BuildContext context) => conversationCard(
     child: Column(
@@ -58,7 +62,9 @@ class ConversationsList extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        if (items.isEmpty)
+        if (loading)
+          const LinearProgressIndicator(semanticsLabel: 'Đang tìm hội thoại')
+        else if (items.isEmpty)
           conversationText('Không có hội thoại phù hợp', size: 13),
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(height: 16),
@@ -79,9 +85,26 @@ class ConversationsList extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      conversationText(
-                        '${items[i].name}${(items[i].unreadCount ?? 0) > 0 ? ' · ${items[i].unreadCount} tin mới' : ''}',
-                        bold: true,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: conversationText(
+                              '${items[i].name}${(items[i].unreadCount ?? 0) > 0 ? ' · ${items[i].unreadCount} tin mới' : ''}',
+                              bold: true,
+                            ),
+                          ),
+                          if (items[i].resolved) ...[
+                            const SizedBox(width: 8),
+                            const Tooltip(
+                              message: 'Hội thoại đã xử lý',
+                              child: Icon(
+                                Icons.check_circle,
+                                size: 18,
+                                color: conversationInk,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 8),
                       conversationText(items[i].preview, size: 12),
@@ -92,6 +115,7 @@ class ConversationsList extends StatelessWidget {
             ),
           ),
         ],
+        if (footer != null) ...[const SizedBox(height: 8), footer!],
       ],
     ),
   );

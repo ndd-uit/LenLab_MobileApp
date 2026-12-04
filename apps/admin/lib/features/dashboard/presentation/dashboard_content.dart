@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/layout/admin_styles.dart';
 import '../data/dashboard_source.dart';
+import '../data/api_dashboard_source.dart';
 import 'widgets/dashboard_metrics.dart';
 import 'widgets/dashboard_products.dart';
+import 'widgets/dashboard_recent_orders.dart';
+import 'widgets/dashboard_revenue.dart';
 
 class DashboardContent extends StatefulWidget {
   const DashboardContent({super.key, this.source});
@@ -16,6 +19,8 @@ class DashboardContent extends StatefulWidget {
 class _DashboardContentState extends State<DashboardContent> {
   late DashboardSource _source;
   late Future<DashboardSnapshot?> _request;
+  Future<List<DashboardProductPreview>>? _productRequest;
+  int _refreshVersion = 0;
 
   @override
   void initState() {
@@ -31,7 +36,180 @@ class _DashboardContentState extends State<DashboardContent> {
 
   void _reset() {
     _source = widget.source ?? MockDashboardSource();
+    _loadSections();
+  }
+
+  void _loadSections() {
     _request = _source.load();
+    final source = _source;
+    _productRequest = source is ApiDashboardSource
+        ? source.loadProducts()
+        : null;
+  }
+
+  void _refresh() {
+    setState(() {
+      _loadSections();
+      _refreshVersion++;
+    });
+  }
+
+  Widget _buildLiveProducts(ApiDashboardSource source) =>
+      FutureBuilder<List<DashboardProductPreview>>(
+        future: _productRequest,
+        builder: (context, result) {
+          if (result.connectionState != ConnectionState.done) {
+            return const LinearProgressIndicator(
+              semanticsLabel: 'Đang tải sản phẩm',
+            );
+          }
+          if (result.hasError) {
+            return DashboardCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Không tải được sản phẩm đang bán.'),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _productRequest = source.loadProducts();
+                    }),
+                    child: const Text('Thử lại sản phẩm'),
+                  ),
+                ],
+              ),
+            );
+          }
+          return DashboardProducts(items: result.requireData);
+        },
+      );
+
+  Widget _buildStats(AsyncSnapshot<DashboardSnapshot?> result) {
+    if (result.connectionState != ConnectionState.done) {
+      return const DashboardCard(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Đang tải thống kê',
+            ),
+          ),
+        ),
+      );
+    }
+    if (result.hasError || result.data == null) {
+      return DashboardCard(
+        child: Column(
+          children: [
+            Text(
+              result.hasError
+                  ? 'Không thể tải thống kê'
+                  : 'Chưa có dữ liệu thống kê',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: adminHeading,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              result.hasError
+                  ? 'Vui lòng thử lại.'
+                  : 'Chưa có số liệu cho kỳ đang xem.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: _refresh,
+              child: Text(result.hasError ? 'Thử lại' : 'Tải lại'),
+            ),
+          ],
+        ),
+      );
+    }
+    return DashboardMetrics(
+      snapshot: result.requireData!,
+      live: _source is ApiDashboardSource,
+      onLowStockTap: switch (_source) {
+        final ApiDashboardSource source => () => _showLowStock(source),
+        _ => null,
+      },
+    );
+  }
+
+  Future<void> _showLowStock(ApiDashboardSource source) {
+    Future<List<LowStockVariant>>? request;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Biến thể tồn dưới 5'),
+          content: SizedBox(
+            width: 560,
+            height: (MediaQuery.sizeOf(context).height * .5)
+                .clamp(120.0, 420.0)
+                .toDouble(),
+            child: FutureBuilder<List<LowStockVariant>>(
+              future: request ??= source.loadLowStock(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Đang tải tồn kho',
+                    ),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('Không tải được danh sách tồn kho thấp.'),
+                      TextButton(
+                        onPressed: () => setDialogState(() {
+                          request = source.loadLowStock();
+                        }),
+                        child: const Text('Thử lại'),
+                      ),
+                    ],
+                  );
+                }
+                final rows = snapshot.requireData;
+                if (rows.isEmpty) {
+                  return const Center(
+                    child: Text('Không có biến thể nào tồn dưới 5.'),
+                  );
+                }
+                return ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(row.product),
+                      subtitle: Text(
+                        [
+                          row.variant,
+                          if (row.sku case final sku?) 'SKU $sku',
+                        ].join(' · '),
+                      ),
+                      trailing: Text(
+                        row.stock == 0 ? 'Hết hàng' : 'Còn ${row.stock}',
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Đóng'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -54,26 +232,41 @@ class _DashboardContentState extends State<DashboardContent> {
             ),
           ),
           FilledButton.icon(
-            onPressed: () => adminPendingNotice(
-              context,
-              'Tạo đơn hàng mới',
-              'Tạo đơn chưa được triển khai. Dashboard hiện chỉ đọc dữ liệu minh họa.',
-            ),
+            onPressed: _source is ApiDashboardSource
+                ? () => Navigator.of(context).pushNamed('/orders')
+                : null,
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFD97757),
               foregroundColor: const Color(0xFF332620),
+              disabledBackgroundColor: adminDisabledBackground,
+              disabledForegroundColor: adminDisabledForeground,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            icon: adminAsset('imgContainer11', 14, 14),
-            label: const Text(
-              'Tạo đơn hàng mới',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            icon: _source is ApiDashboardSource
+                ? const Icon(Icons.receipt_long_outlined, size: 18)
+                : adminAsset('imgContainer11', 14, 14),
+            label: Text(
+              _source is ApiDashboardSource
+                  ? 'Xem đơn hàng'
+                  : 'Tạo đơn hàng mới',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
         ],
+      ),
+      const SizedBox(height: 8),
+      Text(
+        _source is ApiDashboardSource
+            ? 'Số liệu tổng hợp từ backend. Doanh thu tính theo đơn đã xác nhận thanh toán hoặc COD đã giao.'
+            : 'Thống kê minh họa; chưa hỗ trợ tạo đơn trực tiếp từ Admin.',
+        style: const TextStyle(
+          fontSize: 14,
+          height: 1.5,
+          color: adminDisabledForeground,
+        ),
       ),
       const SizedBox(height: 32),
       Wrap(
@@ -92,17 +285,14 @@ class _DashboardContentState extends State<DashboardContent> {
             ),
           ),
           OutlinedButton(
-            onPressed: () => adminPendingNotice(
-              context,
-              'Tháng này',
-              'Chỉ có kỳ minh họa theo P2. Các khoảng ngày và cách tính thống kê chưa chốt.',
-            ),
+            onPressed: _source is ApiDashboardSource ? _refresh : null,
             style: OutlinedButton.styleFrom(
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               backgroundColor: Colors.white,
               foregroundColor: adminActive,
+              disabledForegroundColor: adminDisabledForeground,
               side: const BorderSide(color: Color(0xFFE5E7EB)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -111,12 +301,18 @@ class _DashboardContentState extends State<DashboardContent> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Tháng này',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                Text(
+                  _source is ApiDashboardSource ? 'Tải lại' : 'Kỳ minh họa P2',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                adminAsset('imgContainer12', 7, 4),
+                if (_source is ApiDashboardSource)
+                  const Icon(Icons.refresh, size: 16)
+                else
+                  adminAsset('imgContainer12', 7, 4),
               ],
             ),
           ),
@@ -126,69 +322,42 @@ class _DashboardContentState extends State<DashboardContent> {
       FutureBuilder<DashboardSnapshot?>(
         future: _request,
         builder: (context, result) {
-          if (result.connectionState != ConnectionState.done) {
-            return const DashboardCard(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: 'Đang tải thống kê',
-                  ),
-                ),
-              ),
-            );
-          }
-          if (result.hasError || result.data == null) {
-            return DashboardCard(
-              child: Column(
-                children: [
-                  Text(
-                    result.hasError
-                        ? 'Không thể tải thống kê'
-                        : 'Chưa có dữ liệu thống kê',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: adminHeading,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    result.hasError
-                        ? 'Vui lòng thử lại.'
-                        : 'Chưa có số liệu cho kỳ đang xem.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: () {
-                      final request = _source.load();
-                      setState(() {
-                        _request = request;
-                      });
-                    },
-                    child: Text(result.hasError ? 'Thử lại' : 'Tải lại'),
-                  ),
-                ],
-              ),
-            );
-          }
-          final snapshot = result.requireData!;
+          final snapshot = result.connectionState == ConnectionState.done
+              ? result.data
+              : null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DashboardMetrics(snapshot: snapshot),
-              const SizedBox(height: 32),
-              DashboardProducts(items: snapshot.products),
+              _buildStats(result),
+              if (_source case final ApiDashboardSource source) ...[
+                const SizedBox(height: 24),
+                DashboardRevenue(
+                  key: ObjectKey(source),
+                  source: source,
+                  refreshVersion: _refreshVersion,
+                ),
+                const SizedBox(height: 32),
+                DashboardRecentOrders(
+                  key: ValueKey(('recentOrders', source)),
+                  api: source.api,
+                  refreshVersion: _refreshVersion,
+                ),
+                const SizedBox(height: 32),
+                _buildLiveProducts(source),
+              ] else if (snapshot != null) ...[
+                const SizedBox(height: 32),
+                DashboardProducts(items: snapshot.products),
+              ],
             ],
           );
         },
       ),
       const SizedBox(height: 16),
-      const Text(
-        'Dữ liệu minh họa • Chưa kết nối backend',
-        style: TextStyle(fontSize: 12, color: adminText),
-      ),
+      if (_source is! ApiDashboardSource)
+        const Text(
+          'Dữ liệu minh họa • Chưa kết nối backend',
+          style: TextStyle(fontSize: 12, color: adminText),
+        ),
     ],
   );
 }

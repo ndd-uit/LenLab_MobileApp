@@ -2,6 +2,8 @@ import 'package:lenlab_customer/features/checkout/presentation/widgets/address_s
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_app.dart';
+import 'package:lenlab_customer/features/address_book/data/api_address_source.dart';
+import 'package:lenlab_customer/shared/widgets/region_text_field.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 Future<void> chooseSaved(WidgetTester tester) async {
@@ -13,6 +15,47 @@ Future<void> chooseSaved(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'offline region picker filters unaccented text and can browse all options',
+    (tester) async {
+      final store = LenlabStore();
+      addTearDown(store.dispose);
+      final source = ApiAddressSource(store);
+      final regions = await tester.runAsync(source.loadRegions);
+      expect(regions, hasLength(34));
+      expect(
+        regions!.values.fold(0, (count, groups) => count + groups['']!.length),
+        3321,
+      );
+      expect(regions['Hà Nội']![''], contains('Ba Đình'));
+      expect(regions['TP. Hồ Chí Minh']![''], hasLength(168));
+      expect(regions.keys, everyElement(isNot(contains('?'))));
+      String? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RegionTextField(
+              value: null,
+              label: 'Tỉnh / Thành phố',
+              onChanged: (value) => result = value,
+              decoration: const InputDecoration(),
+              options: regions.keys.toList(),
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextFormField), 'da nang');
+      await tester.pumpAndSettle();
+      expect(find.text('Đà Nẵng'), findsOneWidget);
+      expect(find.text('Hà Nội'), findsNothing);
+      await tester.tap(find.text('Đà Nẵng'));
+      await tester.pumpAndSettle();
+      expect(result, 'Đà Nẵng');
+      await tester.tap(find.byTooltip('Mở danh sách tỉnh / thành phố'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ListTile), findsWidgets);
+    },
+  );
   testWidgets('new address selects dependent regions and saves once', (
     tester,
   ) async {
@@ -27,7 +70,6 @@ void main() {
     await tester.pumpAndSettle();
     for (final choice in [
       ('Tỉnh / Thành phố', 'TP. Hồ Chí Minh'),
-      ('Quận / Huyện', 'Quận 1'),
       ('Phường / Xã', 'Phường Bến Nghé'),
     ]) {
       final field = find.descendant(
@@ -52,6 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.addresses.single.street, '88 Đường mẫu');
     expect(store.deliveryAddress!.city, 'TP. Hồ Chí Minh');
+    expect(store.deliveryAddress!.district, isEmpty);
     expect(store.orders.length, 4);
     expect(tester.takeException(), isNull);
   });
@@ -179,16 +222,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Hà Nội').last);
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<AddressSelect>(
-              find.byWidgetPredicate(
-                (w) => w is AddressSelect && w.label == 'Quận / Huyện',
-              ),
-            )
-            .value,
-        isNull,
-      );
+      expect(find.text('Quận / Huyện'), findsNothing);
       expect(
         tester
             .widget<AddressSelect>(

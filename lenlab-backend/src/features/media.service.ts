@@ -6,10 +6,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { IsIn, IsString, MaxLength } from 'class-validator';
+import sharp from 'sharp';
 import { SupabaseService } from '../supabase/supabase.service.js';
 
 export class UploadDto {
-  @IsIn(['avatar', 'review', 'custom', 'catalog']) purpose!: string;
+  @IsIn(['avatar', 'review', 'custom', 'catalog', 'banner']) purpose!: string;
   @IsIn([
     'image/jpeg',
     'image/png',
@@ -23,7 +24,9 @@ export class UploadDto {
 export class MediaService {
   constructor(private readonly db: SupabaseService) {}
   async upload(user: { id: string; role: string }, dto: UploadDto) {
-    if (dto.purpose === 'digital' || (dto.purpose === 'catalog' && user.role !== 'admin'))
+    const productImage = dto.purpose === 'catalog';
+    const banner = dto.purpose === 'banner';
+    if (dto.purpose === 'digital' || ((productImage || banner) && user.role !== 'admin'))
       throw new ForbiddenException();
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(dto.data))
       throw new BadRequestException('Tệp không hợp lệ');
@@ -47,6 +50,10 @@ export class MediaService {
           : null;
     if (!mime || mime !== dto.mime)
       throw new BadRequestException('Định dạng tệp không hợp lệ');
+    if (productImage || banner) {
+      const optimized = await this.optimizeImage(bytes, productImage);
+      if (optimized) return this.uploadOptimized(user.id, dto.purpose, optimized);
+    }
     const bucket = dto.purpose === 'custom'
       ? 'lenlab-private'
       : 'lenlab-images';
@@ -71,6 +78,51 @@ export class MediaService {
               .publicUrl,
       path,
     };
+  }
+
+  private async optimizeImage(bytes: Buffer, productImage: boolean) {
+    try {
+      const image = sharp(bytes, { limitInputPixels: 40_000_000 });
+      // Keep animated WebP uploads moving as before.
+      const { pages } = await image.metadata();
+      if (pages && pages > 1) return null;
+      const main = await image
+        .autoOrient()
+        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 84 })
+        .toBuffer();
+      const thumb = productImage
+        ? await sharp(main)
+            .resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: 78 })
+            .toBuffer()
+        : null;
+      return { main, thumb };
+    } catch {
+      throw new BadRequestException('Không thể đọc ảnh hoặc ảnh có kích thước quá lớn');
+    }
+  }
+
+  private async uploadOptimized(
+    ownerId: string,
+    purpose: string,
+    { main, thumb }: { main: Buffer; thumb: Buffer | null },
+  ) {
+    const storage = this.db.client.storage.from('lenlab-images');
+    const base = `${ownerId}/${purpose}/${randomUUID()}`;
+    const path = thumb ? `${base}-detail.webp` : `${base}.webp`;
+    const thumbPath = `${base}-thumb.webp`;
+    const options = { contentType: 'image/webp', cacheControl: '31536000', upsert: false };
+    if (thumb) {
+      const { error } = await storage.upload(thumbPath, thumb, options);
+      if (error) throw new ServiceUnavailableException('Không thể tải ảnh thu nhỏ lên');
+    }
+    const { error } = await storage.upload(path, main, options);
+    if (error) {
+      if (thumb) await storage.remove([thumbPath]);
+      throw new ServiceUnavailableException('Không thể tải ảnh lên');
+    }
+    return { url: storage.getPublicUrl(path).data.publicUrl, path };
   }
   async customImage(path: string | null) {
     if (!path) return null;

@@ -38,6 +38,16 @@ abstract interface class AboutSource {
   Future<AboutContent?> load();
 }
 
+class BrandAboutSource implements AboutSource {
+  @override
+  Future<AboutContent?> load() async => const AboutContent(
+    introduction: 'LENLAB giới thiệu sản phẩm len handmade, nguyên liệu đan móc và hướng dẫn dành cho người yêu thủ công.',
+    vision: 'Kết nối những người yêu đan móc và trân trọng sản phẩm thủ công.',
+    mission: 'Giúp khách hàng tìm sản phẩm, chọn nguyên liệu và gửi yêu cầu thiết kế theo mẫu riêng.',
+    milestones: [],
+  );
+}
+
 class MockAboutSource implements AboutSource {
   MockAboutSource(this.repository);
   final LenlabRepository repository;

@@ -16,6 +16,7 @@ class P2Asset extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.radius = 0,
     this.label,
+    this.thumbnail = false,
   });
   factory P2Asset.node(
     String node,
@@ -36,10 +37,39 @@ class P2Asset extends StatelessWidget {
   final double radius;
   final BoxFit fit;
   final String? label;
+  final bool thumbnail;
+
+  static final _productDetailPath = RegExp(
+    r'^/storage/v1/object/public/lenlab-images/[^/]+/catalog/[0-9a-f-]{36}-detail\.webp$',
+  );
+
+  Widget _networkImage() {
+    final uri = thumbnail ? Uri.tryParse(file) : null;
+    final preview =
+        uri != null && !uri.hasQuery && _productDetailPath.hasMatch(uri.path)
+        ? uri.replace(
+            path: uri.path.replaceFirst('-detail.webp', '-thumb.webp'),
+          )
+        : null;
+    Widget image(String url, Widget Function() onError) => Image.network(
+      url,
+      width: width,
+      height: height,
+      fit: fit,
+      semanticLabel: label,
+      errorBuilder: (_, _, _) => onError(),
+    );
+    Widget original() =>
+        image(file, () => const Icon(Icons.broken_image_outlined));
+    return preview == null ? original() : image(preview.toString(), original);
+  }
+
   @override
   Widget build(BuildContext context) {
     final path = 'assets/figma/$file';
-    final child = file.endsWith('.svg')
+    final child = file.startsWith('https://') || file.startsWith('http://')
+        ? _networkImage()
+        : file.endsWith('.svg')
         ? SvgPicture.asset(
             path,
             package: 'lenlab_shared',

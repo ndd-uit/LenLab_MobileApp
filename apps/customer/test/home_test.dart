@@ -1,3 +1,11 @@
+import 'dart:convert';
+
+import 'package:flutter/gestures.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:lenlab_customer/app/customer_scope.dart';
+import 'package:lenlab_customer/features/catalog/data/api_lenlab_repository.dart';
+import 'package:lenlab_customer/features/home/presentation/home_page.dart';
 import 'package:lenlab_customer/features/home/presentation/widgets/home_categories.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +14,105 @@ import 'package:lenlab_customer/features/products/presentation/product_detail_pa
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets('API home categories stay on one row and scroll horizontally', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const names = [
+      'Thời trang',
+      'Nguyên phụ liệu',
+      'Đồ trang trí',
+      'Thú bông len',
+    ];
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'data': [
+            for (final name in names)
+              {
+                'id': name,
+                'name': name,
+                'price': 100,
+                'categories': {'name': name},
+              },
+          ],
+          'total': names.length,
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      ),
+    );
+    addTearDown(client.close);
+    final store = LenlabStore(
+      repository: ApiLenlabRepository(
+        client: client,
+        baseUrl: 'https://test.invalid/api',
+      ),
+    );
+    addTearDown(store.dispose);
+    await tester.pumpWidget(
+      CustomerScope(
+        store: store,
+        child: MaterialApp(
+          home: const Scaffold(
+            body: SingleChildScrollView(child: HomeContent()),
+          ),
+          routes: {
+            '/products': (context) => Scaffold(
+              body: Text(
+                'Danh mục: ${ModalRoute.of(context)!.settings.arguments}',
+              ),
+            ),
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('home-api-categories'));
+    Finder category(String name) =>
+        find.descendant(of: row, matching: find.text(name));
+    final last = category(names.last);
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: row, matching: find.byType(Scrollable)),
+        )
+        .position;
+    expect(
+      tester.getCenter(category(names.first)).dy,
+      tester.getCenter(last).dy,
+    );
+    expect(tester.getCenter(last).dx, greaterThan(tester.getRect(row).right));
+    final dragDistance = position.maxScrollExtent + 64;
+    await tester.drag(row, Offset(-dragDistance, 0));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    expect(tester.getRect(row).contains(tester.getCenter(last)), isTrue);
+    await tester.drag(
+      row,
+      Offset(dragDistance, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+    await tester.drag(
+      row,
+      Offset(-dragDistance, 0),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(row).contains(tester.getCenter(last)), isTrue);
+    await tester.tap(
+      find.ancestor(of: last, matching: find.byType(ActionChip)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Danh mục: Thú bông len'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [360.0, 390.0, 430.0]) {
     testWidgets(
       'home $width with 120% text scrolls through campaign and footer',

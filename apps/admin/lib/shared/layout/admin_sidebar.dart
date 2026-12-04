@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../app/admin_destination.dart';
 import '../../app/admin_scope.dart';
+import '../../data/admin_api.dart';
+import '../../features/conversations/data/api_admin_conversations_source.dart';
 import 'admin_styles.dart';
 import 'admin_sidebar_item.dart';
 
@@ -97,9 +101,7 @@ class AdminSidebar extends StatelessWidget {
   bool get couponGroup =>
       selected == AdminDestination.percentageCoupon ||
       selected == AdminDestination.fixedCoupon;
-  bool get conversationGroup =>
-      selected == AdminDestination.conversations ||
-      selected == AdminDestination.chatbot;
+  bool get conversationGroup => selected == AdminDestination.conversations;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -163,7 +165,10 @@ class AdminSidebar extends StatelessWidget {
                 ),
                 group([
                   subitem(AdminDestination.dashboard, 'Bảng điều khiển'),
-                  subitem(AdminDestination.appearance, 'Giao diện'),
+                  subitem(
+                    AdminDestination.appearance,
+                    AdminDestination.appearance.title,
+                  ),
                 ]),
                 item(AdminDestination.products, 'Sản phẩm', 'imgContainer2'),
                 if (productGroup)
@@ -179,44 +184,48 @@ class AdminSidebar extends StatelessWidget {
                   AdminDestination.orders,
                   'Đơn hàng',
                   'imgContainer3',
-                  trailing: Tooltip(
-                    message: '3 đơn hàng — số minh họa P2',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        '3',
-                        style: TextStyle(
-                          color: Color(0xFF1C1510),
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                  trailing: AdminScope.of(context).api != null
+                      ? null
+                      : Tooltip(
+                          message: '3 đơn hàng — số minh họa P2',
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              '3',
+                              style: TextStyle(
+                                color: Color(0xFF1C1510),
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 4),
                 item(
                   AdminDestination.conversations,
                   'Hội thoại',
                   'imgContainer4',
+                  trailing: switch (AdminScope.of(context).api) {
+                    final AdminApi api => SupportUnreadBadge(
+                      key: ObjectKey(api),
+                      api: api,
+                    ),
+                    null => null,
+                  },
                 ),
                 if (conversationGroup)
                   group([
                     subitem(
                       AdminDestination.conversations,
                       'Tin nhắn khách hàng',
-                    ),
-                    subitem(
-                      AdminDestination.chatbot,
-                      'Kịch bản Chatbot',
-                      keyName: 'admin-nav-chatbot',
                     ),
                   ]),
                 const SizedBox(height: 4),
@@ -227,24 +236,26 @@ class AdminSidebar extends StatelessWidget {
                   'Mã giảm giá',
                   'imgContainer6',
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 24, 12, 12),
-                  child: Text(
-                    'HỆ THỐNG',
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 16 / 12,
-                      letterSpacing: .6,
-                      fontWeight: FontWeight.w600,
-                      color: adminText,
+                if (AdminScope.of(context).api == null) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 24, 12, 12),
+                    child: Text(
+                      'HỆ THỐNG',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 16 / 12,
+                        letterSpacing: .6,
+                        fontWeight: FontWeight.w600,
+                        color: adminText,
+                      ),
                     ),
                   ),
-                ),
-                item(
-                  AdminDestination.settings,
-                  'Cấu hình chung',
-                  'imgContainer7',
-                ),
+                  item(
+                    AdminDestination.settings,
+                    'Cấu hình chung',
+                    'imgContainer7',
+                  ),
+                ],
               ],
             ),
           ),
@@ -254,7 +265,9 @@ class AdminSidebar extends StatelessWidget {
             ),
             padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
             child: Tooltip(
-              message: 'Phiên tài khoản admin mock',
+              message: AdminScope.of(context).api == null
+                  ? 'Phiên tài khoản admin mock'
+                  : 'Tài khoản quản trị',
               child: Row(
                 children: [
                   ClipOval(child: adminAsset('imgAdminUser', 32, 32)),
@@ -303,4 +316,70 @@ class AdminSidebar extends StatelessWidget {
       ),
     ),
   );
+}
+
+class SupportUnreadBadge extends StatefulWidget {
+  const SupportUnreadBadge({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  State<SupportUnreadBadge> createState() => _SupportUnreadBadgeState();
+}
+
+class _SupportUnreadBadgeState extends State<SupportUnreadBadge> {
+  int count = 0;
+  bool loading = false;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+    timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (ModalRoute.of(context)?.isCurrent != false) load();
+    });
+  }
+
+  Future<void> load() async {
+    final token = widget.api.token;
+    if (loading || token == null) return;
+    loading = true;
+    try {
+      final unread = await ApiAdminConversationsSource(widget.api)
+          .unreadCount();
+      if (mounted && token == widget.api.token) setState(() => count = unread);
+    } catch (_) {
+      // Keep the last confirmed count until the next refresh.
+    } finally {
+      loading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => count <= 0
+      ? const SizedBox.shrink()
+      : Tooltip(
+          message: '$count tin nhắn chưa đọc',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFA63329),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              count > 100 ? '99+' : '$count',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        );
 }

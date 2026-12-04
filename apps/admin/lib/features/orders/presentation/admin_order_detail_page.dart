@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_order_navigation.dart';
+import '../../../app/admin_scope.dart';
 import '../../../shared/layout/admin_styles.dart';
 import '../data/admin_orders_source.dart';
+import '../data/api_admin_orders_source.dart';
 import '../data/admin_order_detail.dart';
 import 'widgets/order_styles.dart';
 import 'widgets/order_detail_cards.dart';
+import 'widgets/order_recipient_dialog.dart';
 import 'widgets/order_detail_products.dart';
 import 'widgets/order_status_badge.dart';
+import '../../../widgets/admin_notes_button.dart';
 
 class AdminOrderDetailPage extends StatefulWidget {
   const AdminOrderDetailPage({
@@ -26,6 +30,7 @@ class AdminOrderDetailPage extends StatefulWidget {
 class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   late AdminOrdersSource _source;
   late Future<AdminOrderDetail?> _request;
+  bool _changing = false;
   String get _id => widget.id?.trim() ?? '';
   @override
   void initState() {
@@ -46,13 +51,128 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     _request = _id.isEmpty ? Future.value(null) : _source.detail(_id);
   }
 
+  Future<void> _editRecipient(
+    ApiAdminOrdersSource source,
+    AdminOrderDetail detail,
+  ) async {
+    final session = AdminScope.maybeOf(context);
+    if (_changing || session?.signedIn != true || !detail.canEditRecipient) {
+      return;
+    }
+    final generation = session!.generation;
+    final orderId = _id;
+    bool isCurrent() =>
+        mounted &&
+        session.signedIn &&
+        session.generation == generation &&
+        identical(source, _source) &&
+        orderId == _id;
+    setState(() => _changing = true);
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => OrderRecipientDialog(
+          name: detail.summary.customerName,
+          phone: detail.summary.phone,
+          onSave: (name, phone) {
+            if (!isCurrent()) {
+              throw StateError('Phiên hoặc đơn hàng đã thay đổi.');
+            }
+            return source.updateRecipient(detail, name: name, phone: phone);
+          },
+        ),
+      );
+      if (mounted && saved == true && isCurrent()) {
+        final request = source.detail(orderId);
+        setState(() {
+          _request = request;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã lưu thông tin người nhận.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
+  }
+
+  Future<void> transition(
+    AdminOrderDetail detail,
+    AdminOrderStatus next,
+  ) async {
+    if (!mounted || _changing || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final session = AdminScope.maybeOf(context);
+    if (session == null ||
+        !session.signedIn ||
+        session.busy ||
+        _source is! AdminOrderCommands) {
+      return;
+    }
+    final generation = session.generation;
+    final source = _source;
+    final orderId = _id;
+    if (next == AdminOrderStatus.cancelled) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Hủy đơn hàng?'),
+          content: Text(
+            'Hủy #${detail.summary.displayCode}. Không thay thanh toán hoặc hoàn tiền.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Quay lại'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Xác nhận hủy'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true) return;
+    }
+    bool isCurrent() =>
+        mounted &&
+        session.signedIn &&
+        !session.busy &&
+        session.generation == generation &&
+        identical(source, _source) &&
+        orderId == _id &&
+        ModalRoute.of(context)?.isCurrent == true;
+    if (_changing || !isCurrent()) return;
+    setState(() => _changing = true);
+    try {
+      await (source as AdminOrderCommands).transition(
+        detail.summary.id,
+        detail.summary.status,
+        next,
+      );
+      if (isCurrent()) setState(() => _request = source.detail(orderId));
+    } catch (e) {
+      if (isCurrent()) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<AdminOrderDetail?>(
     future: _request,
     builder: (context, result) {
       final waiting = result.connectionState != ConnectionState.done;
       final record = waiting || result.hasError ? null : result.data;
-      final mismatched = record != null && record.summary.id != _id;
+      final mismatched =
+          record != null &&
+          record.summary.id != _id &&
+          record.summary.displayCode != _id.toUpperCase();
       final detail = mismatched ? null : record;
       return Column(
         children: [
@@ -95,7 +215,19 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                         final left = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            OrderCustomerCard(detail: detail),
+                            OrderCustomerCard(
+                              detail: detail,
+                              onEditRecipient: switch (_source) {
+                                final ApiAdminOrdersSource source
+                                    when detail.apiId != null &&
+                                        detail.canEditRecipient &&
+                                        !_changing &&
+                                        AdminScope.maybeOf(context)?.signedIn ==
+                                            true =>
+                                  () => _editRecipient(source, detail),
+                                _ => null,
+                              },
+                            ),
                             const SizedBox(height: 24),
                             OrderPaymentCard(detail: detail),
                           ],
@@ -105,7 +237,14 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                           children: [
                             OrderDetailProducts(detail: detail),
                             const SizedBox(height: 24),
-                            const OrderHistoryCard(),
+                            if (_source case final ApiAdminOrdersSource source)
+                              OrderHistoryCard(
+                                key: ValueKey((source, detail.summary.id)),
+                                load: () =>
+                                    source.loadHistory(detail.summary.id),
+                              )
+                            else
+                              const OrderHistoryCard(),
                           ],
                         );
                         return Column(
@@ -131,9 +270,23 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                               right,
                             ],
                             const SizedBox(height: 16),
-                            const Text(
-                              'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-                              style: TextStyle(
+                            if (detail.apiId case final apiId?)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: AdminNotesButton(
+                                  target: AdminNoteTarget.order,
+                                  id: apiId,
+                                ),
+                              ),
+                            Text(
+                              _source is ApiAdminOrdersSource
+                                  ? 'Dữ liệu đơn hàng từ backend'
+                                  : _source is AdminOrderCommands &&
+                                        AdminScope.maybeOf(context)?.signedIn ==
+                                            true
+                                  ? 'Dữ liệu mock trong RAM • Chưa kết nối backend'
+                                  : 'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: adminListMuted,
                               ),
@@ -183,7 +336,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                       Text(
                         detail == null
                             ? 'Chi tiết đơn hàng'
-                            : '#${detail.summary.id}',
+                            : '#${detail.summary.displayCode}',
                         style: const TextStyle(
                           fontSize: 24,
                           height: 32 / 24,
@@ -208,31 +361,47 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
             ),
           ],
         );
+        final canCommand =
+            _source is AdminOrderCommands &&
+            AdminScope.maybeOf(context)?.signedIn == true;
+        final next = canCommand ? detail?.nextStatus : null;
+        final canAct = canCommand && !_changing;
+        final live = _source is ApiAdminOrdersSource;
         final actions = Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
+            if (!live)
+              adminUnavailableIcon(
                 'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
+                detailAsset('imgContainer9', 17.96, 17.955),
               ),
-              icon: detailAsset('imgContainer9', 17.96, 17.955),
-            ),
-            _action(
-              'Hủy đơn',
-              'imgContainer10',
-              const Color(0xFFFEF2F2),
-              const Color(0xFF991B1B),
-            ),
-            _action(
-              'Duyệt đơn',
-              'imgContainer11',
-              const Color(0xFFD1A272),
-              const Color(0xFF523A30),
-            ),
+            if (!live || detail?.canCancel == true)
+              _action(
+                'Hủy đơn',
+                'imgContainer10',
+                const Color(0xFFFEF2F2),
+                const Color(0xFF991B1B),
+                onPressed: canAct && detail?.canCancel == true
+                    ? () => transition(detail!, AdminOrderStatus.cancelled)
+                    : null,
+              ),
+            if (!live || next != null)
+              _action(
+                switch (next) {
+                  AdminOrderStatus.shipping
+                      when _source is ApiAdminOrdersSource =>
+                    'Bắt đầu giao hàng',
+                  AdminOrderStatus.delivered => 'Xác nhận đã giao',
+                  _ => 'Duyệt đơn',
+                },
+                'imgContainer11',
+                const Color(0xFFD1A272),
+                const Color(0xFF523A30),
+                onPressed: canAct && detail != null && next != null
+                    ? () => transition(detail, next)
+                    : null,
+              ),
           ],
         );
         return constraints.maxWidth >= 850
@@ -254,14 +423,17 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     String label,
     String asset,
     Color background,
-    Color foreground,
-  ) => Tooltip(
-    message: '$label chưa triển khai trong bản chỉ đọc',
+    Color foreground, {
+    VoidCallback? onPressed,
+  }) => Tooltip(
+    message: onPressed == null ? '$label chưa khả dụng' : label,
     child: FilledButton.icon(
-      onPressed: null,
+      onPressed: onPressed,
       style: FilledButton.styleFrom(
-        disabledBackgroundColor: background,
-        disabledForegroundColor: foreground,
+        disabledBackgroundColor: adminDisabledBackground,
+        backgroundColor: background,
+        foregroundColor: foreground,
+        disabledForegroundColor: adminDisabledForeground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       icon: detailAsset(asset, 11.648, 11.648),

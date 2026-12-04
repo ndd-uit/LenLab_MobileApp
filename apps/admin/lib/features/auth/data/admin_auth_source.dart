@@ -1,6 +1,14 @@
+import '../../../data/admin_api.dart';
+
 class AdminUser {
-  const AdminUser({required this.id, required this.name, required this.email});
+  const AdminUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.accessToken,
+  });
   final String id, name, email;
+  final String? accessToken;
 }
 
 class AdminAuthException implements Exception {
@@ -12,6 +20,22 @@ class AdminAuthException implements Exception {
 
 abstract interface class AdminAuthSource {
   Future<AdminUser> signIn(String email, String password);
+}
+
+class ApiAdminAuthSource implements AdminAuthSource {
+  const ApiAdminAuthSource(this.api);
+  final AdminApi api;
+
+  @override
+  Future<AdminUser> signIn(String email, String password) async {
+    final account = await api.authenticate(email, password);
+    return AdminUser(
+      id: account.id,
+      name: account.name,
+      email: email.trim(),
+      accessToken: account.token,
+    );
+  }
 }
 
 /// Explicit demo fixture only; never a production credential or access control.

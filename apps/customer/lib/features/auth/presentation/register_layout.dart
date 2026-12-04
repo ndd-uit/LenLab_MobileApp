@@ -6,11 +6,12 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 
 import './widgets/auth_widgets.dart';
 
-/// P2 User 2026:59 and 2032:113. Uses the existing mock authentication flow.
+/// P2 User 2026:59 and 2032:113, shared by mock and API authentication.
 class RegisterLayout extends StatefulWidget {
   const RegisterLayout({
     super.key,
     required this.formKey,
+    required this.emailOnly,
     required this.name,
     required this.identity,
     required this.password,
@@ -26,6 +27,7 @@ class RegisterLayout extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController name, identity, password, repeat;
   final bool hidden, busy;
+  final bool emailOnly;
   final String? error;
   final VoidCallback onTogglePassword, onSubmit, onGoogle, onLogin;
   @override
@@ -109,12 +111,18 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                             ),
                             const SizedBox(height: 16),
                             AuthField(
-                              label: 'Email hoặc số điện thoại',
-                              hint: 'Email hoặc số điện thoại',
+                              label: widget.emailOnly
+                                  ? 'Email'
+                                  : 'Email hoặc số điện thoại',
+                              hint: widget.emailOnly
+                                  ? 'Email'
+                                  : 'Email hoặc số điện thoại',
                               controller: widget.identity,
-                              validator: (v) => (v ?? '').contains('@')
-                                  ? emailValidator(v)
-                                  : phoneValidator(v),
+                              validator: (value) =>
+                                  widget.emailOnly ||
+                                      (value ?? '').contains('@')
+                                  ? emailValidator(value)
+                                  : phoneValidator(value),
                               letterSpacing: 0,
                               p2Validation: true,
                               autofillHints: const [AutofillHints.username],

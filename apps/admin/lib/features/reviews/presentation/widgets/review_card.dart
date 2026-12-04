@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../../shared/widgets/admin_list_styles.dart';
+import '../../../../shared/layout/admin_styles.dart';
 import '../../data/admin_reviews_source.dart';
 
 Widget reviewAsset(String alias, double width, double height) =>
@@ -9,12 +10,27 @@ Widget reviewAsset(String alias, double width, double height) =>
 const reviewAccent = Color(0xFFF2994A);
 
 class ReviewCard extends StatelessWidget {
-  const ReviewCard({super.key, required this.review});
+  const ReviewCard({super.key, required this.review, this.onReply});
   final AdminReview review;
+  final VoidCallback? onReply;
+
+  String get _initials {
+    if (!review.networkPhotos) {
+      return review.customerName == 'Trần Văn Bảo' ? 'TB' : 'MH';
+    }
+    final words = review.customerName.trim().split(RegExp(r'\s+'));
+    if (words.first.isEmpty) return '?';
+    return [
+      words.first.characters.first,
+      if (words.length > 1) words.last.characters.first,
+    ].join().toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final pending = review.status == AdminReviewStatus.pending;
+    final pending =
+        review.status == AdminReviewStatus.pending ||
+        review.status == AdminReviewStatus.hidden;
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
@@ -45,7 +61,7 @@ class ReviewCard extends StatelessWidget {
                   color: const Color(0xFFF3E8FF),
                   alignment: Alignment.center,
                   child: Text(
-                    review.customerName == 'Trần Văn Bảo' ? 'TB' : 'MH',
+                    _initials,
                     style: const TextStyle(
                       color: Color(0xFF9333EA),
                       fontSize: 14,
@@ -192,40 +208,67 @@ class ReviewCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final photo in review.photos)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: reviewAsset(photo, 64, 64),
-                  ),
+                for (final (index, photo) in review.photos.indexed)
+                  if (review.networkPhotos)
+                    _ReviewPhoto(url: photo, number: index + 1)
+                  else
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: reviewAsset(photo, 64, 64),
+                    ),
               ],
             ),
+          ],
+          if (review.adminReply case final String reply
+              when reply.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Phản hồi của shop',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(reply),
           ],
           const SizedBox(height: 16),
           const Divider(height: 1, color: Color(0xFFF3F4F6)),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              if (pending) ...[
-                Expanded(
-                  child: _action(
-                    'Duyệt',
-                    'imgContainer11',
-                    const Color(0xFFF0FDF4),
-                    const Color(0xFF15803D),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: _action(
-                  pending ? 'Ẩn' : 'Ẩn đánh giá này',
-                  pending ? 'imgContainer12' : 'imgContainer14',
-                  const Color(0xFFF9FAFB),
-                  pending ? const Color(0xFF4B5563) : const Color(0xFFDC2626),
+          if (onReply != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                key: ValueKey('review-reply-${review.id}'),
+                onPressed: onReply,
+                child: Text(
+                  review.adminReply?.isNotEmpty == true
+                      ? 'Sửa phản hồi'
+                      : 'Phản hồi đánh giá',
                 ),
               ),
-            ],
-          ),
+            )
+          else
+            Row(
+              children: [
+                if (pending) ...[
+                  Expanded(
+                    child: _action(
+                      'Duyệt',
+                      'imgContainer11',
+                      const Color(0xFFF0FDF4),
+                      const Color(0xFF15803D),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: _action(
+                    pending ? 'Ẩn' : 'Ẩn đánh giá này',
+                    pending ? 'imgContainer12' : 'imgContainer14',
+                    const Color(0xFFF9FAFB),
+                    pending ? const Color(0xFF4B5563) : const Color(0xFFDC2626),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -243,15 +286,84 @@ class ReviewCard extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 36),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        disabledBackgroundColor: background,
-        disabledForegroundColor: foreground,
+        disabledBackgroundColor: adminDisabledBackground,
+        disabledForegroundColor: adminDisabledForeground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      icon: reviewAsset(icon, icon == 'imgContainer11' ? 13.333 : 14.667, 13.2),
+      icon: Opacity(
+        opacity: 0.45,
+        child: reviewAsset(
+          icon,
+          icon == 'imgContainer11' ? 13.333 : 14.667,
+          13.2,
+        ),
+      ),
       label: Text(
         label,
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 14),
+      ),
+    ),
+  );
+}
+
+class _ReviewPhoto extends StatelessWidget {
+  const _ReviewPhoto({required this.url, required this.number});
+
+  final String url;
+  final int number;
+
+  Widget _image(BoxFit fit) => IgnorePointer(
+    child: Image.network(
+      url,
+      fit: fit,
+      excludeFromSemantics: true,
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      errorBuilder: (_, _, _) => const Center(
+        child: Icon(Icons.broken_image_outlined, semanticLabel: 'Lỗi tải ảnh'),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Mở ảnh đánh giá $number',
+    child: Material(
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (context) => Dialog(
+            insetPadding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: 720,
+              height: MediaQuery.sizeOf(context).height * .78,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      tooltip: 'Đóng ảnh',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: InteractiveViewer(
+                        child: SizedBox.expand(child: _image(BoxFit.contain)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        child: SizedBox.square(dimension: 64, child: _image(BoxFit.cover)),
       ),
     ),
   );

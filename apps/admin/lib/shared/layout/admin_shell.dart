@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../app/admin_destination.dart';
+import '../../app/admin_scope.dart';
+import '../../features/products/presentation/product_editor.dart';
+import '../../features/products/presentation/catalog_options_dialog.dart';
+import '../../features/products/data/api_admin_products_source.dart';
+import '../../features/banners/admin_banners_content.dart';
 import '../../features/dashboard/presentation/dashboard_content.dart';
 import '../../features/products/presentation/admin_products_content.dart';
 import '../../features/products/presentation/widgets/products_header.dart';
 import '../../features/orders/presentation/admin_orders_content.dart';
 import '../../features/orders/presentation/widgets/orders_header.dart';
 import '../../features/orders/data/admin_orders_source.dart';
+import '../../features/orders/data/api_admin_orders_source.dart';
 import '../../features/orders/presentation/admin_order_detail_page.dart';
 import '../../features/customers/presentation/admin_customers_content.dart';
 import '../../features/customers/presentation/widgets/customers_header.dart';
@@ -21,12 +27,10 @@ import '../../features/reviews/presentation/admin_reviews_page.dart';
 import '../../features/settings/presentation/admin_settings_page.dart';
 import '../../features/conversations/data/admin_conversations_source.dart';
 import '../../features/conversations/presentation/admin_conversations_page.dart';
-import '../../features/conversations/presentation/admin_chatbot_page.dart';
-import '../../features/conversations/data/admin_chatbot_source.dart';
-import '../../features/coupons/presentation/admin_percentage_coupon_page.dart';
-import '../../features/coupons/presentation/admin_fixed_coupon_page.dart';
 import '../../features/coupons/data/admin_percentage_coupon_source.dart';
 import '../../features/coupons/data/admin_fixed_coupon_source.dart';
+import '../../features/coupons/presentation/admin_fixed_coupon_page.dart';
+import '../../features/coupons/presentation/admin_percentage_coupon_page.dart';
 
 class AdminShell extends StatelessWidget {
   const AdminShell({
@@ -39,7 +43,6 @@ class AdminShell extends StatelessWidget {
     this.customerDetail = false,
     this.customerId,
     this.conversationsSource,
-    this.chatbotSource,
     this.percentageCouponSource,
     this.fixedCouponSource,
   });
@@ -51,7 +54,6 @@ class AdminShell extends StatelessWidget {
   final String? customerId;
   final AdminDestination destination;
   final AdminConversationsSource? conversationsSource;
-  final AdminChatbotSource? chatbotSource;
   final AdminPercentageCouponSource? percentageCouponSource;
   final AdminFixedCouponSource? fixedCouponSource;
 
@@ -59,10 +61,13 @@ class AdminShell extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact = constraints.maxWidth < 960;
+      final session = AdminScope.of(context);
+      final productsSource = session.productsSource;
+      final live = session.api != null;
       final listPage =
           destination == AdminDestination.products ||
+          destination == AdminDestination.appearance ||
           destination == AdminDestination.conversations ||
-          destination == AdminDestination.chatbot ||
           destination == AdminDestination.orders ||
           destination == AdminDestination.customers;
       void select(BuildContext shellContext, AdminDestination target) {
@@ -108,7 +113,9 @@ class AdminShell extends StatelessWidget {
                 child: destination == AdminDestination.fixedCoupon
                     ? Builder(
                         builder: (scaffoldContext) => AdminFixedCouponPage(
-                          source: fixedCouponSource,
+                          source:
+                              fixedCouponSource ?? MockAdminFixedCouponSource(),
+                          memory: AdminScope.of(context).voucherSource,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,
@@ -117,16 +124,10 @@ class AdminShell extends StatelessWidget {
                     : destination == AdminDestination.percentageCoupon
                     ? Builder(
                         builder: (scaffoldContext) => AdminPercentageCouponPage(
-                          source: percentageCouponSource,
-                          onMenu: compact
-                              ? () => Scaffold.of(scaffoldContext).openDrawer()
-                              : null,
-                        ),
-                      )
-                    : destination == AdminDestination.chatbot
-                    ? Builder(
-                        builder: (scaffoldContext) => AdminChatbotPage(
-                          source: chatbotSource,
+                          source:
+                              percentageCouponSource ??
+                              MockAdminPercentageCouponSource(),
+                          memory: AdminScope.of(context).voucherSource,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,
@@ -152,6 +153,7 @@ class AdminShell extends StatelessWidget {
                     : destination == AdminDestination.reviews
                     ? Builder(
                         builder: (scaffoldContext) => AdminReviewsPage(
+                          source: AdminScope.of(context).apiReviews,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,
@@ -172,6 +174,7 @@ class AdminShell extends StatelessWidget {
                         builder: (scaffoldContext) => AdminCustomerDetailPage(
                           id: customerId,
                           source: customersSource,
+                          live: AdminScope.of(context).apiCustomers != null,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,
@@ -183,6 +186,21 @@ class AdminShell extends StatelessWidget {
                             builder: (scaffoldContext) =>
                                 destination == AdminDestination.products
                                 ? ProductsHeader(
+                                    live: live,
+                                    hasBulkHide:
+                                        productsSource
+                                            is ApiAdminProductsSource,
+                                    onCategories:
+                                        productsSource is ApiAdminProductsSource
+                                        ? () => manageCatalogOptions(
+                                            context,
+                                            productsSource,
+                                          )
+                                        : null,
+                                    onAdd: () => editAdminProduct(
+                                      context,
+                                      productsSource,
+                                    ),
                                     onMenu: compact
                                         ? () =>
                                               Scaffold.of(scaffoldContext)
@@ -191,6 +209,7 @@ class AdminShell extends StatelessWidget {
                                   )
                                 : destination == AdminDestination.orders
                                 ? OrdersHeader(
+                                    live: ordersSource is ApiAdminOrdersSource,
                                     onMenu: compact
                                         ? () =>
                                               Scaffold.of(scaffoldContext)
@@ -199,6 +218,9 @@ class AdminShell extends StatelessWidget {
                                   )
                                 : destination == AdminDestination.customers
                                 ? CustomersHeader(
+                                    live:
+                                        AdminScope.of(context).apiCustomers !=
+                                        null,
                                     onMenu: compact
                                         ? () =>
                                               Scaffold.of(scaffoldContext)
@@ -206,6 +228,7 @@ class AdminShell extends StatelessWidget {
                                         : null,
                                   )
                                 : AdminHeader(
+                                    live: live,
                                     onMenu: compact
                                         ? () =>
                                               Scaffold.of(scaffoldContext)
@@ -234,14 +257,29 @@ class AdminShell extends StatelessWidget {
                                 32,
                               ),
                               child: destination == AdminDestination.dashboard
-                                  ? const DashboardContent()
+                                  ? DashboardContent(
+                                      source: AdminScope.of(context)
+                                          .apiDashboard,
+                                    )
                                   : destination == AdminDestination.products
-                                  ? const AdminProductsContent()
+                                  ? AdminProductsContent(
+                                      source: AdminScope.of(context)
+                                          .productsSource,
+                                    )
+                                  : destination ==
+                                            AdminDestination.appearance &&
+                                        AdminScope.of(context).api != null
+                                  ? AdminBannersContent(
+                                      api: AdminScope.of(context).api!,
+                                    )
                                   : destination == AdminDestination.orders
                                   ? AdminOrdersContent(source: ordersSource)
                                   : destination == AdminDestination.customers
                                   ? AdminCustomersContent(
                                       source: customersSource,
+                                      live:
+                                          AdminScope.of(context).apiCustomers !=
+                                          null,
                                     )
                                   : Column(
                                       crossAxisAlignment:

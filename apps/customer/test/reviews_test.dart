@@ -55,9 +55,7 @@ void main() {
         await tester.tap(find.text('Đóng'));
         await tester.pumpAndSettle();
         expect(find.text('Hữu ích (12)'), findsOneWidget);
-        await tester.tap(find.text('Viết đánh giá của bạn'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('hãy mở Đơn hàng của tôi'), findsOneWidget);
+        expect(find.text('Viết đánh giá của bạn'), findsNothing);
         expect(find.byType(TextField), findsNothing);
         expect(store.cartCount, 0);
         expect(store.orders, isEmpty);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/features/orders/presentation/order_detail_page.dart';
+import 'package:lenlab_customer/features/orders/presentation/widgets/order_list_card.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_detail_information.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_detail_status.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -16,6 +17,84 @@ Widget app(LenlabStore store, {String? id, Key? key}) => CustomerScope(
 );
 
 void main() {
+  testWidgets(
+    'review action disappears in order detail and order list after purchase review',
+    (tester) async {
+      final store = LenlabStore(
+        repository: MockLenlabRepository(latency: Duration.zero),
+      )..signedIn = true;
+      addTearDown(store.dispose);
+      final order = store.orders.firstWhere((order) => order.lines.isNotEmpty);
+      order.state = OrderState.delivered;
+      await tester.pumpWidget(app(store, id: order.id));
+      await tester.pumpAndSettle();
+      expect(find.text('Đánh giá'), findsOneWidget);
+      for (final id in order.lines.map((line) => line.product.id).toSet()) {
+        await tester.runAsync(
+          () => store.submitProductReview(
+            orderId: order.id,
+            productId: id,
+            rating: 5,
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Đánh giá'), findsNothing);
+      expect(find.widgetWithText(TextButton, 'Hỗ trợ'), findsOneWidget);
+      await tester.pumpWidget(
+        CustomerScope(
+          store: store,
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: OrderListCard(order: order, onDetails: () {}),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Đánh giá'), findsNothing);
+      expect(find.text('Mua lại'), findsOneWidget);
+    },
+  );
+  testWidgets('tapping an ordered product opens the catalog detail by ID', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = LenlabStore(
+      repository: MockLenlabRepository(latency: Duration.zero),
+    )..signedIn = true;
+    addTearDown(store.dispose);
+    final order = store.orders.first;
+    final product = order.lines.first.product;
+    Object? productId;
+    await tester.pumpWidget(
+      CustomerScope(
+        store: store,
+        child: MaterialApp(
+          theme: P2.theme(),
+          home: OrderDetailPage(orderId: order.id),
+          routes: {
+            '/product': (context) {
+              productId = ModalRoute.of(context)?.settings.arguments;
+              return const Scaffold(body: Text('Chi tiết sản phẩm'));
+            },
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final item = find.text(product.name).first;
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+    expect(productId, product.id);
+    expect(find.text('Chi tiết sản phẩm'), findsOneWidget);
+  });
   testWidgets('review action only for delivered orders; guest must sign in', (
     tester,
   ) async {
@@ -84,7 +163,8 @@ void main() {
         );
         expect(find.text('Hủy đơn hàng'), findsNothing);
         expect(find.text('Đánh giá'), findsNothing);
-        expect(find.text('Liên hệ hỗ trợ'), findsOneWidget);
+        expect(find.text('Hỗ trợ'), findsOneWidget);
+        expect(find.byIcon(Icons.headset_mic_outlined), findsOneWidget);
         expect(order.state, OrderState.shipping);
         expect(order.payment, PaymentState.cod);
         expect(store.cartCount, 3);

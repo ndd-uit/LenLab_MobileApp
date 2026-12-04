@@ -71,6 +71,7 @@ class MockCodOrderSource implements CodOrderSource {
       shipping: draft.shipping,
       discount: draft.discount,
       note: draft.note,
+      couponCode: draft.coupon.isEmpty ? null : draft.coupon,
       deliveryEstimate: '24 - 26 Tháng 10',
       createdAt: DateTime.now(),
     );

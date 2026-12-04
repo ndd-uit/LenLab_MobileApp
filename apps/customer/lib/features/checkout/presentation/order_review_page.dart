@@ -45,21 +45,41 @@ class _OrderReviewPageState extends State<_OrderReviewPageContent> {
       source = widget.source ?? MockOrderReviewSource(store.repository);
       note.text = store.checkoutNote;
     }
-    if (store.hasUnquotedVoucherSelection) return;
+    if (store.hasUnquotedVoucherSelection) {
+      request = null;
+      requestKey = null;
+      return;
+    }
     final address =
         store.deliveryAddress ??
         (widget.address?.ownerId == store.userId ? widget.address : null);
     if (store.checkoutLines.isEmpty || address == null) return;
-    final key =
-        '${store.checkoutLines.map((l) => '${l.key}:${l.quantity}:${l.product.price}').join(';')}|${store.checkoutDiscount}|${address.full}|${address.name}|${address.phone}';
+    final key = store.voucherContextKey;
     if (key != requestKey) {
       requestKey = key;
-      request = source!.preview(
-        subtotal: store.checkoutSubtotal,
-        discount: store.checkoutDiscount,
-        address: address,
-      );
+      request = preview(store, address);
     }
+  }
+
+  Future<OrderReviewTotals> preview(LenlabStore store, Address address) {
+    final actor = store.captureSession();
+    final key = requestKey = store.voucherContextKey;
+    return source!
+        .preview(
+          subtotal: store.checkoutSubtotal,
+          discount: store.checkoutDiscount,
+          address: address,
+        )
+        .then((totals) {
+          store.requireSession(actor);
+          if (store.hasUnquotedVoucherSelection ||
+              key != store.voucherContextKey) {
+            throw const RepositoryException(
+              'Thông tin checkout đã thay đổi. Vui lòng tải lại.',
+            );
+          }
+          return totals;
+        });
   }
 
   @override
@@ -79,15 +99,37 @@ class _OrderReviewPageState extends State<_OrderReviewPageContent> {
         (widget.address?.ownerId == store.userId ? widget.address : null);
     if (address == null || store.checkoutLines.isEmpty) return;
     setState(() {
-      request = source!.preview(
-        subtotal: store.checkoutSubtotal,
-        discount: store.checkoutDiscount,
-        address: address,
-      );
+      request = preview(store, address);
     });
   }
 
   void editAddress() => go(context, '/checkout', 'edit-address');
+
+  void continueToPayment(String expectedContext, OrderReviewTotals? legacy) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final store = CustomerScope.of(context);
+    if (expectedContext != store.voucherContextKey) {
+      retry();
+      toast(
+        context,
+        'Thông tin checkout đã thay đổi. Vui lòng xem lại tổng tiền.',
+      );
+      return;
+    }
+    if (store.hasUnquotedVoucherSelection) {
+      if (store.checkoutQuote?.grandTotalVnd == null) return;
+    } else {
+      try {
+        validateCodTotals(store.checkoutLines, store.coupon, legacy!);
+      } on RepositoryException catch (error) {
+        toast(context, error.message);
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    go(context, '/payment-method');
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
@@ -95,6 +137,7 @@ class _OrderReviewPageState extends State<_OrderReviewPageContent> {
         store.deliveryAddress ??
         (widget.address?.ownerId == store.userId ? widget.address : null);
     final ready = store.checkoutLines.isNotEmpty && address != null;
+    final renderedContext = store.voucherContextKey;
     return Scaffold(
       appBar: const CheckoutHeader(title: 'Tổng quan đơn hàng', activeStep: 1),
       body: SafeArea(
@@ -165,42 +208,49 @@ class _OrderReviewPageState extends State<_OrderReviewPageContent> {
       ),
       bottomNavigationBar: !ready
           ? null
+          : store.hasUnquotedVoucherSelection
+          ? CheckoutQuoteBuilder(
+              builder: (context, quote) => footer(
+                quote?.grandTotalVnd != null
+                    ? () => continueToPayment(renderedContext, null)
+                    : null,
+              ),
+            )
           : FutureBuilder<OrderReviewTotals>(
               future: request,
-              builder: (context, snapshot) => Material(
-                color: P2.rose,
-                child: SafeArea(
-                  top: false,
-                  minimum: const EdgeInsets.all(16),
-                  child: ElevatedButton(
-                    onPressed:
-                        snapshot.connectionState == ConnectionState.done &&
-                            snapshot.hasData &&
-                            !store.hasUnquotedVoucherSelection &&
-                            !snapshot.hasError
-                        ? () {
-                            FocusScope.of(context).unfocus();
-                            go(context, '/payment-method');
-                          }
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: P2.checkoutButton,
-                      foregroundColor: const Color(0xFF523A30),
-                      minimumSize: const Size(double.infinity, 56),
-                      textStyle: const TextStyle(
-                        fontFamily: 'packages/lenlab_shared/BeVietnamPro',
-                        fontSize: 16,
-                        height: 1.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: const Text('Chọn thanh toán'),
-                  ),
-                ),
+              builder: (context, snapshot) => footer(
+                snapshot.connectionState == ConnectionState.done &&
+                        snapshot.hasData &&
+                        !snapshot.hasError
+                    ? () => continueToPayment(renderedContext, snapshot.data!)
+                    : null,
               ),
             ),
     );
   }
+
+  Widget footer(VoidCallback? onContinue) => Material(
+    color: P2.rose,
+    child: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.all(16),
+      child: ElevatedButton(
+        onPressed: onContinue,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: P2.checkoutButton,
+          foregroundColor: const Color(0xFF523A30),
+          minimumSize: const Size(double.infinity, 56),
+          textStyle: const TextStyle(
+            fontFamily: 'packages/lenlab_shared/BeVietnamPro',
+            fontSize: 16,
+            height: 1.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: const Text('Chọn thanh toán'),
+      ),
+    ),
+  );
 
   Widget reviewContent(
     LenlabStore store,

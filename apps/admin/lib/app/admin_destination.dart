@@ -1,11 +1,10 @@
 enum AdminDestination {
   dashboard('/', 'Tổng quan'),
-  appearance('/appearance', 'Giao diện'),
+  appearance('/appearance', 'Banner'),
   products('/products', 'Sản phẩm'),
   reviews('/reviews', 'Đánh giá'),
   orders('/orders', 'Đơn hàng'),
   conversations('/conversations', 'Hội thoại'),
-  chatbot('/conversations/chatbot', 'Kịch bản Chatbot'),
   customers('/customers', 'Khách hàng'),
   percentageCoupon('/vouchers/percentage', 'Mã giảm giá'),
   fixedCoupon('/vouchers/fixed', 'Mã giảm giá'),

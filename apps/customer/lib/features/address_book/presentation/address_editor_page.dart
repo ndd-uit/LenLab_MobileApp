@@ -8,6 +8,7 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 import 'package:lenlab_customer/features/auth/presentation/auth_validators.dart';
 
 import '../data/address_editor_source.dart';
+import '../data/api_address_source.dart';
 import 'widgets/address_editor_fields.dart';
 
 class AddressEditorPage extends StatelessWidget {
@@ -56,7 +57,11 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
-    source ??= widget.source ?? MockAddressEditorSource(store);
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockAddressEditorSource(store)
+            : ApiAddressSource(store));
     if (store.signedIn) request ??= source!.loadRegions();
   }
 
@@ -84,7 +89,7 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
           phone: phone.text.trim(),
           street: street.text.trim(),
           city: city!,
-          district: district!,
+          district: district ?? '',
           ward: ward!,
           isDefault: makeDefault,
         ),
@@ -112,7 +117,8 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = CustomerScope.of(context).signedIn;
+    final store = CustomerScope.of(context);
+    final signedIn = store.signedIn;
     return PopScope(
       canPop: !busy,
       child: IgnorePointer(
@@ -172,7 +178,7 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
                         );
                       }
                       final regions = snapshot.data ?? {};
-                      if (regions.isEmpty) {
+                      if (regions.isEmpty && source is! ApiAddressSource) {
                         return _message(
                           'Chưa có dữ liệu tỉnh/thành phố',
                           () => setState(() {
@@ -227,62 +233,41 @@ class _AddressEditorPageState extends State<_AddressEditorPageContent> {
                                 label: 'TỈNH / THÀNH PHỐ',
                                 hint: 'Chọn tỉnh / thành phố',
                                 value: city,
-                                options: regions.keys.toList(),
+                                options: {
+                                  ...regions.keys,
+                                  if (store.repository
+                                          is MockLenlabRepository &&
+                                      city != null)
+                                    city!,
+                                }.toList(),
                                 onChanged: (v) => setState(() {
+                                  if (city == v) return;
                                   city = v;
                                   district = null;
                                   ward = null;
                                 }),
                               ),
                               const SizedBox(height: 16),
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final d = EditorRegionSelect(
-                                    label: 'QUẬN / HUYỆN',
-                                    hint: 'Chọn quận / huyện',
-                                    value: district,
-                                    small: true,
-                                    options: regions[city]?.keys.toList() ?? [],
-                                    onChanged: city == null
-                                        ? null
-                                        : (v) => setState(() {
-                                            district = v;
-                                            ward = null;
-                                          }),
-                                  );
-                                  final w = EditorRegionSelect(
-                                    label: 'PHƯỜNG / XÃ',
-                                    hint: 'Chọn phường / xã',
-                                    value: ward,
-                                    small: true,
-                                    options: regions[city]?[district] ?? [],
-                                    onChanged: district == null
-                                        ? null
-                                        : (v) => setState(() {
-                                            ward = v;
-                                          }),
-                                  );
-                                  return MediaQuery.textScalerOf(context)
-                                                  .scale(14) >
-                                              14 ||
-                                          constraints.maxWidth < 340
-                                      ? Column(
-                                          children: [
-                                            d,
-                                            const SizedBox(height: 16),
-                                            w,
-                                          ],
-                                        )
-                                      : Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Expanded(child: d),
-                                            const SizedBox(width: 12),
-                                            Expanded(child: w),
-                                          ],
-                                        );
-                                },
+                              EditorRegionSelect(
+                                label: 'PHƯỜNG / XÃ',
+                                hint: 'Chọn phường / xã',
+                                value: ward,
+                                options: {
+                                  for (final group
+                                      in regions[city]?.values ??
+                                          const <List<String>>[])
+                                    ...group,
+                                  if (store.repository
+                                          is MockLenlabRepository &&
+                                      ward != null)
+                                    ward!,
+                                }.toList(),
+                                onChanged: city?.trim().isNotEmpty == true
+                                    ? (v) => setState(() {
+                                        if (ward != v) district = null;
+                                        ward = v;
+                                      })
+                                    : null,
                               ),
                               const SizedBox(height: 16),
                               TextFormField(

@@ -73,7 +73,7 @@ class OrderReviewAddress extends StatelessWidget {
         ),
         const SizedBox(height: 3),
         Text(
-          '${address.street}, ${address.ward},\n${address.district}, ${address.city}',
+          '${address.street}, ${address.ward},\n${address.district.trim().isEmpty ? '' : '${address.district}, '}${address.city}',
           style: reviewSerif(14, color: Colors.black, height: 22.75 / 14),
         ),
       ],

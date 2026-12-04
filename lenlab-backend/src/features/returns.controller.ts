@@ -22,7 +22,7 @@ export class ReturnsController {
   @Get() async list(@CurrentUser('id') userId: string) {
     const { data, error } = await this.db.client
       .from('return_requests')
-      .select('*,orders(order_code)')
+      .select('*,orders(order_code,display_code)')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     if (error)

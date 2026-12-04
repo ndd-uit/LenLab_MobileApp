@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:lenlab_shared/lenlab_shared.dart';
+
+import '../../../../app/customer_scope.dart';
+import '../../../../shared/data/customer_api.dart';
+import 'home_hero.dart';
+
+class ApiBanners extends StatefulWidget {
+  const ApiBanners({super.key, this.loadBanners});
+
+  final Future<List<dynamic>> Function()? loadBanners;
+  @override
+  State<ApiBanners> createState() => _ApiBannersState();
+}
+
+class _ApiBannersState extends State<ApiBanners> {
+  Future<List<dynamic>>? request;
+  LenlabStore? previousStore;
+  CustomerSessionStamp? session;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = CustomerScope.of(context);
+    final previous = session;
+    if (identical(store, previousStore) &&
+        previous != null &&
+        store.isCurrentSession(previous)) {
+      return;
+    }
+    previousStore = store;
+    session = store.captureSession();
+    request =
+        widget.loadBanners?.call() ??
+        (store.repository is MockLenlabRepository
+            ? null
+            : CustomerApi(store)
+                  .request('/content/banners', authenticated: false)
+                  .then((result) => result as List<dynamic>));
+  }
+
+  static String? _destination(Object? value) => switch (value) {
+    '/products' ||
+    '/custom-orders' ||
+    '/vouchers' ||
+    '/chat' => value as String,
+    _ => null,
+  };
+
+  static bool _hasImage(Map<String, dynamic> row) {
+    final value = row['image'];
+    final uri = value is String ? Uri.tryParse(value) : null;
+    return uri != null &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty &&
+        (uri.scheme == 'https' ||
+            (uri.scheme == 'http' &&
+                (uri.host == 'localhost' || uri.host == '127.0.0.1')));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<dynamic>>(
+    future: request,
+    builder: (context, snapshot) {
+      final rows = snapshot.connectionState == ConnectionState.done
+          ? snapshot.data
+          : null;
+      final banners = (rows ?? const <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .where(_hasImage)
+          .toList();
+      HomeHero hero(int index) {
+        final row = banners[index];
+        return HomeHero(
+          imageUrl: row['image'] as String,
+          imageLabel: row['title'] as String?,
+          link: _destination(row['link']),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20.35, 16, 10.17),
+        child: banners.isEmpty
+            ? const HomeHero()
+            : banners.length == 1
+            ? hero(0)
+            : _BannerPager(
+                key: ObjectKey(request),
+                count: banners.length,
+                hero: hero,
+              ),
+      );
+    },
+  );
+}
+
+class _BannerPager extends StatefulWidget {
+  const _BannerPager({super.key, required this.count, required this.hero});
+  final int count;
+  final HomeHero Function(int) hero;
+  @override
+  State<_BannerPager> createState() => _BannerPagerState();
+}
+
+class _BannerPagerState extends State<_BannerPager> {
+  final controller = PageController(initialPage: 1, keepPage: false);
+  Timer? nextSlide;
+  int pageIndex = 1;
+
+  void preloadNext() {
+    final url = widget.hero(pageIndex % widget.count).imageUrl;
+    if (url != null) {
+      unawaited(
+        precacheImage(HomeHero.networkImage(url), context, onError: (_, _) {}),
+      );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    preloadNext();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    scheduleNextSlide();
+  }
+
+  void scheduleNextSlide() {
+    nextSlide?.cancel();
+    nextSlide = Timer(const Duration(seconds: 5), () {
+      if (!controller.hasClients ||
+          ModalRoute.of(context)?.isCurrent == false) {
+        scheduleNextSlide();
+        return;
+      }
+      final nextPage = pageIndex + 1;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        controller.jumpToPage(nextPage);
+        return;
+      }
+      controller.animateToPage(
+        nextPage,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  void finishScroll() {
+    scheduleNextSlide();
+    final edge = pageIndex;
+    if (edge != 0 && edge != widget.count + 1) return;
+
+    // Swap the edge copy for the identical real page after the slide settles.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !controller.hasClients || controller.page != edge) return;
+      controller.jumpToPage(edge == 0 ? widget.count : 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    nextSlide?.cancel();
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: HomeHero.aspectRatio,
+    child: NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.depth == 0) {
+          if (notification is ScrollStartNotification) nextSlide?.cancel();
+          if (notification is ScrollEndNotification) finishScroll();
+        }
+        return false;
+      },
+      child: PageView.builder(
+        controller: controller,
+        scrollBehavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            ...ScrollConfiguration.of(context).dragDevices,
+            PointerDeviceKind.mouse,
+          },
+        ),
+        itemCount: widget.count + 2,
+        onPageChanged: (value) {
+          pageIndex = value;
+          preloadNext();
+        },
+        itemBuilder: (_, i) => widget.hero((i - 1) % widget.count),
+      ),
+    ),
+  );
+}

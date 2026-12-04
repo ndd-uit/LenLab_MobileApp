@@ -28,7 +28,12 @@ class HomeFeaturedCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              P2Asset(product.image, radius: 16, label: product.name),
+              P2Asset(
+                product.image,
+                radius: 16,
+                label: product.name,
+                thumbnail: true,
+              ),
               if (item.badge != null)
                 Positioned(
                   left: 12,

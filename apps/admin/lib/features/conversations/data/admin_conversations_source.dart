@@ -3,9 +3,15 @@ class AdminConversationMessage {
     required this.text,
     required this.caption,
     this.fromAdmin = false,
+    this.unreadId,
+    this.resolvableId,
+    this.resolved = false,
   });
   final String text, caption;
   final bool fromAdmin;
+  final String? unreadId;
+  final String? resolvableId;
+  final bool resolved;
 }
 
 class AdminConversation {
@@ -17,11 +23,13 @@ class AdminConversation {
     this.requestCode,
     this.unreadCount,
     this.supportLabel,
+    this.resolved = false,
     List<AdminConversationMessage>? messages,
   }) : messages = messages == null ? null : List.unmodifiable(messages);
   final String id, name, preview;
   final String? email, requestCode, supportLabel;
   final int? unreadCount;
+  final bool resolved;
   // null means history is unknown; an empty list means no messages.
   final List<AdminConversationMessage>? messages;
   bool matches(String query) {
@@ -35,6 +43,12 @@ class AdminConversation {
 
 abstract interface class AdminConversationsSource {
   Future<List<AdminConversation>> fetch();
+}
+
+abstract interface class LiveAdminConversationsSource
+    implements AdminConversationsSource {
+  Future<List<AdminConversationMessage>> history(String userId);
+  Future<AdminConversationMessage> reply(String userId, String text);
 }
 
 class MockAdminConversationsSource implements AdminConversationsSource {

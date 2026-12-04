@@ -49,6 +49,7 @@ class CheckoutQuoteStatusPanel extends StatelessWidget {
           ? 'Chưa đủ thông tin tính tổng tiền'
           : 'Cần kiểm tra lại tổng tiền',
       description: switch (quote!.reason) {
+        'ADDRESS_REQUIRED' => 'Vui lòng nhập địa chỉ nhận hàng ở bước trước.',
         'SHIPPING_CONTEXT_REQUIRED' =>
           'Cần phí vận chuyển cho địa chỉ nhận hàng.',
         'EMPTY_SELECTION' => 'Vui lòng chọn sản phẩm trong giỏ.',

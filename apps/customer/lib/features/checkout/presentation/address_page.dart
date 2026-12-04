@@ -10,6 +10,7 @@ import 'address_styles.dart';
 import 'widgets/address_field.dart';
 import 'widgets/address_select.dart';
 import 'widgets/checkout_header.dart';
+import '../../address_book/data/api_address_source.dart';
 
 class AddressPage extends StatelessWidget {
   const AddressPage({super.key, this.source, this.returnToReview = false});
@@ -49,7 +50,10 @@ class _AddressPageState extends State<_AddressPageContent> {
       return;
     }
     source =
-        widget.source ?? MockCheckoutAddressSource(CustomerScope.of(context));
+        widget.source ??
+        (CustomerScope.of(context).repository is MockLenlabRepository
+            ? MockCheckoutAddressSource(CustomerScope.of(context))
+            : ApiCheckoutAddressSource(CustomerScope.of(context)));
     name.text = CustomerScope.of(context).profile.name;
     phone.text = CustomerScope.of(context).profile.phone;
     request = source!.load();
@@ -91,7 +95,7 @@ class _AddressPageState extends State<_AddressPageContent> {
       phone: phone.text.trim(),
       street: street.text.trim(),
       city: city!,
-      district: district!,
+      district: district ?? '',
       ward: ward!,
       isDefault: selected?.isDefault ?? false,
     );
@@ -350,56 +354,39 @@ class _AddressPageState extends State<_AddressPageContent> {
                             label: 'Tỉnh / Thành phố',
                             hint: 'Chọn Tỉnh/Thành phố',
                             value: city,
-                            options: options.regions.keys.toList(),
+                            options: {
+                              ...options.regions.keys,
+                              if (store.repository is MockLenlabRepository &&
+                                  city != null)
+                                city!,
+                            }.toList(),
                             enabled: !busy,
                             onChanged: (v) => setState(() {
+                              if (city == v) return;
                               city = v;
                               district = null;
                               ward = null;
                             }),
                           ),
                           const SizedBox(height: 20),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final districtField = AddressSelect(
-                                label: 'Quận / Huyện',
-                                hint: 'Chọn Quận',
-                                value: district,
-                                options:
-                                    options.regions[city]?.keys.toList() ?? [],
-                                enabled: !busy && city != null,
-                                onChanged: (v) => setState(() {
-                                  district = v;
-                                  ward = null;
-                                }),
-                              );
-                              final wardField = AddressSelect(
-                                label: 'Phường / Xã',
-                                hint: 'Chọn Phường',
-                                value: ward,
-                                options: options.regions[city]?[district] ?? [],
-                                enabled: !busy && district != null,
-                                onChanged: (v) => setState(() => ward = v),
-                              );
-                              if (MediaQuery.textScalerOf(context).scale(16) >
-                                  16) {
-                                return Column(
-                                  children: [
-                                    districtField,
-                                    const SizedBox(height: 20),
-                                    wardField,
-                                  ],
-                                );
-                              }
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(child: districtField),
-                                  const SizedBox(width: 16),
-                                  Expanded(child: wardField),
-                                ],
-                              );
-                            },
+                          AddressSelect(
+                            label: 'Phường / Xã',
+                            hint: 'Chọn phường / xã',
+                            value: ward,
+                            options: {
+                              for (final group
+                                  in options.regions[city]?.values ??
+                                      const <List<String>>[])
+                                ...group,
+                              if (store.repository is MockLenlabRepository &&
+                                  ward != null)
+                                ward!,
+                            }.toList(),
+                            enabled: !busy && city?.trim().isNotEmpty == true,
+                            onChanged: (v) => setState(() {
+                              if (ward != v) district = null;
+                              ward = v;
+                            }),
                           ),
                           const SizedBox(height: 20),
                           AddressField(

@@ -123,8 +123,7 @@ void main() {
     }
 
     await choose(0, 'TP. Hồ Chí Minh');
-    await choose(1, 'Quận 1');
-    await choose(2, 'Phường Bến Nghé');
+    await choose(1, 'Phường Bến Nghé');
     await choose(0, 'Hà Nội');
     expect(
       tester
@@ -134,8 +133,7 @@ void main() {
           .initialValue,
       isNull,
     );
-    await choose(1, 'Quận Hoàn Kiếm');
-    await choose(2, 'Phường Hàng Bạc');
+    await choose(1, 'Phường Hàng Bạc');
     await tester.ensureVisible(find.byKey(const ValueKey('editor-street')));
     await tester.enterText(
       find.byKey(const ValueKey('editor-street')),
@@ -145,6 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.addresses, hasLength(2));
     expect(store.addresses.last.city, 'Hà Nội');
+    expect(store.addresses.last.district, isEmpty);
     expect(store.addresses.last.isDefault, isFalse);
     expect(store.deliveryAddress, isNull);
   });

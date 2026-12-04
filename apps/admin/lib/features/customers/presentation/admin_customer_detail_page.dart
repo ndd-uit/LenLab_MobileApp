@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_customer_navigation.dart';
+import '../../../app/admin_scope.dart';
 import '../../../shared/layout/admin_styles.dart';
 import '../data/admin_customers_source.dart';
 import '../data/admin_customer_detail.dart';
 import 'widgets/customer_styles.dart';
 import 'widgets/customer_detail_cards.dart';
+import 'widgets/customer_status_dialog.dart';
+import '../../../widgets/admin_notes_button.dart';
 
 class AdminCustomerDetailPage extends StatefulWidget {
   const AdminCustomerDetailPage({
@@ -13,10 +16,12 @@ class AdminCustomerDetailPage extends StatefulWidget {
     required this.id,
     this.source,
     this.onMenu,
+    this.live = false,
   });
   final String? id;
   final AdminCustomersSource? source;
   final VoidCallback? onMenu;
+  final bool live;
   @override
   State<AdminCustomerDetailPage> createState() =>
       _AdminCustomerDetailPageState();
@@ -26,6 +31,7 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
   late AdminCustomersSource _source;
   late Future<AdminCustomerDetail?> _request;
   String get _id => widget.id?.trim() ?? '';
+  bool _changingStatus = false;
   @override
   void initState() {
     super.initState();
@@ -43,6 +49,69 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
   void _reset() {
     _source = widget.source ?? MockAdminCustomersSource();
     _request = _id.isEmpty ? Future.value(null) : _source.detail(_id);
+  }
+
+  Future<void> _setBlocked(
+    AdminCustomer customer,
+    AdminCustomerStatusCommands commands,
+    bool blocked,
+  ) async {
+    if (_changingStatus || customer.role != AdminCustomerRole.customer) return;
+    final id = customer.id;
+    final session = AdminScope.maybeOf(context);
+    final sessionGeneration = session?.generation;
+    bool stillCurrent() =>
+        mounted &&
+        _id == id &&
+        identical(_source, commands) &&
+        session?.generation == sessionGeneration &&
+        ModalRoute.of(context)?.isCurrent != false;
+    setState(() => _changingStatus = true);
+    try {
+      final confirmed = await confirmCustomerStatus(
+        context,
+        customer,
+        blocked: blocked,
+      );
+      if (confirmed != true || !stillCurrent()) return;
+      await commands.setStatus(
+        id,
+        blocked ? AdminCustomerStatus.blocked : AdminCustomerStatus.active,
+      );
+      if (!mounted || !stillCurrent()) return;
+      setState(() {
+        _request = _source.detail(id);
+      });
+    } catch (error) {
+      if (mounted && stillCurrent()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changingStatus = false);
+    }
+  }
+
+  CustomerAccountCard _accountCard(AdminCustomer customer) {
+    final source = _source;
+    final commands =
+        source is AdminCustomerStatusCommands &&
+            customer.role == AdminCustomerRole.customer
+        ? source as AdminCustomerStatusCommands
+        : null;
+    return CustomerAccountCard(
+      customer: customer,
+      notesAction: widget.live
+          ? AdminNotesButton(target: AdminNoteTarget.customer, id: customer.id)
+          : null,
+      statusBusy: commands != null && _changingStatus,
+      onLockChanged: commands == null
+          ? null
+          : (blocked) => _setBlocked(customer, commands, blocked),
+    );
   }
 
   @override
@@ -100,23 +169,25 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
                               children: [
                                 Expanded(
                                   flex: 2,
-                                  child: CustomerPersonalCard(detail: detail),
-                                ),
-                                const SizedBox(width: 24),
-                                Expanded(
-                                  child: CustomerAccountCard(
-                                    customer: detail.customer,
+                                  child: CustomerPersonalCard(
+                                    detail: detail,
+                                    live: widget.live,
                                   ),
                                 ),
+                                const SizedBox(width: 24),
+                                Expanded(child: _accountCard(detail.customer)),
                               ],
                             )
                           else ...[
-                            CustomerPersonalCard(detail: detail),
+                            CustomerPersonalCard(
+                              detail: detail,
+                              live: widget.live,
+                            ),
                             const SizedBox(height: 24),
-                            CustomerAccountCard(customer: detail.customer),
+                            _accountCard(detail.customer),
                           ],
                           const SizedBox(height: 32),
-                          const CustomerHistoryCard(),
+                          CustomerHistoryCard(orders: detail.orders),
                           const SizedBox(height: 24),
                           Wrap(
                             alignment: WrapAlignment.end,
@@ -136,37 +207,41 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
                                 ),
                                 child: const Text('Đóng'),
                               ),
-                              Tooltip(
-                                message: 'Chưa hỗ trợ chỉnh sửa/lưu tài khoản',
-                                child: FilledButton.icon(
-                                  onPressed: null,
-                                  style: FilledButton.styleFrom(
-                                    disabledBackgroundColor: customerAccent,
-                                    disabledForegroundColor: const Color(
-                                      0xFF523A30,
+                              if (!widget.live &&
+                                  _source is! AdminCustomerStatusCommands)
+                                Tooltip(
+                                  message:
+                                      'Chưa hỗ trợ chỉnh sửa/lưu tài khoản',
+                                  child: FilledButton.icon(
+                                    onPressed: null,
+                                    style: FilledButton.styleFrom(
+                                      disabledBackgroundColor:
+                                          adminDisabledBackground,
+                                      disabledForegroundColor:
+                                          adminDisabledForeground,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                    icon: customerDetailAsset(
+                                      'imgContainer22',
+                                      10.5,
+                                      10.5,
                                     ),
+                                    label: const Text('Lưu thay đổi'),
                                   ),
-                                  icon: customerDetailAsset(
-                                    'imgContainer22',
-                                    10.5,
-                                    10.5,
-                                  ),
-                                  label: const Text('Lưu thay đổi'),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: adminListMuted,
+                          if (!widget.live)
+                            const Text(
+                              'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: adminListMuted,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -231,18 +306,15 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
             ),
           ],
         );
+        if (widget.live) return title;
+
         final actions = Wrap(
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: customerDetailAsset('imgContainer10', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              customerDetailAsset('imgContainer10', 17.96, 17.955),
             ),
             TextButton.icon(
               onPressed: () => backToAdminCustomers(context),

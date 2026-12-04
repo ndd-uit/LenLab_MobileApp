@@ -35,6 +35,10 @@ abstract interface class AdminCustomersSource {
   Future<AdminCustomerDetail?> detail(String id);
 }
 
+abstract interface class AdminCustomerStatusCommands {
+  Future<void> setStatus(String id, AdminCustomerStatus status);
+}
+
 class MockAdminCustomersSource implements AdminCustomersSource {
   MockAdminCustomersSource({
     this.latency = const Duration(milliseconds: 300),
@@ -64,34 +68,41 @@ class MockAdminCustomersSource implements AdminCustomersSource {
       failNext = false;
       throw StateError('Mock customers unavailable');
     }
-    final search = query.search.trim().toLowerCase();
-    final phoneSearch = search.replaceAll(RegExp(r'[\s()+.\-]'), '');
-    final isPhone = RegExp(r'^\d+$').hasMatch(phoneSearch);
-    final matching = customers
-        .where(
-          (customer) =>
-              (search.isEmpty ||
-                  customer.name.toLowerCase().contains(search) ||
-                  customer.email.toLowerCase().contains(search) ||
-                  (isPhone &&
-                      customer.phone
-                          .replaceAll(RegExp(r'\D'), '')
-                          .contains(phoneSearch))) &&
-              (query.role == null || customer.role == query.role) &&
-              (query.status == null || customer.status == query.status),
-        )
-        .toList();
-    final pages = (matching.length / AdminCustomersQuery.pageSize).ceil();
-    final page = pages == 0 ? 1 : query.page.clamp(1, pages);
-    return AdminCustomersResult(
-      items: matching
-          .skip((page - 1) * AdminCustomersQuery.pageSize)
-          .take(AdminCustomersQuery.pageSize)
-          .toList(),
-      total: matching.length,
-      page: page,
-    );
+    return filterAdminCustomers(customers, query);
   }
+}
+
+AdminCustomersResult filterAdminCustomers(
+  Iterable<AdminCustomer> customers,
+  AdminCustomersQuery query,
+) {
+  final search = query.search.trim().toLowerCase();
+  final phoneSearch = search.replaceAll(RegExp(r'[\s()+.\-]'), '');
+  final isPhone = RegExp(r'^\d+$').hasMatch(phoneSearch);
+  final matching = customers
+      .where(
+        (customer) =>
+            (search.isEmpty ||
+                customer.name.toLowerCase().contains(search) ||
+                customer.email.toLowerCase().contains(search) ||
+                (isPhone &&
+                    customer.phone
+                        .replaceAll(RegExp(r'\D'), '')
+                        .contains(phoneSearch))) &&
+            (query.role == null || customer.role == query.role) &&
+            (query.status == null || customer.status == query.status),
+      )
+      .toList();
+  final pages = (matching.length / AdminCustomersQuery.pageSize).ceil();
+  final page = pages == 0 ? 1 : query.page.clamp(1, pages);
+  return AdminCustomersResult(
+    items: matching
+        .skip((page - 1) * AdminCustomersQuery.pageSize)
+        .take(AdminCustomersQuery.pageSize)
+        .toList(),
+    total: matching.length,
+    page: page,
+  );
 }
 
 final adminCustomerFixtures = List<AdminCustomer>.unmodifiable([

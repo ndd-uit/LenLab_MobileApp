@@ -3,7 +3,9 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -36,8 +38,32 @@ export class AdminCatalogController {
   ) {
     return this.catalog.progress(id, state);
   }
+  @Get('support') inbox(
+    @Query('page') page = '1',
+    @Query('paged') paged?: string,
+    @Query('q') search = '',
+  ) {
+    return paged === 'true'
+      ? this.support.inboxPage(page, search)
+      : this.support.inbox(Number(page));
+  }
+  @Get('support/unread-count') supportUnread() {
+    return this.support.unreadCount();
+  }
   @Get('support/:userId') history(@Param('userId') id: string) {
-    return this.support.history(id);
+    return this.support.history(id, true);
+  }
+  @Patch('support/:userId/read') read(
+    @Param('userId', ParseUUIDPipe) id: string,
+    @Body('ids') ids: unknown,
+  ) {
+    return this.support.markRead(id, ids);
+  }
+  @Patch('support/:userId/resolve/:messageId') resolve(
+    @Param('userId', ParseUUIDPipe) id: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+  ) {
+    return this.support.resolve(id, messageId);
   }
   @Post('support/:userId') send(
     @Param('userId') id: string,
@@ -51,6 +77,21 @@ export class AdminCatalogController {
     @Query('page') page?: string,
   ) {
     return this.catalog.list(resource, page === undefined ? 1 : Number(page));
+  }
+  @Get('products/:id/variants') productVariants(
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.catalog.productVariants(id);
+  }
+  @Post('products/hide')
+  @HttpCode(200)
+  hideProducts(@Body('ids') ids: unknown) {
+    return this.catalog.setProductsVisibility(ids, false);
+  }
+  @Post('products/show')
+  @HttpCode(200)
+  showProducts(@Body('ids') ids: unknown) {
+    return this.catalog.setProductsVisibility(ids, true);
   }
   @Post(':resource') create(
     @Param('resource') resource: string,
@@ -68,7 +109,8 @@ export class AdminCatalogController {
   @Delete(':resource/:id') remove(
     @Param('resource') resource: string,
     @Param('id') id: string,
+    @Query('expectedVersion') expectedVersion?: string,
   ) {
-    return this.catalog.remove(resource, id);
+    return this.catalog.remove(resource, id, expectedVersion);
   }
 }

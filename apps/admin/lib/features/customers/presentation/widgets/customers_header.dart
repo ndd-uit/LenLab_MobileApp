@@ -4,8 +4,9 @@ import '../../../../shared/layout/admin_styles.dart';
 import 'customer_styles.dart';
 
 class CustomersHeader extends StatelessWidget {
-  const CustomersHeader({super.key, this.onMenu});
+  const CustomersHeader({super.key, this.onMenu, this.live = false});
   final VoidCallback? onMenu;
+  final bool live;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -24,11 +25,11 @@ class CustomersHeader extends StatelessWidget {
                 onPressed: onMenu,
                 icon: const Icon(Icons.menu, color: adminText),
               ),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Quản lý người dùng',
                     style: TextStyle(
                       fontSize: 24,
@@ -38,8 +39,10 @@ class CustomersHeader extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Quản lý thông tin khách hàng và nhân viên hệ thống.',
-                    style: TextStyle(
+                    live
+                        ? 'Xem hồ sơ, lịch sử mua hàng và khóa hoặc mở khóa tài khoản khách hàng.'
+                        : 'Chỉ xem thông tin người dùng; chưa hỗ trợ thêm, sửa hoặc khóa tài khoản.',
+                    style: const TextStyle(
                       fontSize: 14,
                       height: 20 / 14,
                       color: adminListMuted,
@@ -50,27 +53,23 @@ class CustomersHeader extends StatelessWidget {
             ),
           ],
         );
+        if (live) return title;
         final actions = Wrap(
           spacing: 12,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            IconButton(
-              tooltip: 'Đổi giao diện',
-              onPressed: () => adminPendingNotice(
-                context,
-                'Đổi giao diện',
-                'Chưa triển khai đổi giao diện.',
-              ),
-              icon: customerAsset('imgContainer9', 17.96, 17.955),
+            adminUnavailableIcon(
+              'Đổi giao diện',
+              customerAsset('imgContainer9', 17.96, 17.955),
             ),
             Tooltip(
               message: 'Thêm người dùng chưa triển khai trong bản chỉ đọc',
               child: FilledButton.icon(
                 onPressed: null,
                 style: FilledButton.styleFrom(
-                  disabledBackgroundColor: customerAccent,
-                  disabledForegroundColor: const Color(0xFF523A30),
+                  disabledBackgroundColor: adminDisabledBackground,
+                  disabledForegroundColor: adminDisabledForeground,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,

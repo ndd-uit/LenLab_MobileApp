@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -158,6 +159,31 @@ export class ErpService {
     if (!data) throw new NotFoundException();
     return data;
   }
+  async updateOrderRecipient(
+    id: string,
+    body: { recipientName: string; phone: string; expectedUpdatedAt: string | null },
+  ) {
+    const update = this.db.client
+      .from('orders')
+      .update({
+        recipient_name: body.recipientName,
+        phone: body.phone,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .eq('status', 'pending');
+    const guarded = body.expectedUpdatedAt === null
+      ? update.is('updated_at', null)
+      : update.eq('updated_at', body.expectedUpdatedAt);
+    const { data, error } = await guarded
+      .select('id,recipient_name,phone,updated_at')
+      .maybeSingle();
+    this.check(error);
+    if (!data) {
+      throw new ConflictException('Đơn đã thay đổi hoặc không còn Chờ duyệt. Hãy tải lại chi tiết đơn.');
+    }
+    return data;
+  }
   private search(q: string) {
     return q
       .slice(0, 100)
@@ -302,11 +328,20 @@ export class ErpService {
         resolved_at: new Date().toISOString(),
       })
       .eq('id', id)
+      .eq('status', 'open')
       .select('*')
       .maybeSingle();
     this.check(error);
-    if (!data) throw new NotFoundException();
-    return data;
+    if (data) return data;
+    const existing = await this.db.client
+      .from('erp_notes')
+      .select('*')
+      .eq('id', id)
+      .eq('status', 'resolved')
+      .maybeSingle();
+    this.check(existing.error);
+    if (!existing.data) throw new NotFoundException();
+    return existing.data;
   }
   async advanceOrder(
     id: string,

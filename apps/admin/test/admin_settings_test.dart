@@ -2,8 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:lenlab_admin/app.dart';
+import 'package:lenlab_admin/app/admin_session.dart';
+import 'package:lenlab_admin/data/admin_api.dart';
 import 'package:lenlab_admin/features/auth/presentation/admin_login_page.dart';
+import 'package:lenlab_admin/features/dashboard/presentation/dashboard_content.dart';
 import 'package:lenlab_admin/features/settings/data/admin_settings_source.dart';
 import 'package:lenlab_admin/features/settings/presentation/admin_settings_page.dart';
 import 'package:lenlab_admin/features/settings/presentation/widgets/settings_sections.dart';
@@ -31,6 +36,57 @@ class ControlledSettings implements AdminSettingsSource {
 }
 
 void main() {
+  for (final width in [390.0, 1280.0]) {
+    testWidgets(
+      'live Admin $width redirects old Settings links and keeps Banner',
+      (tester) async {
+        viewport(tester, width: width);
+        final api = AdminApi(
+          client: MockClient((request) async {
+            final body = switch (request.url.path) {
+              '/api/admin/dashboard' => '{"totalRevenue":0,"activeOrders":0,"totalCustomers":0,"lowStock":0}',
+              '/api/admin/manage/support/unread-count' => '{"count":0}',
+              _ when request.url.path.startsWith('/api/admin/manage/') =>
+                '{"data":[],"total":0}',
+              _ => '[]',
+            };
+            return http.Response(body, 200);
+          }),
+        )..setSession('test-token', 'test-admin', 'Test Admin');
+        addTearDown(api.dispose);
+        final session = AdminSession(source: ImmediateTestAuth(), api: api);
+        addTearDown(session.dispose);
+        await session.signIn('test', 'test');
+        await tester.pumpWidget(
+          AdminApp(session: session, initialRoute: '/settings'),
+        );
+        await tester.pumpAndSettle();
+        final dashboard = find.byType(DashboardContent);
+        expect(dashboard, findsOneWidget);
+        expect(ModalRoute.of(tester.element(dashboard))!.settings.name, '/');
+        expect(find.byType(AdminSettingsPage), findsNothing);
+        expect(find.text('Tìm kiếm toàn hệ thống chưa hỗ trợ'), findsNothing);
+        expect(find.byTooltip('Thông báo chưa hỗ trợ'), findsNothing);
+        expect(find.byTooltip('Đổi giao diện chưa hỗ trợ'), findsNothing);
+        if (width < 960) {
+          await tester.tap(find.byTooltip('Mở menu quản trị'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('Cấu hình chung'), findsNothing);
+        expect(find.text('HỆ THỐNG'), findsNothing);
+        await tester.tap(find.text('Banner'));
+        await tester.pumpAndSettle();
+        expect(find.text('Quản lý banner'), findsOneWidget);
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        unawaited(navigator.pushNamed('/settings?from=bookmark'));
+        await tester.pumpAndSettle();
+        expect(dashboard, findsOneWidget);
+        expect(find.byType(AdminSettingsPage), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   test(
     'Read-only source returns P2 fixture, missing data and one-shot error',
     () async {
@@ -226,10 +282,21 @@ void main() {
       );
       final before = Theme.of(tester.element(find.byType(AdminSettingsPage)))
           .colorScheme;
-      await tester.tap(find.byTooltip('Đổi giao diện'));
+      expect(find.byTooltip('Đổi giao diện chưa hỗ trợ'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is IconButton && w.tooltip == 'Đổi giao diện chưa hỗ trợ',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byTooltip('Đổi giao diện chưa hỗ trợ'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đóng'));
-      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
       expect(
         Theme.of(tester.element(find.byType(AdminSettingsPage))).colorScheme,
         before,

@@ -43,7 +43,7 @@ export class AddressesService {
         recipient_name: dto.name,
         phone: dto.phone,
         province: dto.city,
-        district: dto.district,
+        district: dto.district ?? '',
         ward: dto.ward,
         address_detail: dto.street,
         is_default: dto.isDefault ?? true,
@@ -58,7 +58,7 @@ export class AddressesService {
       {
         p_user: userId,
         p_id: null,
-        p_data: dto,
+        p_data: { ...dto, district: dto.district ?? '' },
       },
     );
 
@@ -74,7 +74,7 @@ export class AddressesService {
       {
         p_user: userId,
         p_id: id,
-        p_data: dto,
+        p_data: { ...dto, district: dto.district ?? '' },
       },
     );
     if (error?.code === 'P0001') throw new NotFoundException(error.message);

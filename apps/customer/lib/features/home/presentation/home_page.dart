@@ -1,11 +1,14 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lenlab_customer/shared/navigation/customer_drawer.dart';
+import 'package:lenlab_customer/app/customer_scope.dart';
+import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../shared/widgets/catalog_products.dart';
 
 import '../data/home_content.dart';
 import 'widgets/home_header.dart';
-import 'widgets/home_hero.dart';
+import 'widgets/api_banners.dart';
 import 'widgets/home_categories.dart';
 import 'widgets/home_section_heading.dart';
 import 'widgets/home_featured_card.dart';
@@ -38,11 +41,42 @@ class HomeContent extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 20.35, 16, 10.17),
-        child: HomeHero(),
-      ),
-      const HomeCategories(),
+      const ApiBanners(),
+      CustomerScope.of(context).repository is MockLenlabRepository
+          ? const HomeCategories()
+          : CatalogProducts(
+              builder: (context, products) => ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  dragDevices: {
+                    ...ScrollConfiguration.of(context).dragDevices,
+                    PointerDeviceKind.mouse,
+                  },
+                ),
+                child: SingleChildScrollView(
+                  key: const ValueKey('home-api-categories'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      for (final name
+                          in products
+                              .map((p) => p.category)
+                              .where((s) => s.isNotEmpty)
+                              .toSet())
+                        ActionChip(
+                          label: Text(name),
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            '/products',
+                            arguments: name,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
@@ -55,22 +89,34 @@ class HomeContent extends StatelessWidget {
                   spacing: 16,
                   runSpacing: 16,
                   children: [
-                    for (final item in homeFeaturedItems)
+                    for (final item
+                        in CustomerScope.of(context).repository
+                                is MockLenlabRepository
+                            ? homeFeaturedItems
+                            : products
+                                  .take(4)
+                                  .map((p) => HomeFeaturedItem(p.id)))
                       if (purchasableProduct(products, item.productId)
                           case final product?)
                         SizedBox(
-                          width: (available.maxWidth - 16) / 2,
+                          width: ((available.maxWidth - 16) / 2).clamp(
+                            0.0,
+                            double.infinity,
+                          ),
                           child: HomeFeaturedCard(item: item, product: product),
                         ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 10.16),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: HomeCampaign(),
-            ),
+            if (CustomerScope.of(context).repository
+                is MockLenlabRepository) ...[
+              const SizedBox(height: 10.16),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: HomeCampaign(),
+              ),
+            ],
             const SizedBox(height: 15.25),
           ],
         ),
