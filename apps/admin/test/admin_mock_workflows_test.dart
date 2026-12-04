@@ -143,6 +143,7 @@ void main() {
       final session = await mount(t, '/orders/detail?id=ORD-202501');
       final before = session.orders.orders.first;
       await tap(t, find.text('Duyệt đơn'));
+      expect(find.byType(SnackBar), findsNothing);
       expect(session.orders.orders.first.status, AdminOrderStatus.shipping);
       await tap(t, find.text('Xác nhận đã giao'));
       expect(session.orders.orders.first.status, AdminOrderStatus.delivered);

@@ -152,7 +152,12 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
         detail.summary.status,
         next,
       );
-      if (isCurrent()) setState(() => _request = source.detail(orderId));
+      if (isCurrent()) {
+        final request = source.detail(orderId);
+        setState(() {
+          _request = request;
+        });
+      }
     } catch (e) {
       if (isCurrent()) {
         ScaffoldMessenger.of(context)
