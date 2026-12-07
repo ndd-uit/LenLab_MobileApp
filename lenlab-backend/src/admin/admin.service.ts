@@ -52,7 +52,7 @@ export class AdminService {
   async getOrderByCode(code: string) {
     const { data, error } = await this.supabase.client
       .from('orders')
-      .select('*,order_items(*,products(*))')
+      .select('*,users(email),order_items(*,products(name,product_images(url,is_primary),product_variants(name,sku)))')
       .eq(/^LEN-\d{6,}$/i.test(code) ? 'display_code' : 'order_code', /^LEN-\d{6,}$/i.test(code) ? code.toUpperCase() : code)
       .maybeSingle();
     if (error) throw new ServiceUnavailableException('Không tải được chi tiết đơn hàng');

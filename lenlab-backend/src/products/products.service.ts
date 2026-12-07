@@ -10,6 +10,16 @@ import { QueryProductsDto } from './dto/product.dto.js';
 
 @Injectable()
 export class ProductsService {
+  async categories() {
+    if (this.demoMode.enabled) return [];
+    const { data, error } = await this.supabase.client
+      .from('categories')
+      .select('id,name,icon')
+      .eq('status', 'active')
+      .order('name');
+    if (error) throw new ServiceUnavailableException('Không thể tải danh mục');
+    return data ?? [];
+  }
   constructor(
     private readonly supabase: SupabaseService,
     private readonly demoMode: DemoModeService,
@@ -34,7 +44,7 @@ export class ProductsService {
       let qb = this.supabase.client
         .from('products')
         .select(
-          '*, categories(id, name, slug), product_variants(id, name, sku, price, stock), product_images(id, url, is_primary, sort_order)',
+          '*, categories(id, name, slug, icon), product_variants(id, name, sku, price, stock), product_images(id, url, is_primary, sort_order)',
           { count: 'exact' },
         )
         .eq('status', 'active')

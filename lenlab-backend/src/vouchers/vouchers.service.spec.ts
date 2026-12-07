@@ -23,6 +23,44 @@ describe('VouchersService', () => {
     expect((await service.validateVoucher('sale', 200000)).discount).toBe(30000);
   });
 
+  it('keeps preview available for another customer and reports an exhausted personal limit', async () => {
+    const service = makeService({
+      id: 'voucher-id',
+      code: 'LENLAB50',
+      discount_type: 'fixed',
+      discount_value: 50000,
+      min_order_amount: 300000,
+      per_customer_limit: 1,
+    });
+    const redemptions = {
+      select: () => redemptions,
+      eq: (column: string, value: string) => {
+        expect(column).toBe('voucher_id');
+        expect(value).toBe('voucher-id');
+        return {
+          eq: async (ownerColumn: string, userId: string) => {
+            expect(ownerColumn).toBe('user_id');
+            return { count: userId === 'prior-customer' ? 1 : 0, error: null };
+          },
+        };
+      },
+    };
+    const supabase = {
+      client: { from: () => redemptions },
+    };
+    const personalized = new VouchersService(supabase as any, { enabled: false } as any);
+    personalized.getAvailable = service.getAvailable.bind(service);
+
+    await expect(personalized.validateVoucher('LENLAB50', 350000, 'prior-customer'))
+      .resolves.toMatchObject({ isValid: false, reasonCode: 'CUSTOMER_QUOTA_EXHAUSTED' });
+    await expect(personalized.validateVoucher('LENLAB50', 350000, 'another-customer'))
+      .resolves.toMatchObject({ isValid: true, discount: 50000 });
+    await expect(personalized.getForCustomer('prior-customer'))
+      .resolves.toMatchObject([{ customer_limit_reached: true }]);
+    await expect(personalized.getForCustomer('another-customer'))
+      .resolves.toMatchObject([{ customer_limit_reached: false }]);
+  });
+
   it('excludes drafts from both feed and validation', async () => {
     const service = makeService({ code: 'DRAFT', publication: 'draft' });
     expect(await service.getAvailable()).toEqual([]);

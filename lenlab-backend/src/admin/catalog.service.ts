@@ -77,6 +77,12 @@ export const catalogResources: Record<string, Resource> = {
     fields: {
       name: text('Tên danh mục', true),
       slug: text('Đường dẫn'),
+      icon: choice('Biểu tượng', [
+        'default', 'materials', 'decor', 'fashion', 'combo', 'toys',
+        'yarn', 'thread', 'needles', 'crochet', 'scissors', 'ruler',
+        'buttons', 'sewing', 'handmade', 'bags', 'gifts', 'flowers',
+        'hearts', 'keychains', 'clothes', 'baby', 'blankets', 'accessories',
+      ]),
       status: choice('Trạng thái', ['active', 'hidden']),
       parent_id: ref('Danh mục cha', 'categories'),
       image: { label: 'Ảnh', type: 'image' },

@@ -18,6 +18,12 @@ export class ProductsController {
   }
 
   @Public()
+  @Get('categories')
+  categories() {
+    return this.productsService.categories();
+  }
+
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Xem chi tiết sản phẩm theo ID' })
   @ApiResponse({ status: 200, description: 'Thông tin chi tiết sản phẩm' })

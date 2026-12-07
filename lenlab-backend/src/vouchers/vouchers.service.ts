@@ -37,9 +37,28 @@ export class VouchersService {
     return vouchers ?? [];
   }
 
-  async validateVoucher(code: string, subtotal: number) {
+  async getForCustomer(userId: string) {
     const available = await this.getAvailable();
-    const voucher = available.find((v: any) => v.code.toUpperCase() === code.toUpperCase());
+    return Promise.all(available.map(async voucher => ({
+      ...voucher,
+      customer_limit_reached: voucher.per_customer_limit != null &&
+        await this.reachedCustomerLimit(voucher.id, userId, voucher.per_customer_limit),
+    })));
+  }
+
+  private async reachedCustomerLimit(voucherId: string, userId: string, limit: number) {
+    const { count, error } = await this.supabase.client
+      .from('voucher_redemptions')
+      .select('voucher_id', { count: 'exact', head: true })
+      .eq('voucher_id', voucherId)
+      .eq('user_id', userId);
+    if (error || count == null) throw new ServiceUnavailableException('Không thể kiểm tra lượt dùng voucher');
+    return count >= limit;
+  }
+
+  async validateVoucher(code: string, subtotal: number, userId?: string) {
+    const available = await this.getAvailable();
+    const voucher = available.find(v => v.code.toUpperCase() === code.toUpperCase());
 
     if (!voucher) {
       return {
@@ -47,6 +66,11 @@ export class VouchersService {
         reason: 'Mã giảm giá không tồn tại hoặc đã hết hạn',
         discount: 0,
       };
+    }
+
+    if (userId && voucher.per_customer_limit != null &&
+        await this.reachedCustomerLimit(voucher.id, userId, voucher.per_customer_limit)) {
+      return { isValid: false, reason: 'Đã hết lượt của bạn', reasonCode: 'CUSTOMER_QUOTA_EXHAUSTED', discount: 0 };
     }
 
     const minAmount = Number(voucher.min_order_amount ?? voucher.minOrderAmount ?? 0);
