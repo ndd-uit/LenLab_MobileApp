@@ -44,8 +44,11 @@ export class PaymentsService {
     }
     const totalAmount = Number(order.total_amount);
     const { bank, account, holder } = this.bankConfig();
-    const reference = `LL${orderCode.replace(/^WOOL-/, '').replaceAll('-', '').toUpperCase()}`;
-    if (!/^LL[0-9A-F]{32}$/.test(reference)) throw new BadRequestException('Mã đơn hàng không hỗ trợ thanh toán QR');
+    const displayCode = 'display_code' in order ? order.display_code : null;
+    const reference = typeof displayCode === 'string' && /^LEN-\d{6,}$/.test(displayCode)
+      ? displayCode.replace('-', '')
+      : `LL${orderCode.replace(/^WOOL-/, '').replaceAll('-', '').toUpperCase()}`;
+    if (!/^(?:LEN\d{6,}|LL[0-9A-F]{32})$/.test(reference)) throw new BadRequestException('Mã đơn hàng không hỗ trợ thanh toán QR');
     const params = new URLSearchParams({ bank, acc: account, amount: String(totalAmount), des: reference, template: 'compact' });
     const quickQr = `https://vietqr.app/img?${params}`;
 
@@ -72,10 +75,23 @@ export class PaymentsService {
     const amount = Number(payload.transferAmount);
     if (!/^\d+$/.test(id) || !Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException('Giao dịch không hợp lệ');
     const content = String(payload.content ?? '').toUpperCase();
-    const matches = [...content.matchAll(/(?:^|[^A-Z0-9])(LL[0-9A-F]{32})(?![A-Z0-9])/g)];
+    const matches = [...content.matchAll(/(?:^|[^A-Z0-9])(LL[0-9A-F]{32}|LEN\d{6,})(?![A-Z0-9])/g)];
     if (matches.length !== 1) return { success: true };
-    const hex = matches[0][1].slice(2).toLowerCase();
-    const code = `WOOL-${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    const reference = matches[0][1];
+    let code: string;
+    if (reference.startsWith('LEN')) {
+      const { data, error } = await this.supabase.client
+        .from('orders')
+        .select('order_code')
+        .eq('display_code', `LEN-${reference.slice(3)}`)
+        .maybeSingle();
+      if (error) throw new ServiceUnavailableException('Không thể tra cứu mã thanh toán');
+      if (!data) return { success: true };
+      code = data.order_code;
+    } else {
+      const hex = reference.slice(2).toLowerCase();
+      code = `WOOL-${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+    }
     const { error } = await this.supabase.client.rpc('confirm_sepay_payment', { p_transaction_id: id, p_order_code: code, p_amount: amount });
     if (error) throw new ServiceUnavailableException('Không thể đối soát giao dịch');
     return { success: true };
