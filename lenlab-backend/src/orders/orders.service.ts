@@ -129,7 +129,7 @@ export class OrdersService {
     }
 
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
-    return order;
+    return { ...order, server_time: new Date().toISOString() };
   }
 
   async reorder(userId: string, orderId: string) {

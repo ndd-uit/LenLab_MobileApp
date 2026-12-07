@@ -43,6 +43,10 @@ export class PaymentsService {
       throw new BadRequestException('Đơn hàng không còn chờ chuyển khoản');
     }
     const totalAmount = Number(order.total_amount);
+    const expiresAt = 'payment_expires_at' in order ? order.payment_expires_at : null;
+    if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
+      throw new BadRequestException('Đơn đã hết hạn thanh toán. Vui lòng tạo đơn mới.');
+    }
     const { bank, account, holder } = this.bankConfig();
     const displayCode = 'display_code' in order ? order.display_code : null;
     const reference = typeof displayCode === 'string' && /^LEN-\d{6,}$/.test(displayCode)
@@ -59,6 +63,8 @@ export class PaymentsService {
       amount: totalAmount,
       reference,
       qrUrl: quickQr,
+      expiresAt: expiresAt ?? null,
+      serverTime: new Date().toISOString(),
       instruction: 'Vui lòng ghi chính xác mã đơn hàng vào nội dung chuyển khoản để hệ thống tự động xác thực.',
     };
   }

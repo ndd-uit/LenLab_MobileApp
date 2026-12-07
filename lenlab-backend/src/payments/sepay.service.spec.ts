@@ -55,6 +55,26 @@ describe('SePay webhook', () => {
     });
   });
 
+  it('rejects an expired order QR and includes the server deadline for a pending order', async () => {
+    const {service, maybeSingle} = setup();
+    const order = {
+      display_code:'LEN-000123', payment_method:'bankTransfer', status:'pending',
+      payment_status:'pending', total_amount:50000,
+    };
+    maybeSingle.mockResolvedValueOnce({data:{
+      ...order, payment_expires_at:new Date(Date.now()-1000).toISOString(),
+    } as any, error:null});
+    await expect(service.getBankTransferInfo('WOOL-12345678-1234-4234-8234-1234567890ab', 'owner'))
+      .rejects.toThrow('hết hạn thanh toán');
+    const deadline = new Date(Date.now()+900000).toISOString();
+    maybeSingle.mockResolvedValueOnce({data:{
+      ...order, payment_expires_at:deadline,
+    } as any, error:null});
+    const info = await service.getBankTransferInfo('WOOL-12345678-1234-4234-8234-1234567890ab', 'owner');
+    expect(info.expiresAt).toBe(deadline);
+    expect(Number.isFinite(Date.parse(info.serverTime))).toBe(true);
+  });
+
   it.each(['LEN000123 LEN000124', `LEN000123 ${reference}`, 'XLEN000123', 'LEN000123X', 'LEN123'])(
     'ignores ambiguous or malformed references %s', async content => {
       const {service, rpc, from} = setup();
