@@ -357,7 +357,7 @@ class _PostPurchaseReviewPageState
                   const Text('Đã giao', style: TextStyle(color: P2.green)),
                   const SizedBox(height: 20),
                   if (products.length > 1) ...[
-                    DropdownButtonFormField<String>(
+                    styledDropdownFormField<String>(
                       initialValue: productId,
                       isExpanded: true,
                       decoration: const InputDecoration(

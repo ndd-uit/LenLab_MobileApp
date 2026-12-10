@@ -14,6 +14,8 @@ void main() {
     '/digital-checkout',
     '/library',
     '/returns',
+    '/custom-orders',
+    '/material-estimate',
   ]) {
     testWidgets('Removed route $route cannot open a purchase flow', (
       tester,
@@ -33,7 +35,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  for (final route in ['/custom-orders', '/chat']) {
+  for (final route in ['/live-support', '/chat']) {
     testWidgets('Private feature $route requires authentication', (
       tester,
     ) async {

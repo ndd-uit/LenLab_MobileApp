@@ -5,7 +5,14 @@ import 'package:lenlab_customer/app/navigation.dart';
 import '../home_styles.dart';
 
 class HomeHero extends StatelessWidget {
-  const HomeHero({super.key, this.imageUrl, this.imageLabel, this.link});
+  const HomeHero({
+    super.key,
+    this.imageUrl,
+    this.imageLabel,
+    this.link,
+    this.showDefaultLink = true,
+  });
+  final bool showDefaultLink;
 
   final String? imageUrl, imageLabel, link;
   static const aspectRatio = 358 / 508.696;
@@ -34,48 +41,58 @@ class HomeHero extends StatelessWidget {
               image: networkImage(url),
               semanticLabel: imageLabel,
               fit: BoxFit.cover,
-              frameBuilder: (_, child, frame, _) =>
-                  frame == null ? _defaultImage : child,
-              errorBuilder: (_, _, _) => _defaultImage,
+              frameBuilder: (_, child, frame, _) => frame == null
+                  ? const ColoredBox(
+                      color: P2.rose,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : child,
+              errorBuilder: (_, _, _) => const ColoredBox(
+                color: P2.rose,
+                child: Center(child: Text('Không tải được ảnh banner')),
+              ),
             )
           else
             _defaultImage,
-          Positioned(
-            bottom: 16.5,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: SizedBox(
-                width: 142,
-                child: InkWell(
-                  onTap: () => go(context, link ?? '/about'),
-                  borderRadius: BorderRadius.circular(99),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Center(
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 31),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFAC638).withValues(alpha: .45),
-                          border: Border.all(
-                            color: const Color(0xFFFAC638)
-                                .withValues(alpha: .6),
-                            width: 2,
+          if (link != null || showDefaultLink)
+            Positioned(
+              bottom: 16.5,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: SizedBox(
+                  width: 142,
+                  child: InkWell(
+                    onTap: () => go(context, link ?? '/about'),
+                    borderRadius: BorderRadius.circular(99),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Center(
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 31),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
                           ),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: const Text(
-                          'Xem thêm',
-                          style: TextStyle(
-                            fontFamily: homeFont,
-                            fontSize: 15,
-                            height: 1.2,
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFAC638)
+                                .withValues(alpha: .45),
+                            border: Border.all(
+                              color: const Color(0xFFFAC638)
+                                  .withValues(alpha: .6),
+                              width: 2,
+                            ),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Text(
+                            'Xem thêm',
+                            style: TextStyle(
+                              fontFamily: homeFont,
+                              fontSize: 15,
+                              height: 1.2,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -84,7 +101,6 @@ class HomeHero extends StatelessWidget {
                 ),
               ),
             ),
-          ),
         ],
       ),
     ),

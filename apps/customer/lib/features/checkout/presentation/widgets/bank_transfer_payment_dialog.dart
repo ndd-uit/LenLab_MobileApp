@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
+
+import '../../../../shared/widgets/bank_payment_deadline.dart';
 
 class BankTransferPaymentDialog extends StatefulWidget {
   const BankTransferPaymentDialog({
@@ -11,10 +15,16 @@ class BankTransferPaymentDialog extends StatefulWidget {
     required this.account,
     required this.amount,
     required this.reference,
+    this.expiresAt,
+    this.serverTime,
+    this.checkPayment,
   });
 
   /// Used by checkout and order detail so both render the same backend data.
-  static BankTransferPaymentDialog? fromResponse(Object? data) {
+  static BankTransferPaymentDialog? fromResponse(
+    Object? data, {
+    Future<bool> Function()? checkPayment,
+  }) {
     if (data is! Map) return null;
     final rawUrl = data['qrUrl'];
     final url = rawUrl is String ? Uri.tryParse(rawUrl) : null;
@@ -40,20 +50,25 @@ class BankTransferPaymentDialog extends StatefulWidget {
       return null;
     }
     return BankTransferPaymentDialog(
+      checkPayment: checkPayment,
       qrUrl: url,
       bank: bank,
       holder: holder,
       account: account,
       amount: amount,
       reference: reference,
+      expiresAt: DateTime.tryParse(data['expiresAt'] as String? ?? ''),
+      serverTime: DateTime.tryParse(data['serverTime'] as String? ?? ''),
     );
   }
 
   final Uri qrUrl;
+  final Future<bool> Function()? checkPayment;
   final String bank;
   final String holder;
   final String account;
   final num amount;
+  final DateTime? expiresAt, serverTime;
   final String reference;
 
   @override
@@ -61,7 +76,65 @@ class BankTransferPaymentDialog extends StatefulWidget {
       _BankTransferPaymentDialogState();
 }
 
-class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog> {
+class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
+    with WidgetsBindingObserver {
+  Timer? timer;
+  bool checking = false;
+  bool confirmed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    schedule();
+  }
+
+  void schedule() {
+    timer?.cancel();
+    if (mounted &&
+        !confirmed &&
+        widget.checkPayment != null &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      timer = Timer(const Duration(seconds: 5), check);
+    }
+  }
+
+  Future<void> check() async {
+    if (!mounted || checking || confirmed || widget.checkPayment == null)
+      return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      schedule();
+      return;
+    }
+    checking = true;
+    try {
+      final paid = await widget.checkPayment!();
+      if (mounted && paid) setState(() => confirmed = true);
+    } catch (_) {
+      // A network failure never confirms payment; retry the server later.
+    } finally {
+      checking = false;
+      if (mounted) schedule();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(check());
+    } else {
+      timer?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   String? feedback;
 
   Future<void> copy(String label, String value) async {
@@ -77,6 +150,32 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (confirmed) return BankPaymentSuccessDialog(amount: widget.amount);
+    final expiry = widget.expiresAt;
+    if (expiry != null) {
+      return BankPaymentDeadline(
+        expiresAt: expiry,
+        serverTime: widget.serverTime,
+        builder: (context, remaining) => remaining <= Duration.zero
+            ? AlertDialog(
+                title: const Text('Đã hết thời gian thanh toán'),
+                content: const Text(
+                  'Vui lòng quay về đơn hàng để xem trạng thái. Nếu đã chuyển tiền, hãy liên hệ Hỗ trợ.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Về đơn hàng'),
+                  ),
+                ],
+              )
+            : content(context, remaining),
+      );
+    }
+    return content(context, null);
+  }
+
+  Widget content(BuildContext context, Duration? remaining) {
     final theme = Theme.of(context);
     final divider = P2.brown.withValues(alpha: .16);
     return Dialog(
@@ -110,6 +209,16 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog> {
                     'Đơn đang chờ xác nhận thanh toán.',
                     style: TextStyle(color: P2.brown),
                   ),
+                  if (remaining != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      bankPaymentRemainingLabel(remaining),
+                      style: const TextStyle(
+                        color: P2.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -248,5 +357,50 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog> {
         ),
       ],
     ),
+  );
+}
+
+/// Shown only after an authenticated backend response confirms the payment.
+class BankPaymentSuccessDialog extends StatelessWidget {
+  const BankPaymentSuccessDialog({super.key, required this.amount});
+  final num amount;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: P2.cream,
+    scrollable: true,
+    icon: const Icon(
+      Icons.check_circle_rounded,
+      color: Color(0xFF3F7045),
+      size: 64,
+    ),
+    title: Semantics(
+      liveRegion: true,
+      child: const Text('Thanh toán thành công!', textAlign: TextAlign.center),
+    ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(money(amount), style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        const Text(
+          'LENLAB đã nhận được xác nhận thanh toán. Bạn có thể theo dõi đơn hàng trong chi tiết đơn.',
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+    actionsAlignment: MainAxisAlignment.center,
+    actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+    actions: [
+      FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: P2.checkoutButton,
+          foregroundColor: P2.ink,
+          minimumSize: const Size(160, 48),
+        ),
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Xem đơn hàng'),
+      ),
+    ],
   );
 }

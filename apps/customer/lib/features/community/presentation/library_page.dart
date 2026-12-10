@@ -21,7 +21,9 @@ class _LibraryPageState extends State<LibraryPage> {
     request ??= api!.request('/library');
   }
 
-  void reload() => setState(() => request = api!.request('/library'));
+  void reload() => setState(() {
+    request = api!.request('/library');
+  });
   Future<void> open(Map row) async {
     if (opening != null) return;
     setState(() {

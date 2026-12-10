@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 class AboutHero extends StatelessWidget {
-  const AboutHero({super.key});
+  const AboutHero({super.key, this.illustrativeHistory = false});
+  final bool illustrativeHistory;
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(32),
@@ -30,14 +31,14 @@ class AboutHero extends StatelessWidget {
             ),
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(24, 152, 24, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'SINCE 2021',
-                style: TextStyle(
+                illustrativeHistory ? 'SINCE 2021' : 'LENLAB',
+                style: const TextStyle(
                   fontSize: 12,
                   height: 16 / 12,
                   letterSpacing: .6,
@@ -45,8 +46,8 @@ class AboutHero extends StatelessWidget {
                   color: P2.checkoutButton,
                 ),
               ),
-              SizedBox(height: 8),
-              Text(
+              const SizedBox(height: 8),
+              const Text(
                 'Gửi ấm áp trong\ntừng mũi len',
                 style: TextStyle(
                   fontSize: 32,

@@ -6,12 +6,15 @@ class AboutContent {
     required this.vision,
     required this.mission,
     required this.milestones,
+    this.illustrativeHistory = false,
   });
   final String introduction, vision, mission;
+  final bool illustrativeHistory;
   final List<({String year, String title, String description})> milestones;
 }
 
 const mockAboutContent = AboutContent(
+  illustrativeHistory: true,
   introduction: 'LENLAB là ngôi nhà của những sản phẩm len thủ công bền vững. Chúng tôi tin rằng mỗi mũi len là một câu chuyện về sự tỉ mỉ, kiên nhẫn và tình yêu thiên nhiên được gửi gắm đến bạn.',
   vision: 'Trở thành thương hiệu len thủ công hàng đầu Việt Nam, nơi lan tỏa lối sống chậm và trân trọng giá trị lao động nghệ thuật.',
   mission: 'Mang đến những sản phẩm len ấm áp, chất lượng cao, đồng thời tạo ra cộng đồng yêu thủ công và bảo vệ môi trường.',
@@ -40,11 +43,12 @@ abstract interface class AboutSource {
 
 class BrandAboutSource implements AboutSource {
   @override
-  Future<AboutContent?> load() async => const AboutContent(
+  Future<AboutContent?> load() async => AboutContent(
     introduction: 'LENLAB giới thiệu sản phẩm len handmade, nguyên liệu đan móc và hướng dẫn dành cho người yêu thủ công.',
     vision: 'Kết nối những người yêu đan móc và trân trọng sản phẩm thủ công.',
-    mission: 'Giúp khách hàng tìm sản phẩm, chọn nguyên liệu và gửi yêu cầu thiết kế theo mẫu riêng.',
-    milestones: [],
+    mission: 'Giúp khách hàng tìm sản phẩm len và nguyên liệu phù hợp, mua sắm thuận tiện và được hỗ trợ trong quá trình sử dụng.',
+    milestones: mockAboutContent.milestones,
+    illustrativeHistory: true,
   );
 }
 

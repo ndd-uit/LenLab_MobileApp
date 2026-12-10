@@ -116,7 +116,7 @@ void main() {
     await tester.tap(find.text('Hướng dẫn đo'));
     await tester.pumpAndSettle();
     expect(find.text('Hướng dẫn chọn kích thước'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Xem thêm...'));
     await tester.tap(find.text('Xem thêm...'));

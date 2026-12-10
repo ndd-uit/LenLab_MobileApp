@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_shared/lenlab_shared.dart';
 
 class RegionTextField extends StatefulWidget {
   const RegionTextField({
@@ -106,28 +107,58 @@ class _RegionTextFieldState extends State<RegionTextField> {
                 : null,
           ),
           if (matches.isNotEmpty)
-            Material(
-              elevation: 2,
-              borderRadius: BorderRadius.circular(12),
-              clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: ListView.builder(
-                  padding: EdgeInsets.zero,
-                  shrinkWrap: true,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.manual,
-                  itemCount: matches.length,
-                  itemBuilder: (context, index) => ListTile(
-                    dense: true,
-                    title: Text(matches[index]),
-                    onTap: () {
-                      final value = matches[index];
-                      controller.text = value;
-                      setState(() => open = false);
-                      widget.onChanged?.call(value);
-                      focus.unfocus();
-                    },
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Material(
+                color: DropdownAppearance.customerSurface,
+                surfaceTintColor: Colors.transparent,
+                elevation: 4,
+                shadowColor: DropdownAppearance.shadow,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: DropdownAppearance.radius,
+                  side: BorderSide(color: DropdownAppearance.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(6),
+                    shrinkWrap: true,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.manual,
+                    itemCount: matches.length,
+                    itemBuilder: (context, index) => ListTile(
+                      dense: true,
+                      minTileHeight: 44,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      selected: matches[index] == controller.text,
+                      selectedTileColor: DropdownAppearance.selected,
+                      selectedColor: DropdownAppearance.foreground,
+                      hoverColor: DropdownAppearance.hover,
+                      title: Text(
+                        matches[index],
+                        style: const TextStyle(fontSize: 14, height: 1.5),
+                      ),
+                      trailing: matches[index] == controller.text
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: DropdownAppearance.foreground,
+                              size: 18,
+                            )
+                          : null,
+                      onTap: () {
+                        final value = matches[index];
+                        controller.text = value;
+                        setState(() => open = false);
+                        widget.onChanged?.call(value);
+                        focus.unfocus();
+                      },
+                    ),
                   ),
                 ),
               ),

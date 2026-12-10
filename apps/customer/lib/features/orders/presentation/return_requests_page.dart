@@ -29,7 +29,9 @@ class _ReturnRequestsPageState extends State<ReturnRequestsPage> {
     super.dispose();
   }
 
-  void reload() => setState(() => request = api!.request('/returns'));
+  void reload() => setState(() {
+    request = api!.request('/returns');
+  });
   Future<void> submit() async {
     if (busy || reason.text.trim().isEmpty) return;
     setState(() {

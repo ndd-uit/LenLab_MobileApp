@@ -1,3 +1,5 @@
+import '../../../shared/widgets/customer_refresh.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -184,6 +186,7 @@ class _VoucherPageState extends State<_VoucherPageContent> {
         'Giỏ đang có coupon khác. Không cộng dồn hoặc tự thay mã.',
       'CUSTOMER_LIMIT_REACHED' => 'Bạn đã hết lượt sử dụng voucher này.',
       'GLOBAL_QUOTA_EXHAUSTED' => 'Voucher đã hết lượt sử dụng.',
+      'CUSTOMER_QUOTA_EXHAUSTED' => 'Đã hết lượt của bạn.',
       'NOT_STARTED' => 'Voucher chưa đến thời gian sử dụng.',
       'EXPIRED' => 'Voucher đã hết hạn.',
       'PRICE_CHANGED' => 'Giá đã thay đổi. Vui lòng kiểm tra lại giỏ.',
@@ -291,6 +294,15 @@ class _VoucherPageState extends State<_VoucherPageContent> {
     );
   }
 
+  Future<void> refreshData() async {
+    if (!canAct) return;
+    final next = customerReload(context, () => source!.load());
+    setState(() {
+      request = next;
+    });
+    await next;
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
@@ -307,130 +319,136 @@ class _VoucherPageState extends State<_VoucherPageContent> {
         title: const Text('Voucher của tôi'),
         actions: const [SizedBox(width: 72)],
       ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  if (store.isEvaluatingVoucher)
-                    const LinearProgressIndicator(
-                      semanticsLabel: 'Đang kiểm tra voucher',
-                    ),
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: P2.rose,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(
-                      children: [
-                        P2Asset.node(
-                          '2026:4081',
-                          'imgContainer1',
-                          width: 31.975,
-                          height: 26,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: code,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => apply(),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFF523A30),
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: 'Nhập mã voucher',
-                              filled: false,
-                              hintStyle: TextStyle(
+      body: CustomerRefresh(
+        onRefresh: refreshData,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    if (store.isEvaluatingVoucher)
+                      const LinearProgressIndicator(
+                        semanticsLabel: 'Đang kiểm tra voucher',
+                      ),
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: P2.rose,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Row(
+                        children: [
+                          P2Asset.node(
+                            '2026:4081',
+                            'imgContainer1',
+                            width: 31.975,
+                            height: 26,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: code,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => apply(),
+                              style: const TextStyle(
                                 fontSize: 14,
                                 color: Color(0xFF523A30),
                               ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(vertical: 8),
+                              decoration: const InputDecoration(
+                                hintText: 'Nhập mã voucher',
+                                filled: false,
+                                hintStyle: TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFF523A30),
+                                ),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        VoucherButton('Áp dụng', apply: true, onPressed: apply),
-                      ],
-                    ),
-                  ),
-                  if (inputError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        inputError!,
-                        style: const TextStyle(color: Color(0xFF7A2929)),
-                      ),
-                    ),
-                  exitAction(CustomerScope.of(context)),
-                ],
-              ),
-            ),
-            Expanded(
-              child: FutureBuilder<List<WalletVoucher>>(
-                future: request,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        semanticsLabel: 'Đang tải voucher',
-                      ),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return _message(
-                      'Không thể tải voucher',
-                      P2Button('Thử lại', onPressed: retry),
-                    );
-                  }
-                  final vouchers = snapshot.data ?? [];
-                  if (vouchers.isEmpty) {
-                    return _message(
-                      'Bạn chưa có voucher nào',
-                      P2Button('Tải lại', onPressed: retry),
-                    );
-                  }
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      return ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
-                        itemCount: vouchers.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 16),
-                        itemBuilder: (_, index) => VoucherCard(
-                          voucher: vouchers[index],
-                          layout: VoucherCardLayout.measure(
-                            vouchers[index],
-                            constraints.maxWidth - 32,
-                            MediaQuery.textScalerOf(context),
-                            Directionality.of(context),
+                          const SizedBox(width: 12),
+                          VoucherButton(
+                            'Áp dụng',
+                            apply: true,
+                            onPressed: apply,
                           ),
-                          onUse: () => choose(vouchers[index]),
-                          onCopy: () => copy(vouchers[index]),
+                        ],
+                      ),
+                    ),
+                    if (inputError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          inputError!,
+                          style: const TextStyle(color: Color(0xFF7A2929)),
+                        ),
+                      ),
+                    exitAction(CustomerScope.of(context)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: FutureBuilder<List<WalletVoucher>>(
+                  future: request,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Đang tải voucher',
                         ),
                       );
-                    },
-                  );
-                },
+                    }
+                    if (snapshot.hasError) {
+                      return _message(
+                        'Không thể tải voucher',
+                        P2Button('Thử lại', onPressed: retry),
+                      );
+                    }
+                    final vouchers = snapshot.data ?? [];
+                    if (vouchers.isEmpty) {
+                      return _message(
+                        'Bạn chưa có voucher nào',
+                        P2Button('Tải lại', onPressed: retry),
+                      );
+                    }
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        return ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
+                          itemCount: vouchers.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 16),
+                          itemBuilder: (_, index) => VoucherCard(
+                            voucher: vouchers[index],
+                            layout: VoucherCardLayout.measure(
+                              vouchers[index],
+                              constraints.maxWidth - 32,
+                              MediaQuery.textScalerOf(context),
+                              Directionality.of(context),
+                            ),
+                            onUse: () => choose(vouchers[index]),
+                            onCopy: () => copy(vouchers[index]),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _message(String title, Widget action) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: EmptyPanel(title, action: action),
-    ),
-  );
+  Widget _message(String title, Widget action) =>
+      CustomerRefreshMessage(child: EmptyPanel(title, action: action));
 }

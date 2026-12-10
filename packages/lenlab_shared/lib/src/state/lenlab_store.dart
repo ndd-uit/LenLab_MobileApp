@@ -424,6 +424,7 @@ class LenlabStore extends ChangeNotifier {
       userId,
       sessionGeneration,
       coupon,
+      if (repository is! MockLenlabRepository) ...[checkoutDiscount, apiVoucherStale],
       checkoutPaymentMethod.name,
       deliveryAddress?.ownerId,
       deliveryAddress?.full,
@@ -983,12 +984,19 @@ class LenlabStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void replaceFavorites(Iterable<String> productIds) {
+    requireCustomer();
+    favorites..clear()..addAll(productIds);
+    notifyListeners();
+  }
+
   String get coupon => _cartData.coupon;
   String? _apiVoucherContext;
   int _apiVoucherDiscount = 0;
   String get _apiVoucherKey => jsonEncode([
     userId,
     sessionGeneration,
+    coupon,
     for (final line in checkoutLines)
       [line.key, line.quantity, line.product.price],
   ]);
@@ -1025,6 +1033,13 @@ class LenlabStore extends ChangeNotifier {
   int get checkoutDiscount => repository is MockLenlabRepository
       ? (coupon == 'LEN50' && checkoutSubtotal >= 50000 ? 50000 : 0)
       : (coupon.isNotEmpty && !apiVoucherStale ? _apiVoucherDiscount : 0);
+
+  void validateReviewTotals(OrderReviewTotals totals) {
+    if (apiVoucherStale) {
+      throw const RepositoryException('Giỏ hàng đã đổi. Vui lòng chọn lại voucher.');
+    }
+    validateReviewAmounts(totals, subtotal: checkoutSubtotal, discount: checkoutDiscount);
+  }
 
   void toggleCartLine(CartLine line) {
     if (isSubmittingCod || !cart.contains(line)) return;

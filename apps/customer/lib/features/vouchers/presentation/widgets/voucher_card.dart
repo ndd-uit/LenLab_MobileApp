@@ -30,6 +30,7 @@ class VoucherCard extends StatelessWidget {
     final action = switch (voucher.status) {
       WalletVoucherStatus.expired => 'Hết hạn',
       WalletVoucherStatus.used => 'Đã dùng',
+      WalletVoucherStatus.customerLimitReached => 'Đã hết lượt của bạn',
       WalletVoucherStatus.available => copy ? 'Sao chép' : 'Dùng ngay',
     };
     return Opacity(
@@ -182,18 +183,24 @@ class VoucherCard extends StatelessWidget {
                                       ),
                                     ],
                                   ),
-                                  if (layout.stackFooter)
-                                    const SizedBox(width: double.infinity),
                                   SizedBox(
-                                    width: layout.buttonWidth,
-                                    child: VoucherButton(
-                                      action,
-                                      copy: copy,
-                                      onPressed: inactive
-                                          ? null
-                                          : copy
-                                          ? onCopy
-                                          : onUse,
+                                    width: layout.stackFooter
+                                        ? double.infinity
+                                        : layout.buttonWidth,
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: SizedBox(
+                                        width: layout.buttonWidth,
+                                        child: VoucherButton(
+                                          action,
+                                          copy: copy,
+                                          onPressed: inactive
+                                              ? null
+                                              : copy
+                                              ? onCopy
+                                              : onUse,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],

@@ -1,9 +1,11 @@
+import '../../../shared/widgets/customer_refresh.dart';
+
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/customer_filter_colors.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
-import 'review_styles.dart';
 import 'widgets/review_summary.dart';
 import 'widgets/review_card.dart';
 import '../data/api_review_source.dart';
@@ -61,6 +63,14 @@ class _ReviewsPageState extends State<ReviewsPage> {
   void retry() => setState(() {
     request = source!.load(widget.productId);
   });
+  Future<void> refreshData() async {
+    final next = customerReload(context, () => source!.load(widget.productId));
+    setState(() {
+      request = next;
+    });
+    await next;
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -78,134 +88,135 @@ class _ReviewsPageState extends State<ReviewsPage> {
       ),
       actions: const [SizedBox(width: 64)],
     ),
-    body: SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-        child: FutureBuilder<ReviewCollection>(
-          future: request,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    semanticsLabel: 'Đang tải nhận xét',
+    body: CustomerRefresh(
+      onRefresh: refreshData,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+          child: FutureBuilder<ReviewCollection>(
+            future: request,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Đang tải nhận xét',
+                    ),
                   ),
-                ),
-              );
-            }
-            if (snapshot.hasError) {
-              return EmptyPanel(
-                'Không thể tải nhận xét',
-                action: P2Button('Thử lại', onPressed: retry),
-              );
-            }
-            final collection = snapshot.data!;
-            final items = collection.filtered(filter);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ReviewSummary(collection: collection),
-                const SizedBox(height: 24),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final tab in [
-                        (ReviewFilter.all, 'Tất cả'),
-                        (ReviewFilter.newest, 'Mới nhất'),
-                        (
-                          ReviewFilter.withImages,
-                          'Có hình ảnh (${collection.imageCount})',
-                        ),
-                        (
-                          ReviewFilter.fiveStars,
-                          '5 Sao (${collection.count(5)})',
-                        ),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Semantics(
-                            button: true,
-                            selected: filter == tab.$1,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: () => setState(() {
-                                filter = tab.$1;
-                              }),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                                child: Container(
+                );
+              }
+              if (snapshot.hasError) {
+                return EmptyPanel(
+                  'Không thể tải nhận xét',
+                  action: P2Button('Thử lại', onPressed: retry),
+                );
+              }
+              final collection = snapshot.data!;
+              final items = collection.filtered(filter);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ReviewSummary(collection: collection),
+                  const SizedBox(height: 24),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final tab in [
+                          (ReviewFilter.all, 'Tất cả'),
+                          (ReviewFilter.newest, 'Mới nhất'),
+                          (
+                            ReviewFilter.withImages,
+                            'Có hình ảnh (${collection.imageCount})',
+                          ),
+                          (
+                            ReviewFilter.fiveStars,
+                            '5 Sao (${collection.count(5)})',
+                          ),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Semantics(
+                              button: true,
+                              selected: filter == tab.$1,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(24),
+                                onTap: () => setState(() {
+                                  filter = tab.$1;
+                                }),
+                                child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 9,
+                                    vertical: 4,
                                   ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(24),
-                                    color: filter == tab.$1
-                                        ? P2.rose
-                                        : tab.$1 == ReviewFilter.fiveStars
-                                        ? const Color(0xFF221910)
-                                        : P2.categoryButton,
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Colors.black26,
-                                        blurRadius: 2,
-                                        offset: Offset(0, 4),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(24),
+                                      color: CustomerFilterColors.background(
+                                        filter == tab.$1,
                                       ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    tab.$2,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      height: 20 / 14,
-                                      fontWeight: filter == tab.$1
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                      color: filter == tab.$1
-                                          ? reviewText
-                                          : const Color(0xFFD1D5DB),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black26,
+                                          blurRadius: 2,
+                                          offset: Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      tab.$2,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        height: 20 / 14,
+                                        fontWeight: filter == tab.$1
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: CustomerFilterColors.foreground(
+                                          filter == tab.$1,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                if (items.isEmpty)
-                  EmptyPanel(
-                    collection.reviews.isEmpty
-                        ? 'Chưa có đánh giá cho sản phẩm này'
-                        : 'Không có nhận xét phù hợp',
-                    action: collection.reviews.isEmpty
-                        ? null
-                        : P2Button(
-                            'Xem tất cả',
-                            onPressed: () => setState(() {
-                              filter = ReviewFilter.all;
-                            }),
-                          ),
-                  ),
-                for (final (index, item) in items.indexed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: ReviewCard(
-                      key: ValueKey(item.id),
-                      review: item,
-                      last: index == items.length - 1,
+                      ],
                     ),
                   ),
-              ],
-            );
-          },
+                  const SizedBox(height: 24),
+                  if (items.isEmpty)
+                    EmptyPanel(
+                      collection.reviews.isEmpty
+                          ? 'Chưa có đánh giá cho sản phẩm này'
+                          : 'Không có nhận xét phù hợp',
+                      action: collection.reviews.isEmpty
+                          ? null
+                          : P2Button(
+                              'Xem tất cả',
+                              onPressed: () => setState(() {
+                                filter = ReviewFilter.all;
+                              }),
+                            ),
+                    ),
+                  for (final (index, item) in items.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: ReviewCard(
+                        key: ValueKey(item.id),
+                        review: item,
+                        last: index == items.length - 1,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     ),

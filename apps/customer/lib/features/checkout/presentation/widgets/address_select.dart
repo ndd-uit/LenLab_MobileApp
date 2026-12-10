@@ -32,7 +32,7 @@ class AddressSelect extends StatelessWidget {
             onChanged: enabled ? onChanged : null,
             decoration: addressDecoration(hint.replaceFirst('Chọn', 'Nhập')),
           )
-        : DropdownButtonFormField<String>(
+        : styledDropdownFormField<String>(
             key: ValueKey('$label-$value-${options.join()}'),
             initialValue: options.contains(value) ? value : null,
             isExpanded: true,

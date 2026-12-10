@@ -1,3 +1,5 @@
+import 'order_action_button.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
@@ -198,13 +200,13 @@ class _OrderListCardState extends State<OrderListCard> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            _Action(
+                            OrderActionButton(
                               'Mua lại',
                               outline: true,
                               onPressed: buyingAgain ? null : buyAgain,
                             ),
                             if (canReview)
-                              _Action(
+                              OrderActionButton(
                                 'Đánh giá',
                                 onPressed: () =>
                                     openOrderReview(context, order.id),
@@ -212,7 +214,7 @@ class _OrderListCardState extends State<OrderListCard> {
                           ],
                         )
                       else
-                        _Action(
+                        OrderActionButton(
                           cancelled ? 'Xem lại' : 'Chi tiết',
                           plain: cancelled,
                           onPressed: onDetails,
@@ -302,18 +304,25 @@ class _Status extends StatelessWidget {
       OrderState.pending ||
       OrderState.processing => ('imgContainer4', 9.333, 11.667),
     };
+    final (background, foreground) = OrderStatusPalette.of(state);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: state == OrderState.shipping
-            ? const Color(0x3322C55E)
-            : P2.cream.withValues(alpha: .4),
-        borderRadius: BorderRadius.circular(6),
+        color: background,
+        borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          P2Asset.node(orderListNode, asset, width: width, height: height),
+          ColorFiltered(
+            colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+            child: P2Asset.node(
+              orderListNode,
+              asset,
+              width: width,
+              height: height,
+            ),
+          ),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -330,65 +339,4 @@ class _Status extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Action extends StatelessWidget {
-  const _Action(
-    this.label, {
-    required this.onPressed,
-    this.outline = false,
-    this.plain = false,
-  });
-  final String label;
-  final VoidCallback? onPressed;
-  final bool outline, plain;
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    enabled: onPressed != null,
-    child: InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: outline || plain
-                ? Colors.transparent
-                : P2.cream.withValues(alpha: .45),
-            borderRadius: BorderRadius.circular(16),
-            border: outline ? Border.all(color: const Color(0xFF374151)) : null,
-            boxShadow: outline || plain
-                ? null
-                : const [
-                    BoxShadow(
-                      color: Color(0x1F000000),
-                      offset: Offset(0, 1),
-                      blurRadius: 2,
-                    ),
-                  ],
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: outline ? 15 : 16,
-              vertical: 8,
-            ),
-            child: Text(
-              label,
-              style: orderListType(
-                14,
-                color: outline
-                    ? P2.ink
-                    : plain
-                    ? orderListText
-                    : P2.brown,
-                weight: plain ? FontWeight.w700 : FontWeight.w600,
-                height: 20 / 14,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

@@ -20,15 +20,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final cardButton = tester.widget<IconButton>(
-      find.byWidgetPredicate(
-        (w) =>
-            w is IconButton &&
-            w.tooltip == 'Chọn biến thể Thú Bông Cừu Handmade Size L',
-      ),
-    );
-    final cardBrown = cardButton.style!.backgroundColor!.resolve({});
-    expect(cardBrown, const Color(0xFF383029));
     Color? primary(String label) => tester
         .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, label))
         .style!

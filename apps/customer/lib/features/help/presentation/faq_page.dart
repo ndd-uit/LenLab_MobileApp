@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/customer_filter_colors.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
@@ -73,7 +74,7 @@ class _FaqPageState extends State<_FaqContent> {
         child: HeaderBackButton(),
       ),
       title: const Text(
-        'Hỏi đáp Thường gặp',
+        'Hỏi đáp thường gặp',
         maxLines: 2,
         textAlign: TextAlign.center,
       ),
@@ -154,11 +155,9 @@ class _FaqPageState extends State<_FaqContent> {
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: category == tab.$2
-                                    ? P2.rose
-                                    : tab.$2 == FaqCategory.shipping
-                                    ? const Color(0xFF221910)
-                                    : P2.categoryButton,
+                                color: CustomerFilterColors.background(
+                                  category == tab.$2,
+                                ),
                                 borderRadius: BorderRadius.circular(24),
                                 boxShadow: const [
                                   BoxShadow(
@@ -174,9 +173,9 @@ class _FaqPageState extends State<_FaqContent> {
                                   fontSize: 14,
                                   height: 20 / 14,
                                   fontWeight: FontWeight.w500,
-                                  color: category == tab.$2
-                                      ? const Color(0xFF523A30)
-                                      : const Color(0xFFD1D5DB),
+                                  color: CustomerFilterColors.foreground(
+                                    category == tab.$2,
+                                  ),
                                 ),
                               ),
                             ),

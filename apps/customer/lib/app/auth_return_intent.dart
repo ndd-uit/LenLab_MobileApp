@@ -17,12 +17,12 @@ class AuthReturnIntent {
     '/orders',
     '/order-detail',
     '/profile',
+    '/favorites',
     '/addresses',
     '/write-review',
     '/support',
     '/chat',
     '/live-support',
-    '/custom-orders',
     '/change-password',
   };
   static const checkoutRoutes = {

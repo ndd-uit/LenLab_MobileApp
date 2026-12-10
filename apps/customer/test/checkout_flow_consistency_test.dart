@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_app.dart';
+import 'package:lenlab_customer/app/customer_scope.dart';
+import 'package:lenlab_customer/features/catalog/data/api_lenlab_repository.dart';
+import 'package:lenlab_customer/features/checkout/presentation/order_review_page.dart';
+import 'package:lenlab_customer/features/checkout/presentation/payment_method_page.dart';
 import 'package:lenlab_customer/features/checkout/presentation/widgets/payment_method_footer.dart';
 import 'package:lenlab_customer/features/checkout/presentation/widgets/order_review_totals.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -9,6 +13,34 @@ import 'voucher_evaluation_test.dart' as v;
 import 'checkout_quote_test.dart' as q;
 
 void main() {
+  testWidgets('API voucher discount survives review and is rejected after a cart change', (t) async {
+    final store = LenlabStore(repository: ApiLenlabRepository())..signedIn = true;
+    final image = MockLenlabRepository().catalog.first.image;
+    store.cart.clear();
+    for (final price in [200000, 150000]) {
+      store.cart.add(CartLine(Product(id: '$price', name: 'Item $price', price: price, image: image, category: 'Len')));
+    }
+    store.deliveryAddress = const Address(ownerId: mockCustomerAId);
+    store.applyApiVoucher('SHOP50', 50000);
+    await t.pumpWidget(CustomerScope(store: store, child: MaterialApp(
+      home: const OrderReviewPage(),
+      routes: {'/payment-method': (_) => const PaymentMethodPage()},
+    )));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Chọn thanh toán'));
+    await t.pumpAndSettle();
+    expect(t.widget<PaymentMethodFooter>(find.byType(PaymentMethodFooter)).total, 330000);
+    store.applyApiVoucher('SHOP50', 40000);
+    await t.pumpAndSettle();
+    expect(t.widget<PaymentMethodFooter>(find.byType(PaymentMethodFooter)).total, 340000);
+    t.state<NavigatorState>(find.byType(Navigator)).pop();
+    store.toggleCartLine(store.cart.last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Chọn thanh toán'));
+    await t.pumpAndSettle();
+    expect(find.text('Giỏ hàng đã đổi. Vui lòng chọn lại voucher.'), findsOneWidget);
+    expect(find.byType(PaymentMethodPage), findsNothing);
+  });
   for (final type in [
     VoucherRuleType.itemsFixed,
     VoucherRuleType.itemsPercentage,

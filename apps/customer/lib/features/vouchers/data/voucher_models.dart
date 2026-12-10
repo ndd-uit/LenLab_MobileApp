@@ -3,7 +3,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 enum WalletVoucherKind { discount, shipping, firstOrder, cash, gift }
 
 /// Presentation only. Available does not mean Backend eligibility is verified.
-enum WalletVoucherStatus { available, expired, used }
+enum WalletVoucherStatus { available, expired, used, customerLimitReached }
 
 enum VoucherPublication { draft, published, hidden }
 

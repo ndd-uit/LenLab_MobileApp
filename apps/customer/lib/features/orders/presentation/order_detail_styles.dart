@@ -4,6 +4,8 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 const orderDetailNode = '2026:2009';
 const orderDetailText = Color(0xFF523A30);
 const orderDetailRed = Color(0xFF7A2929);
+const orderDetailSuccess = OrderStatusPalette.deliveredForeground;
+const orderDetailSuccessSurface = OrderStatusPalette.deliveredBackground;
 TextStyle orderDetailType(
   double size, {
   FontWeight weight = FontWeight.w400,

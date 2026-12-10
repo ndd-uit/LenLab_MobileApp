@@ -103,7 +103,7 @@ class EditorRegionSelect extends StatelessWidget {
             onChanged: onChanged,
             decoration: editorDecoration(hint.replaceFirst('Chọn', 'Nhập')),
           )
-        : DropdownButtonFormField<String>(
+        : styledDropdownFormField<String>(
             key: ValueKey('$label-$value-${options.join()}'),
             initialValue: options.contains(value) ? value : null,
             isExpanded: true,

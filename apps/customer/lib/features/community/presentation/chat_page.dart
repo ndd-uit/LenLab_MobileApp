@@ -16,12 +16,71 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final input = TextEditingController();
+  final scroll = ScrollController();
+  final latestMessage = GlobalKey();
+  int scrollGeneration = 0;
+  bool hasHistory = false, hasNewMessages = false;
+  int loadGeneration = 0;
   CustomerApi? api;
   List<dynamic> messages = [];
   bool loading = true, busy = false;
   String? error;
   Timer? timer;
   String get historyPath => widget.support ? '/support' : '/chatbot/history';
+  @override
+  void initState() {
+    super.initState();
+    input.addListener(composerChanged);
+    scroll.addListener(scrolled);
+  }
+
+  void composerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get nearBottom => scroll.hasClients && scroll.position.extentAfter < 80;
+  void scrolled() {
+    if (hasNewMessages && nearBottom && mounted)
+      setState(() => hasNewMessages = false);
+  }
+
+  void showLatest({bool animate = true}) {
+    final request = ++scrollGeneration;
+    final revision = loadGeneration;
+    // A lazy list estimates its extent until variable-height rows are laid out.
+    // Reach the actual final row, then align it instead of trusting that estimate.
+    void reachEnd(int attempt) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            request != scrollGeneration ||
+            revision != loadGeneration ||
+            !scroll.hasClients)
+          return;
+        final last = latestMessage.currentContext;
+        if (last != null) {
+          if (hasNewMessages) setState(() => hasNewMessages = false);
+          if (animate && !MediaQuery.disableAnimationsOf(context)) {
+            unawaited(
+              scroll.animateTo(
+                scroll.position.maxScrollExtent,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+              ),
+            );
+          } else {
+            scroll.jumpTo(scroll.position.maxScrollExtent);
+          }
+        } else if (attempt <= messages.length) {
+          scroll.jumpTo(scroll.position.maxScrollExtent);
+          reachEnd(attempt + 1);
+          WidgetsBinding.instance.scheduleFrame();
+        }
+      });
+    }
+
+    reachEnd(0);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -30,28 +89,47 @@ class _ChatPageState extends State<ChatPage> {
     load();
     if (widget.support)
       timer = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (!busy && !loading) load(silent: true);
+        if (!busy && !loading && ModalRoute.of(context)?.isCurrent == true)
+          load(silent: true);
       });
   }
 
-  Future<void> load({bool silent = false}) async {
+  Future<void> load({bool silent = false, bool forceBottom = false}) async {
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final revision = ++loadGeneration;
+    bool current() =>
+        mounted && revision == loadGeneration && store.isCurrentSession(actor);
     if (!silent) setState(() => loading = true);
     try {
       final rows = await api!.request(historyPath) as List;
-      if (mounted)
+      if (current()) {
+        final first = !hasHistory;
+        final follow = first || forceBottom || messages.isEmpty || nearBottom;
+        final changed =
+            rows.length != messages.length ||
+            (rows.isNotEmpty &&
+                rows.last.toString() != messages.lastOrNull.toString());
         setState(() {
           messages = rows;
+          hasHistory = true;
+          if (changed && !follow) hasNewMessages = true;
           error = null;
         });
+        if (follow) showLatest(animate: !first);
+      }
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (current()) setState(() => error = e.toString());
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (current()) setState(() => loading = false);
     }
   }
 
   Future<void> send() async {
-    if (busy || input.text.trim().isEmpty) return;
+    if (busy || loading || input.text.trim().isEmpty) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    loadGeneration++;
     final text = input.text.trim();
     setState(() {
       busy = true;
@@ -63,11 +141,12 @@ class _ChatPageState extends State<ChatPage> {
         method: 'POST',
         body: {'message': text},
       );
-      if (!mounted) return;
+      if (!mounted || !store.isCurrentSession(actor)) return;
       if (input.text.trim() == text) input.clear();
-      await load(silent: true);
+      await load(silent: true, forceBottom: true);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted && store.isCurrentSession(actor))
+        setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -76,7 +155,10 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void dispose() {
     timer?.cancel();
+    loadGeneration++;
+    input.removeListener(composerChanged);
     input.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -101,7 +183,7 @@ class _ChatPageState extends State<ChatPage> {
           : const Text('Trợ lý LENLAB'),
       actions: [
         IconButton(
-          onPressed: loading ? null : () => load(),
+          onPressed: loading || busy ? null : () => load(),
           tooltip: 'Tải lại',
           icon: const Icon(Icons.refresh),
         ),
@@ -116,17 +198,7 @@ class _ChatPageState extends State<ChatPage> {
               spacing: 8,
               children: [
                 ActionChip(
-                  label: const Text('Tính nguyên liệu'),
-                  onPressed: () =>
-                      Navigator.pushNamed(context, '/material-estimate'),
-                ),
-                ActionChip(
-                  label: const Text('Đặt theo mẫu'),
-                  onPressed: () =>
-                      Navigator.pushNamed(context, '/custom-orders'),
-                ),
-                ActionChip(
-                  label: const Text('Nhắn nhân viên'),
+                  label: const Text('Trung tâm hỗ trợ'),
                   onPressed: () =>
                       Navigator.pushNamed(context, '/live-support'),
                 ),
@@ -137,63 +209,102 @@ class _ChatPageState extends State<ChatPage> {
           MaterialBanner(
             content: Text(error!),
             actions: [
-              TextButton(onPressed: () => load(), child: const Text('Thử lại')),
+              TextButton(
+                onPressed: busy ? null : () => load(),
+                child: const Text('Thử lại'),
+              ),
             ],
           ),
+        if (loading && hasHistory) const LinearProgressIndicator(minHeight: 2),
         Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : messages.isEmpty
-              ? Center(
-                  child: Text(
-                    widget.support
-                        ? 'Gửi tin nhắn để được nhân viên hỗ trợ.'
-                        : 'Hỏi về đan móc, sản phẩm hoặc cách đặt theo mẫu.',
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: messages.length,
-                  itemBuilder: (context, i) {
-                    final m = messages[i] as Map;
-                    final mine = m['sender_type'] == 'user';
-                    return Align(
-                      alignment: mine
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * .82,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: loading && !hasHistory
+                    ? const Center(child: CircularProgressIndicator())
+                    : messages.isEmpty
+                    ? Center(
+                        child: Text(
+                          widget.support
+                              ? 'Gửi tin nhắn để được nhân viên hỗ trợ.'
+                              : 'Hỏi về đan móc, sản phẩm hoặc cách mua hàng tại LENLAB.',
                         ),
-                        padding: const EdgeInsets.all(14),
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: mine ? P2.rose : Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              mine
-                                  ? 'Bạn'
-                                  : m['sender_type'] == 'admin'
-                                  ? 'Nhân viên LENLAB'
-                                  : 'Trợ lý LENLAB',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                      )
+                    : ListView.builder(
+                        key: const ValueKey('customer-chat-messages'),
+                        controller: scroll,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: messages.length,
+                        itemBuilder: (context, i) {
+                          final m = messages[i] as Map;
+                          final mine = m['sender_type'] == 'user';
+                          return Align(
+                            key: i == messages.length - 1
+                                ? latestMessage
+                                : ValueKey(m['id'] ?? i),
+                            alignment: mine
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.sizeOf(context).width * .82,
+                              ),
+                              padding: const EdgeInsets.all(14),
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(
+                                color: mine ? P2.rose : Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    mine
+                                        ? 'Bạn'
+                                        : m['sender_type'] == 'admin'
+                                        ? 'Nhân viên LENLAB'
+                                        : 'Trợ lý LENLAB',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  SelectableText(
+                                    (m['message'] ?? m['content'] ?? '')
+                                        .toString(),
+                                  ),
+                                  if (chatMessageTime(m['created_at'])
+                                      case final String time) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      time,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        height: 1.4,
+                                        color: P2.brown,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            SelectableText(
-                              (m['message'] ?? m['content'] ?? '').toString(),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                    );
-                  },
+              ),
+              if (hasNewMessages)
+                Positioned(
+                  right: 12,
+                  bottom: 8,
+                  child: FilledButton.icon(
+                    onPressed: showLatest,
+                    icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                    label: const Text('Tin nhắn mới'),
+                  ),
                 ),
+            ],
+          ),
         ),
         SafeArea(
           top: false,
@@ -222,7 +333,9 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: busy ? null : send,
+                  onPressed: busy || loading || input.text.trim().isEmpty
+                      ? null
+                      : send,
                   tooltip: 'Gửi',
                   icon: busy
                       ? const SizedBox(
@@ -239,6 +352,15 @@ class _ChatPageState extends State<ChatPage> {
       ],
     ),
   );
+}
+
+String? chatMessageTime(Object? raw) {
+  if (raw is! String) return null;
+  final date = DateTime.tryParse(raw);
+  if (date == null) return null;
+  final vn = date.toUtc().add(const Duration(hours: 7));
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(vn.hour)}:${two(vn.minute)} · ${two(vn.day)}/${two(vn.month)}/${vn.year}';
 }
 
 class MaterialEstimatePage extends StatefulWidget {

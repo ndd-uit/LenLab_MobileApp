@@ -54,7 +54,11 @@ class _ProfileEditorPageState extends State<_ProfileEditorPageContent> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
-    source ??= widget.source ?? (store.repository is MockLenlabRepository ? MockProfileEditorSource(store) : ApiProfileSource(store));
+    source ??=
+        widget.source ??
+        (store.repository is MockLenlabRepository
+            ? MockProfileEditorSource(store)
+            : ApiProfileSource(store));
     if (store.signedIn) request ??= loadProfile();
   }
 
@@ -211,20 +215,6 @@ class _ProfileEditorPageState extends State<_ProfileEditorPageContent> {
               maxLines: 2,
               textAlign: TextAlign.center,
             ),
-            actions: [
-              if (signedIn)
-                TextButton(
-                  onPressed: pickingAvatar ? null : save,
-                  child: const Text(
-                    'Lưu',
-                    style: TextStyle(
-                      color: P2.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-            ],
           ),
           body: SafeArea(
             top: false,
@@ -362,13 +352,12 @@ class _ProfileEditorPageState extends State<_ProfileEditorPageContent> {
                                 child: TextFormField(
                                   key: const ValueKey('profile-phone'),
                                   controller: phone,
-                                  validator: (v) => phoneValidator(
-                                    normalizedProfilePhone(v ?? ''),
-                                  ),
+                                  validator: profilePhoneError,
                                   keyboardType: TextInputType.phone,
                                   textInputAction: TextInputAction.next,
                                   decoration: profileEditorDecoration(
                                     icon: 'imgIcon1',
+                                    hint: 'Không bắt buộc',
                                   ),
                                 ),
                               ),
@@ -388,13 +377,11 @@ class _ProfileEditorPageState extends State<_ProfileEditorPageContent> {
                                 ),
                               ),
                               const SizedBox(height: 24),
-                              const ProfilePasswordPlaceholder(),
-                              const SizedBox(height: 20),
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   final g = ProfileEditorField(
                                     label: 'Giới tính',
-                                    child: DropdownButtonFormField<String>(
+                                    child: styledDropdownFormField<String>(
                                       initialValue: gender,
                                       isExpanded: true,
                                       items: [

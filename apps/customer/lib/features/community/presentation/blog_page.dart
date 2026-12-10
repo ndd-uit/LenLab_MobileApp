@@ -21,8 +21,9 @@ class _BlogPageState extends State<BlogPage> {
     request ??= api!.request('/blogs', authenticated: false);
   }
 
-  void reload() =>
-      setState(() => request = api!.request('/blogs', authenticated: false));
+  void reload() => setState(() {
+    request = api!.request('/blogs', authenticated: false);
+  });
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(

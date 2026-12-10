@@ -10,16 +10,6 @@ class PendingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = switch (route) {
-      '/customs' => (
-        name: 'Đặt làm theo yêu cầu',
-        title: 'Chưa thể gửi yêu cầu đặt làm',
-        description: 'Tính năng đặt sản phẩm theo yêu cầu đang được chuẩn bị. Hiện chưa thể gửi yêu cầu hoặc nhận báo giá tại đây.',
-      ),
-      '/chat' => (
-        name: 'Trợ lý LENLAB',
-        title: 'Trợ lý chưa khả dụng',
-        description: 'Trò chuyện và công cụ ước tính lượng len đang được chuẩn bị. Hiện chưa thể gửi tin nhắn hoặc nhận tư vấn tại đây.',
-      ),
       '/policies' => (
         name: 'Chính sách LENLAB',
         title: 'Nội dung đang được hoàn thiện',

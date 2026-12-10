@@ -4,6 +4,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import 'customer_scope.dart';
 import 'auth_return_intent.dart';
 import 'customer_session_gate.dart';
+import 'navigation.dart';
 import '../features/auth/presentation/auth_page.dart';
 import '../features/home/presentation/home_page.dart';
 import '../features/catalog/presentation/catalog_page.dart';
@@ -19,6 +20,7 @@ import '../features/orders/presentation/order_detail_page.dart';
 import '../features/orders/presentation/order_list_page.dart';
 import '../shared/layout/pending_page.dart';
 import '../features/profile/presentation/profile_page.dart';
+import '../features/favorites/presentation/favorites_page.dart';
 import '../features/address_book/presentation/address_book_page.dart';
 import '../features/vouchers/presentation/voucher_page.dart';
 import '../features/vouchers/data/customer_voucher_services.dart';
@@ -28,7 +30,6 @@ import '../features/reviews/presentation/reviews_page.dart';
 import '../features/comments/presentation/comments_page.dart';
 import '../features/reviews/presentation/post_purchase_review_page.dart';
 import '../features/community/presentation/chat_page.dart';
-import '../features/community/presentation/custom_orders_page.dart';
 import '../features/auth/presentation/password_page.dart';
 import '../features/help/presentation/size_guide_page.dart';
 
@@ -75,6 +76,7 @@ class CustomerApp extends StatelessWidget {
                 : null,
           ),
           '/products' => CatalogPage(
+            autofocusSearch: settings.arguments == CatalogIntent.search,
             initialCategory: settings.arguments is String
                 ? settings.arguments as String
                 : 'Tất cả',
@@ -100,10 +102,9 @@ class CustomerApp extends StatelessWidget {
           '/bank-transfer' => const BankTransferPage(),
           '/orders' => const OrderListPage(),
           '/profile' => const ProfilePage(),
+          '/favorites' => const FavoritesPage(),
           '/chat' => const ChatPage(),
           '/live-support' => const ChatPage(support: true),
-          '/material-estimate' => const MaterialEstimatePage(),
-          '/custom-orders' => const CustomOrdersPage(),
           '/forgot-password' => const PasswordPage(),
           '/change-password' => const PasswordPage(change: true),
           '/addresses' => const AddressBookPage(),

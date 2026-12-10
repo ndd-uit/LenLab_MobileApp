@@ -11,8 +11,11 @@ class DetailActionBar extends StatelessWidget {
     required this.onMinus,
     required this.onPlus,
     required this.onAdd,
+    this.loading = false,
+    this.soldOut = false,
   });
   final int quantity;
+  final bool loading, soldOut;
   final VoidCallback? onMinus, onPlus, onAdd;
   @override
   Widget build(BuildContext context) => Material(
@@ -68,7 +71,7 @@ class DetailActionBar extends StatelessWidget {
             ),
           );
           final button = ElevatedButton(
-            onPressed: onAdd,
+            onPressed: loading || soldOut ? null : onAdd,
             style: ElevatedButton.styleFrom(
               backgroundColor: detailOrange,
               foregroundColor: detailText,
@@ -81,11 +84,22 @@ class DetailActionBar extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const HeaderCartIcon(showBadge: false),
+                if (loading)
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  const HeaderCartIcon(showBadge: false),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    onAdd == null ? 'Hết hàng' : 'Thêm vào giỏ',
+                    loading
+                        ? 'Đang thêm…'
+                        : soldOut
+                        ? 'Hết hàng'
+                        : 'Thêm vào giỏ',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 16,

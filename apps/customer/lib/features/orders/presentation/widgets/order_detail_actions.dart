@@ -3,96 +3,106 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/navigation.dart';
 
 import '../../../../app/customer_scope.dart';
-
 import '../../../reviews/presentation/review_navigation.dart';
+import '../buy_again_dialog.dart';
+import 'order_action_button.dart';
 
-import '../order_detail_styles.dart';
-
-class OrderDetailActions extends StatelessWidget {
-  const OrderDetailActions({super.key, required this.order, this.canAct});
+class OrderDetailActions extends StatefulWidget {
+  const OrderDetailActions({
+    super.key,
+    required this.order,
+    this.canAct,
+    this.canReview,
+    this.onOpenQr,
+    this.loadingQr = false,
+    this.onCancel,
+    this.cancelling = false,
+    this.supportRoute = '/support',
+  });
   final Order order;
   final bool Function()? canAct;
+  final bool? canReview;
+  final VoidCallback? onOpenQr;
+  final bool loadingQr;
+  final VoidCallback? onCancel;
+  final bool cancelling;
+  final String supportRoute;
+  @override
+  State<OrderDetailActions> createState() => _OrderDetailActionsState();
+}
+
+class _OrderDetailActionsState extends State<OrderDetailActions> {
+  bool buyingAgain = false;
+  bool get allowed =>
+      mounted &&
+      (widget.canAct?.call() ??
+          (CustomerScope.of(context).ownsOrder(widget.order) &&
+              ModalRoute.of(context)?.isCurrent == true));
+
+  Future<void> buyAgain() async {
+    if (!allowed || buyingAgain) return;
+    setState(() => buyingAgain = true);
+    try {
+      await openBuyAgain(context, widget.order);
+    } finally {
+      if (mounted) setState(() => buyingAgain = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Material(
     color: P2.rose,
-    child: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Action(
-              label: 'Hỗ trợ',
+    child: SizedBox(
+      width: double.infinity,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.all(12),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            if (widget.onCancel != null)
+              OrderActionButton(
+                widget.cancelling ? 'Đang hủy…' : 'Hủy đơn',
+                outline: true,
+                onPressed: widget.cancelling ? null : widget.onCancel,
+              ),
+            OrderActionButton(
+              'Hỗ trợ',
+              outline: true,
               icon: Icons.headset_mic_outlined,
               onPressed: () {
-                if (canAct?.call() ?? context.mounted) {
-                  go(context, '/support', order.id);
-                }
+                if (allowed) go(context, widget.supportRoute, widget.order.id);
               },
             ),
-          ),
-          if (CustomerScope.of(context).canReviewOrder(order)) ...[
-            const SizedBox(width: 12),
-            Expanded(
-              child: _Action(
-                label: 'Đánh giá',
+            if (widget.order.state == OrderState.delivered)
+              OrderActionButton(
+                'Mua lại',
+                outline: true,
+                onPressed: buyingAgain ? null : buyAgain,
+              ),
+            if (widget.canReview ??
+                CustomerScope.of(context).canReviewOrder(widget.order))
+              OrderActionButton(
+                'Đánh giá',
                 onPressed: () {
-                  if (canAct?.call() ?? context.mounted) {
-                    openOrderReview(context, order.id);
-                  }
+                  if (allowed) openOrderReview(context, widget.order.id);
                 },
               ),
-            ),
+            if (widget.onOpenQr != null)
+              OrderActionButton(
+                widget.loadingQr ? 'Đang tải mã QR…' : 'Mở mã QR',
+                primary: true,
+                onPressed: widget.loadingQr
+                    ? null
+                    : () {
+                        if (allowed) widget.onOpenQr!();
+                      },
+              ),
           ],
-        ],
-      ),
-    ),
-  );
-}
-
-class _Action extends StatelessWidget {
-  const _Action({required this.label, required this.onPressed, this.icon});
-  final String label;
-  final VoidCallback onPressed;
-  final IconData? icon;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: P2.rose,
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .25),
-          offset: const Offset(0, 4),
-          blurRadius: 4,
-        ),
-      ],
-    ),
-    child: TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        backgroundColor: P2.rose,
-        foregroundColor: P2.ink,
-        minimumSize: const Size(44, 52),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        side: const BorderSide(color: Color(0xFFE8DDD0)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        textStyle: orderDetailType(
-          14,
-          weight: FontWeight.w600,
-          height: 20 / 14,
         ),
       ),
-      child: icon == null
-          ? Text(label, textAlign: TextAlign.center)
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18),
-                const SizedBox(width: 6),
-                Flexible(child: Text(label, textAlign: TextAlign.center)),
-              ],
-            ),
     ),
   );
 }

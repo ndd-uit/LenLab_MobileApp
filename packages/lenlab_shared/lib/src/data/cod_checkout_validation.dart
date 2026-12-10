@@ -114,7 +114,16 @@ void validateCodTotals(
   final subtotal = lines.fold(0, (sum, line) => sum + line.total);
   // Preserve the existing LEN50 and 30,000 shipping fixtures, not new rules.
   final discount = coupon == 'LEN50' && subtotal >= 50000 ? 50000 : 0;
-  if (totals.subtotal != subtotal ||
+  validateReviewAmounts(totals, subtotal: subtotal, discount: discount);
+}
+
+void validateReviewAmounts(
+  OrderReviewTotals totals, {
+  required int subtotal,
+  required int discount,
+}) {
+  if (discount < 0 || discount > subtotal ||
+      totals.subtotal != subtotal ||
       totals.discount != discount ||
       totals.shipping != 30000 ||
       totals.total != subtotal - discount + 30000) {

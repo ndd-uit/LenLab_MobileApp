@@ -120,7 +120,7 @@ class _OrderReviewPageState extends State<_OrderReviewPageContent> {
       if (store.checkoutQuote?.grandTotalVnd == null) return;
     } else {
       try {
-        validateCodTotals(store.checkoutLines, store.coupon, legacy!);
+        store.validateReviewTotals(legacy!);
       } on RepositoryException catch (error) {
         toast(context, error.message);
         return;

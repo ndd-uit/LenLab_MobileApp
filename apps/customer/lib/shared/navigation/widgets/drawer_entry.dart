@@ -35,35 +35,29 @@ const drawerEntries = [
 class DrawerEntry extends StatelessWidget {
   const DrawerEntry({
     super.key,
-    required this.index,
-    required this.open,
-    required this.node,
+    required this.label,
+    required this.icon,
+    required this.onTap,
   });
-  final int index;
-  final String node;
-  final ValueChanged<String> open;
+  final String label;
+  final Widget icon;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final item = drawerEntries[index];
     return Semantics(
       button: true,
       child: InkWell(
-        onTap: () => open(item.route),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(24),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              P2Asset.node(
-                node,
-                item.asset,
-                width: item.width,
-                height: item.height,
-              ),
+              icon,
               const SizedBox(width: 16),
               Expanded(
                 child: Text(
-                  item.label,
+                  label,
                   style: const TextStyle(
                     fontSize: 15,
                     height: 1.5,

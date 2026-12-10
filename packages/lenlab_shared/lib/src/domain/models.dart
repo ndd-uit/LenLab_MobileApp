@@ -13,8 +13,11 @@ class ProductVariant {
     required this.price,
     required this.stock,
     this.sku = '',
+    this.color,
+    this.size,
   });
   final String name, sku;
+  final String? color, size;
   final int price, stock;
 }
 
@@ -35,6 +38,7 @@ class Product {
     this.variants = const [],
     this.images = const [],
     this.type = 'physical',
+    this.categoryIcon = 'default',
   });
 
   /// Detached display/pricing snapshot; catalog changes must be reviewed.
@@ -55,11 +59,13 @@ class Product {
         variants: product.variants,
         images: product.images,
         type: product.type,
+        categoryIcon: product.categoryIcon,
       );
   final String id;
   final List<ProductVariant> variants;
   final List<String> images;
   final String type;
+  final String categoryIcon;
   String name;
   int price;
   final String image;
@@ -165,6 +171,10 @@ class Order {
     this.orderCode,
     this.displayOrderCode,
     this.paymentMethod,
+    this.paymentExpiresAt,
+    this.paymentServerTime,
+    this.paymentReviewRequired = false,
+    this.cancelReason,
     Set<String> reviewedProductIds = const {},
   }) : reviewedProductIds = Set.unmodifiable(reviewedProductIds);
   final String id;
@@ -173,6 +183,9 @@ class Order {
   final String? displayOrderCode;
   String get displayCode => displayOrderCode ?? id;
   final CheckoutPaymentMethod? paymentMethod;
+  final DateTime? paymentExpiresAt, paymentServerTime;
+  final bool paymentReviewRequired;
+  final String? cancelReason;
   final Set<String> reviewedProductIds;
   final List<CartLine> lines;
   final String? deliveryEstimate;

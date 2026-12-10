@@ -80,8 +80,8 @@ abstract final class P2 {
               surfaceTintColor: Colors.transparent,
             )
           : null,
-      popupMenuTheme: admin ? DropdownAppearance.popupTheme(admin: true) : null,
-      focusColor: admin ? DropdownAppearance.hover : null,
+      popupMenuTheme: DropdownAppearance.popupTheme(admin: admin),
+      focusColor: DropdownAppearance.hover,
       fontFamily: 'packages/lenlab_shared/${admin ? 'Inter' : 'BeVietnamPro'}',
       scaffoldBackgroundColor: admin ? P2.admin : cream,
       textTheme: TextTheme(

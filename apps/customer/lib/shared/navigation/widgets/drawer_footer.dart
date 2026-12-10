@@ -121,7 +121,8 @@ class DrawerFooter extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton(
+              if (CustomerScope.of(context).repository is MockLenlabRepository)
+                TextButton(
                 onPressed: () => open('/policies'),
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF523A30),

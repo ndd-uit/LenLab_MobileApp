@@ -14,6 +14,7 @@ class CustomerDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
+    final live = store.repository is! MockLenlabRepository;
     final node = store.signedIn ? '2026:338' : '2026:413';
     void open(String route) {
       Navigator.pop(context);
@@ -23,6 +24,37 @@ class CustomerDrawer extends StatelessWidget {
         go(context, route);
       }
     }
+
+    final entries = [
+      if (live)
+        for (final (label, route, icon) in const [
+          ('Trang chủ', '/', Icons.home_outlined),
+          ('Sản phẩm', '/products', Icons.checkroom_outlined),
+          ('Về chúng tôi', '/about', Icons.eco_outlined),
+          ('Câu hỏi thường gặp', '/faq', Icons.help_outline),
+          ('Đơn hàng của tôi', '/orders', Icons.receipt_long_outlined),
+          ('Ví voucher', '/vouchers', Icons.confirmation_number_outlined),
+          ('Trợ lý LENLAB', '/chat', Icons.chat_bubble_outline),
+          ('Trung tâm hỗ trợ', '/live-support', Icons.headset_mic_outlined),
+        ])
+          DrawerEntry(
+            label: label,
+            icon: Icon(icon, size: 22, color: P2.brown),
+            onTap: () => open(route),
+          )
+      else
+        for (final item in drawerEntries)
+          DrawerEntry(
+            label: item.label,
+            icon: P2Asset.node(
+              node,
+              item.asset,
+              width: item.width,
+              height: item.height,
+            ),
+            onTap: () => open(item.route),
+          ),
+    ];
 
     return Drawer(
       width: (MediaQuery.sizeOf(context).width * .85).clamp(0, 390).toDouble(),
@@ -99,46 +131,10 @@ class CustomerDrawer extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                           child: Column(
                             children: [
-                              for (
-                                var index = 0;
-                                index < drawerEntries.length;
-                                index++
-                              ) ...[
+                              for (final (index, entry) in entries.indexed) ...[
                                 if (index > 0) const SizedBox(height: 8),
-                                DrawerEntry(
-                                  index: index,
-                                  open: open,
-                                  node: node,
-                                ),
+                                entry,
                               ],
-                              if (store.repository is! MockLenlabRepository)
-                                for (final item in <(String, String, IconData)>[
-                                  (
-                                    'Trợ lý LENLAB',
-                                    '/chat',
-                                    Icons.chat_bubble_outline,
-                                  ),
-                                  (
-                                    'Đặt theo mẫu',
-                                    '/custom-orders',
-                                    Icons.design_services_outlined,
-                                  ),
-                                  (
-                                    'Tính nguyên liệu',
-                                    '/material-estimate',
-                                    Icons.calculate_outlined,
-                                  ),
-                                  (
-                                    'Nhắn nhân viên',
-                                    '/live-support',
-                                    Icons.support_agent,
-                                  ),
-                                ])
-                                  ListTile(
-                                    leading: Icon(item.$3),
-                                    title: Text(item.$1),
-                                    onTap: () => open(item.$2),
-                                  ),
                             ],
                           ),
                         ),

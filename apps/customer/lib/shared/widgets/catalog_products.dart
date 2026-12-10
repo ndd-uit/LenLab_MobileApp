@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../app/customer_scope.dart';
+import 'customer_refresh.dart';
 
 /// Resolve references by exact ID only. Duplicate IDs are unavailable too.
 Product? purchasableProduct(List<Product> products, String id) {
@@ -21,14 +22,52 @@ class CatalogProducts extends StatefulWidget {
   final Widget Function(BuildContext, List<Product>) builder;
   final bool fullPage;
   @override
-  State<CatalogProducts> createState() => _CatalogProductsState();
+  CatalogProductsState createState() => CatalogProductsState();
 }
 
-class _CatalogProductsState extends State<CatalogProducts> {
+class CatalogProductsState extends State<CatalogProducts> {
   LenlabRepository? repository;
   Future<List<Product>>? request;
-  Widget placeholder(Widget content) =>
-      widget.fullPage ? Scaffold(body: SafeArea(child: content)) : content;
+  List<Product>? lastProducts;
+  Future<void> reload() async {
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final next = repository!
+        .products()
+        .then((value) {
+          if (!store.isCurrentSession(actor)) {
+            throw const RepositoryException(
+              'Phiên đã thay đổi. Vui lòng tải lại.',
+            );
+          }
+          return value;
+        })
+        .catchError((Object error) {
+          if (!store.isCurrentSession(actor) || lastProducts == null) {
+            throw error;
+          }
+          if (mounted) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Không thể tải lại sản phẩm. Đang giữ dữ liệu trước đó.',
+                ),
+              ),
+            );
+          }
+          return lastProducts!;
+        });
+    setState(() {
+      request = next;
+    });
+    await next;
+  }
+
+  Widget placeholder(Widget content) => widget.fullPage
+      ? Scaffold(
+          body: SafeArea(child: CustomerRefreshMessage(child: content)),
+        )
+      : content;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -49,7 +88,8 @@ class _CatalogProductsState extends State<CatalogProducts> {
       : FutureBuilder<List<Product>>(
           future: request,
           builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+            if (snapshot.connectionState != ConnectionState.done &&
+                !snapshot.hasData) {
               return placeholder(
                 const Center(child: CircularProgressIndicator()),
               );
@@ -66,6 +106,9 @@ class _CatalogProductsState extends State<CatalogProducts> {
                   ),
                 ),
               );
+            }
+            if (snapshot.connectionState == ConnectionState.done) {
+              lastProducts = snapshot.data;
             }
             return widget.builder(context, snapshot.data ?? const []);
           },

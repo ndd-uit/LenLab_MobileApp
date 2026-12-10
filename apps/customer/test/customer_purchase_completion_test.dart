@@ -10,6 +10,7 @@ import 'package:lenlab_customer/features/checkout/presentation/widgets/order_rev
 import 'package:lenlab_customer/features/orders/presentation/order_detail_page.dart';
 import 'package:lenlab_customer/features/orders/presentation/order_list_page.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_detail_actions.dart';
+import 'package:lenlab_customer/features/orders/presentation/widgets/order_action_button.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_detail_information.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_list_card.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -245,8 +246,8 @@ void main() {
       final nav = t.state<NavigatorState>(find.byType(Navigator));
       nav.pushNamed('/order-detail', arguments: s.orders.first.id);
       await t.pumpAndSettle();
-      final button = t.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Hỗ trợ'),
+      final button = t.widget<OrderActionButton>(
+        find.widgetWithText(OrderActionButton, 'Hỗ trợ'),
       );
       s.logout();
       await t.runAsync(

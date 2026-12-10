@@ -20,9 +20,12 @@ class ApiFaqSource implements FaqSource {
       return FaqItem(
         id: row['id'] as String,
         category: category,
-        group: category == FaqCategory.products
-            ? 'VỀ SẢN PHẨM'
-            : 'VẬN CHUYỂN & ĐƠN HÀNG',
+        group: switch (category) {
+          FaqCategory.products => 'VỀ SẢN PHẨM',
+          FaqCategory.orders => 'ĐƠN HÀNG',
+          FaqCategory.payments => 'THANH TOÁN',
+          FaqCategory.shipping => 'VẬN CHUYỂN',
+        },
         question: row['question'] as String,
         answer: row['answer'] as String,
       );

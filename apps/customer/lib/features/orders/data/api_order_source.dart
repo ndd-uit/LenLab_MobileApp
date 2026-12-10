@@ -105,6 +105,14 @@ class ApiOrders {
       discount: (data['discount'] as num?)?.round() ?? 0,
       note: data['note'] as String? ?? '',
       createdAt: DateTime.tryParse(data['created_at'] as String? ?? ''),
+      paymentExpiresAt: DateTime.tryParse(
+        data['payment_expires_at'] as String? ?? '',
+      ),
+      paymentServerTime: DateTime.tryParse(
+        data['server_time'] as String? ?? '',
+      ),
+      paymentReviewRequired: data['payment_review_required'] == true,
+      cancelReason: data['cancel_reason'] as String?,
     );
   }
 }

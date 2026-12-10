@@ -8,11 +8,67 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_app.dart';
 import 'package:lenlab_customer/features/vouchers/presentation/widgets/voucher_button.dart';
 import 'package:lenlab_customer/features/vouchers/presentation/widgets/voucher_card.dart';
+import 'package:lenlab_customer/features/vouchers/presentation/widgets/voucher_card_layout.dart';
+import 'package:lenlab_customer/features/vouchers/data/voucher_source.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import 'voucher_demo_wiring_test.dart' as wiring;
 
 void main() {
+  for (final status in WalletVoucherStatus.values) {
+    testWidgets(
+      'voucher action $status stays at the same right inset even on its own row',
+      (t) async {
+        await t.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        final voucher = WalletVoucher(
+          id: 'alignment',
+          kind: WalletVoucherKind.discount,
+          label: 'LEN50',
+          title: 'Giảm 50.000đ',
+          description: 'Đơn tối thiểu 300.000đ',
+          expiry: '31/12/2099',
+          status: status,
+        );
+        final layout = VoucherCardLayout.measure(
+          voucher,
+          328,
+          TextScaler.noScaling,
+          TextDirection.ltr,
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            theme: P2.theme(),
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: VoucherCard(
+                  voucher: voucher,
+                  onUse: () {},
+                  onCopy: () {},
+                  layout: layout,
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final card = t.getRect(find.byType(VoucherCard));
+        final button = t.getRect(find.byType(VoucherButton));
+        expect(
+          button.right,
+          closeTo(card.right - layout.horizontalPadding, .1),
+        );
+        if (status == WalletVoucherStatus.customerLimitReached)
+          expect(layout.stackFooter, isTrue);
+        expect(
+          t.widget<VoucherButton>(find.byType(VoucherButton)).onPressed,
+          status == WalletVoucherStatus.available ? isNotNull : isNull,
+        );
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final loader = FontLoader('packages/lenlab_shared/BeVietnamPro');

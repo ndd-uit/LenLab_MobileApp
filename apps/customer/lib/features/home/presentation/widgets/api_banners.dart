@@ -13,10 +13,10 @@ class ApiBanners extends StatefulWidget {
 
   final Future<List<dynamic>> Function()? loadBanners;
   @override
-  State<ApiBanners> createState() => _ApiBannersState();
+  ApiBannersState createState() => ApiBannersState();
 }
 
-class _ApiBannersState extends State<ApiBanners> {
+class ApiBannersState extends State<ApiBanners> {
   Future<List<dynamic>>? request;
   LenlabStore? previousStore;
   CustomerSessionStamp? session;
@@ -41,11 +41,23 @@ class _ApiBannersState extends State<ApiBanners> {
                   .then((result) => result as List<dynamic>));
   }
 
+  Future<void> reload() async {
+    final store = CustomerScope.of(context);
+    final next =
+        widget.loadBanners?.call() ??
+        (store.repository is MockLenlabRepository
+            ? Future<List<dynamic>>.value([])
+            : CustomerApi(store)
+                  .request('/content/banners', authenticated: false)
+                  .then((value) => value as List<dynamic>));
+    setState(() {
+      request = next;
+    });
+    await next;
+  }
+
   static String? _destination(Object? value) => switch (value) {
-    '/products' ||
-    '/custom-orders' ||
-    '/vouchers' ||
-    '/chat' => value as String,
+    '/products' || '/vouchers' || '/chat' => value as String,
     _ => null,
   };
 
@@ -77,13 +89,37 @@ class _ApiBannersState extends State<ApiBanners> {
           imageUrl: row['image'] as String,
           imageLabel: row['title'] as String?,
           link: _destination(row['link']),
+          showDefaultLink: false,
         );
       }
 
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 20.35, 16, 10.17),
-        child: banners.isEmpty
-            ? const HomeHero()
+        child:
+            request != null && snapshot.connectionState != ConnectionState.done
+            ? const AspectRatio(
+                aspectRatio: HomeHero.aspectRatio,
+                child: ColoredBox(
+                  color: P2.rose,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              )
+            : snapshot.hasError
+            ? EmptyPanel(
+                'Không thể tải banner',
+                action: P2Button(
+                  'Thử lại',
+                  onPressed: () => setState(() {
+                    request =
+                        widget.loadBanners?.call() ??
+                        CustomerApi(CustomerScope.of(context))
+                            .request('/content/banners', authenticated: false)
+                            .then((result) => result as List<dynamic>);
+                  }),
+                ),
+              )
+            : banners.isEmpty
+            ? (request == null ? const HomeHero() : const SizedBox.shrink())
             : banners.length == 1
             ? hero(0)
             : _BannerPager(

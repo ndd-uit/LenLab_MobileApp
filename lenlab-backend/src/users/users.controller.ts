@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Put, UseGuards } from '@nestjs/common';
+import { FavoritesService } from './favorites.service.js';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
@@ -10,7 +11,22 @@ import { UsersService } from './users.service.js';
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService, private readonly favorites: FavoritesService) {}
+
+  @Get('me/favorites')
+  listFavorites(@CurrentUser('id') userId: string) {
+    return this.favorites.list(userId);
+  }
+
+  @Put('me/favorites/:productId')
+  saveFavorite(@CurrentUser('id') userId: string, @Param('productId', new ParseUUIDPipe()) productId: string) {
+    return this.favorites.save(userId, productId);
+  }
+
+  @Delete('me/favorites/:productId')
+  removeFavorite(@CurrentUser('id') userId: string, @Param('productId', new ParseUUIDPipe()) productId: string) {
+    return this.favorites.remove(userId, productId);
+  }
 
   @Get('me')
   @ApiOperation({ summary: 'Xem thông tin hồ sơ của tài khoản đang đăng nhập' })

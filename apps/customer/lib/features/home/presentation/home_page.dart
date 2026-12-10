@@ -1,23 +1,36 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/customer_refresh.dart';
+
 import 'package:lenlab_customer/shared/navigation/customer_drawer.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../shared/widgets/catalog_products.dart';
 
+import '../../catalog/presentation/widgets/catalog_grid.dart';
+import '../../catalog/presentation/widgets/catalog_product_card.dart';
 import '../data/home_content.dart';
 import 'widgets/home_header.dart';
 import 'widgets/api_banners.dart';
 import 'widgets/home_categories.dart';
+import 'widgets/home_api_categories.dart';
 import 'widgets/home_section_heading.dart';
-import 'widgets/home_featured_card.dart';
+import 'widgets/home_featured_badge.dart';
 import 'widgets/home_campaign.dart';
 import 'widgets/home_footer.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key, this.copyrightYear});
   final int? copyrightYear;
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final bannerKey = GlobalKey<ApiBannersState>();
+  final categoriesKey = GlobalKey<HomeApiCategoriesState>();
+  final productsKey = GlobalKey<CatalogProductsState>();
   @override
   Widget build(BuildContext context) => Scaffold(
     drawer: const CustomerDrawer(),
@@ -25,9 +38,27 @@ class HomePage extends StatelessWidget {
     appBar: const HomeHeader(),
     body: SafeArea(
       top: false,
-      child: SingleChildScrollView(
-        key: const ValueKey('home-scroll'),
-        child: HomeContent(copyrightYear: copyrightYear),
+      child: CustomerRefresh(
+        onRefresh: () async {
+          await Future.wait([
+            if (bannerKey.currentState != null)
+              bannerKey.currentState!.reload(),
+            if (categoriesKey.currentState != null)
+              categoriesKey.currentState!.reload(),
+            if (productsKey.currentState != null)
+              productsKey.currentState!.reload(),
+          ]);
+        },
+        child: SingleChildScrollView(
+          key: const ValueKey('home-scroll'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: HomeContent(
+            bannerKey: bannerKey,
+            categoriesKey: categoriesKey,
+            productsKey: productsKey,
+            copyrightYear: widget.copyrightYear,
+          ),
+        ),
       ),
     ),
   );
@@ -35,48 +66,25 @@ class HomePage extends StatelessWidget {
 
 /// Home-only header; the catalog header is reviewed in its own task.
 class HomeContent extends StatelessWidget {
-  const HomeContent({super.key, this.copyrightYear});
+  const HomeContent({
+    super.key,
+    this.copyrightYear,
+    this.bannerKey,
+    this.categoriesKey,
+    this.productsKey,
+  });
+  final GlobalKey<ApiBannersState>? bannerKey;
+  final GlobalKey<HomeApiCategoriesState>? categoriesKey;
+  final GlobalKey<CatalogProductsState>? productsKey;
   final int? copyrightYear;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const ApiBanners(),
+      ApiBanners(key: bannerKey),
       CustomerScope.of(context).repository is MockLenlabRepository
           ? const HomeCategories()
-          : CatalogProducts(
-              builder: (context, products) => ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: {
-                    ...ScrollConfiguration.of(context).dragDevices,
-                    PointerDeviceKind.mouse,
-                  },
-                ),
-                child: SingleChildScrollView(
-                  key: const ValueKey('home-api-categories'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      for (final name
-                          in products
-                              .map((p) => p.category)
-                              .where((s) => s.isNotEmpty)
-                              .toSet())
-                        ActionChip(
-                          label: Text(name),
-                          onPressed: () => Navigator.pushNamed(
-                            context,
-                            '/products',
-                            arguments: name,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          : HomeApiCategories(key: categoriesKey),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
@@ -84,29 +92,37 @@ class HomeContent extends StatelessWidget {
             const HomeSectionHeading('Sản phẩm nổi bật', route: '/products'),
             const SizedBox(height: 4),
             CatalogProducts(
-              builder: (context, products) => LayoutBuilder(
-                builder: (context, available) => Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: [
-                    for (final item
-                        in CustomerScope.of(context).repository
-                                is MockLenlabRepository
-                            ? homeFeaturedItems
-                            : products
-                                  .take(4)
-                                  .map((p) => HomeFeaturedItem(p.id)))
-                      if (purchasableProduct(products, item.productId)
-                          case final product?)
-                        SizedBox(
-                          width: ((available.maxWidth - 16) / 2).clamp(
-                            0.0,
-                            double.infinity,
-                          ),
-                          child: HomeFeaturedCard(item: item, product: product),
-                        ),
-                  ],
-                ),
+              key: productsKey,
+              builder: (context, products) => CatalogGrid(
+                children: [
+                  for (final item
+                      in CustomerScope.of(context).repository
+                              is MockLenlabRepository
+                          ? homeFeaturedItems
+                          : products
+                                .where(
+                                  (product) =>
+                                      purchasableProduct(
+                                        products,
+                                        product.id,
+                                      ) !=
+                                      null,
+                                )
+                                .take(4)
+                                .map((p) => HomeFeaturedItem(p.id)))
+                    if (purchasableProduct(products, item.productId)
+                        case final product?)
+                      CatalogProductCard.featured(
+                        key: ValueKey('home-product-${product.id}'),
+                        product: product,
+                        badge: item.badge == null
+                            ? null
+                            : HomeFeaturedBadge(
+                                label: item.badge!,
+                                sale: item.sale,
+                              ),
+                      ),
+                ],
               ),
             ),
             if (CustomerScope.of(context).repository

@@ -20,9 +20,4 @@ TextStyle orderListType(
   height: height,
 );
 
-Color orderListStatusColor(OrderState state) => switch (state) {
-  OrderState.shipping => P2.green,
-  OrderState.cancelled => orderListRed,
-  OrderState.pending || OrderState.processing => P2.ink,
-  OrderState.delivered => P2.brown,
-};
+Color orderListStatusColor(OrderState state) => OrderStatusPalette.of(state).$2;

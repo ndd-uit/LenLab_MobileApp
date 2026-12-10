@@ -13,7 +13,11 @@ class CatalogGrid extends StatelessWidget {
         for (int i = 0; i < children.length; i += 2)
           Padding(
             padding: EdgeInsets.only(bottom: i + 2 < children.length ? 16 : 0),
-            child: _row(context, i, (constraints.maxWidth - 16) / 2),
+            child: _row(
+              context,
+              i,
+              ((constraints.maxWidth - 16) / 2).clamp(0.0, double.infinity),
+            ),
           ),
       ],
     ),
@@ -35,13 +39,14 @@ class CatalogGrid extends StatelessWidget {
       );
     }
     final cards = [first, if (second is CatalogProductCard) second];
-    double titleHeight = MediaQuery.textScalerOf(context).scale(40);
-    bool stackPrice = false;
+    double titleHeight = first.featured
+        ? 0
+        : MediaQuery.textScalerOf(context).scale(40);
     final reserveOldPrice = cards.any((card) => card.product.oldPrice != null);
     for (final card in cards) {
       final titleStyle = P2
           .serif(16, weight: FontWeight.w600)
-          .copyWith(height: 1.25, letterSpacing: 0);
+          .copyWith(height: card.featured ? 1.5 : 1.25, letterSpacing: 0);
       final titlePainter = TextPainter(
         text: TextSpan(text: card.product.name, style: titleStyle),
         textDirection: Directionality.of(context),
@@ -49,30 +54,22 @@ class CatalogGrid extends StatelessWidget {
       )..layout(maxWidth: width);
       if (titlePainter.height > titleHeight) titleHeight = titlePainter.height;
       titlePainter.dispose();
-      final pricePainter = TextPainter(
-        text: TextSpan(
-          text: money(card.product.price),
-          style: DefaultTextStyle.of(context).style.merge(
-            const TextStyle(
-              fontSize: 16,
-              height: 1.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-            ),
-          ),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      if (pricePainter.width + 48 > width) stackPrice = true;
-      pricePainter.dispose();
     }
-    Widget align(CatalogProductCard card) => CatalogProductCard(
-      product: card.product,
-      titleHeight: titleHeight,
-      reserveOldPrice: reserveOldPrice,
-      stackPrice: stackPrice,
-    );
+    Widget align(CatalogProductCard card) => card.featured
+        ? CatalogProductCard.featured(
+            key: card.key,
+            product: card.product,
+            badge: card.badge,
+            topRight: card.topRight,
+            titleHeight: titleHeight,
+          )
+        : CatalogProductCard(
+            key: card.key,
+            product: card.product,
+            titleHeight: titleHeight,
+            reserveOldPrice: reserveOldPrice,
+            topRight: card.topRight,
+          );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

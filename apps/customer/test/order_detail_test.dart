@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/features/orders/presentation/order_detail_page.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_list_card.dart';
+import 'package:lenlab_customer/features/orders/presentation/widgets/order_action_button.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_detail_information.dart';
 import 'package:lenlab_customer/features/orders/presentation/widgets/order_detail_status.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -17,6 +18,65 @@ Widget app(LenlabStore store, {String? id, Key? key}) => CustomerScope(
 );
 
 void main() {
+  for (final flat in [true, false]) {
+    testWidgets(
+      'recipient address ${flat ? 'API snapshot' : 'structured fields'} wraps without empty comma lines',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final address = flat
+            ? const Address(
+                name: 'Recipient',
+                phone: '0901234567',
+                street: 'Số 129, Yên Lãng, Hoằng Hóa, Thanh Hóa, , ',
+                ward: '',
+                district: '',
+                city: '',
+              )
+            : const Address(
+                name: 'Recipient',
+                phone: '0901234567',
+                street: 'Số 129',
+                ward: 'Yên Lãng',
+                district: 'Hoằng Hóa',
+                city: 'Thanh Hóa',
+              );
+        final order = Order(
+          id: 'address-ui',
+          lines: [],
+          address: address,
+          payment: PaymentState.confirmed,
+        );
+        final total = order.total;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: P2.theme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(1.5)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: OrderDetailInformation(order: order),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Recipient\n0901234567\nSố 129, Yên Lãng, Hoằng Hóa, Thanh Hóa',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining(',\n'), findsNothing);
+        expect(order.address.street, address.street);
+        expect(order.total, total);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   testWidgets(
     'review action disappears in order detail and order list after purchase review',
     (tester) async {
@@ -40,7 +100,8 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.text('Đánh giá'), findsNothing);
-      expect(find.widgetWithText(TextButton, 'Hỗ trợ'), findsOneWidget);
+      expect(find.widgetWithText(OrderActionButton, 'Hỗ trợ'), findsOneWidget);
+      expect(find.widgetWithText(OrderActionButton, 'Mua lại'), findsOneWidget);
       await tester.pumpWidget(
         CustomerScope(
           store: store,
@@ -249,7 +310,9 @@ void main() {
       order.note = 'Gói quà';
       store.changeQuantity(store.cart.first, 1);
       await tester.pumpAndSettle();
-      expect(find.text('Đã hủy'), findsNWidgets(3));
+      expect(find.text('Đã hủy'), findsOneWidget);
+      expect(find.text('Đã hủy đơn hàng'), findsOneWidget);
+      expect(find.text('Giao hàng'), findsNothing);
       final info = tester.widget<OrderDetailInformation>(
         find.byType(OrderDetailInformation),
       );

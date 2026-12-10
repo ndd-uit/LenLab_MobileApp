@@ -1,3 +1,4 @@
+import '../../../shared/widgets/customer_refresh.dart';
 import '../data/api_order_source.dart';
 import '../../../app/customer_session_gate.dart';
 
@@ -38,7 +39,13 @@ class _OrderListPageState extends State<_OrderListPageContent> {
     final store = CustomerScope.of(context);
     source ??=
         widget.source ??
-        (store.repository is MockLenlabRepository ? MockOrderListSource(store.repository, store.orders, session: store) : ApiOrderListSource(ApiOrders(store)));
+        (store.repository is MockLenlabRepository
+            ? MockOrderListSource(
+                store.repository,
+                store.orders,
+                session: store,
+              )
+            : ApiOrderListSource(ApiOrders(store)));
     request ??= loadOwned();
   }
 
@@ -63,7 +70,13 @@ class _OrderListPageState extends State<_OrderListPageContent> {
       final store = CustomerScope.of(context);
       source =
           widget.source ??
-          (store.repository is MockLenlabRepository ? MockOrderListSource(store.repository, store.orders, session: store) : ApiOrderListSource(ApiOrders(store)));
+          (store.repository is MockLenlabRepository
+              ? MockOrderListSource(
+                  store.repository,
+                  store.orders,
+                  session: store,
+                )
+              : ApiOrderListSource(ApiOrders(store)));
       request = loadOwned(state: selected);
     }
   }
@@ -112,42 +125,42 @@ class _OrderListPageState extends State<_OrderListPageContent> {
     appBar: OrderListHeader(
       height: MediaQuery.textScalerOf(context).scale(18) > 18 ? 80 : 65,
     ),
-    body: SafeArea(
-      top: false,
-      child: Column(
-        children: [
-          OrderListTabs(selected: selected, onSelect: select),
-          Expanded(
-            child: FutureBuilder<List<Order>>(
-              future: request,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return Center(
-                    child: Semantics(
-                      label: 'Đang tải danh sách đơn hàng',
-                      liveRegion: true,
-                      child: const CircularProgressIndicator(),
-                    ),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return _message(
-                    'Không thể tải danh sách đơn hàng',
-                    'Vui lòng thử lại.',
-                  );
-                }
-                final orders = snapshot.data ?? [];
-                if (orders.isEmpty) {
-                  return _message(
-                    selected == null
-                        ? 'Bạn chưa có đơn hàng nào'
-                        : 'Không có đơn hàng ở trạng thái này',
-                    'Các đơn hàng phù hợp sẽ xuất hiện tại đây.',
-                  );
-                }
-                return RefreshIndicator(
-                  onRefresh: reload,
-                  child: ListView.separated(
+    body: CustomerRefresh(
+      onRefresh: reload,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            OrderListTabs(selected: selected, onSelect: select),
+            Expanded(
+              child: FutureBuilder<List<Order>>(
+                future: request,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return Center(
+                      child: Semantics(
+                        label: 'Đang tải danh sách đơn hàng',
+                        liveRegion: true,
+                        child: const CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return _message(
+                      'Không thể tải danh sách đơn hàng',
+                      'Vui lòng thử lại.',
+                    );
+                  }
+                  final orders = snapshot.data ?? [];
+                  if (orders.isEmpty) {
+                    return _message(
+                      selected == null
+                          ? 'Bạn chưa có đơn hàng nào'
+                          : 'Không có đơn hàng ở trạng thái này',
+                      'Các đơn hàng phù hợp sẽ xuất hiện tại đây.',
+                    );
+                  }
+                  return ListView.separated(
                     key: const ValueKey('order-list'),
                     controller: scroll,
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -173,24 +186,21 @@ class _OrderListPageState extends State<_OrderListPageContent> {
                             order: orders[index],
                             onDetails: () => details(orders[index]),
                           ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
 
-  Widget _message(String title, String description) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: EmptyPanel(
-        title,
-        description: description,
-        action: P2Button('Thử lại', onPressed: reload),
-      ),
+  Widget _message(String title, String description) => CustomerRefreshMessage(
+    child: EmptyPanel(
+      title,
+      description: description,
+      action: P2Button('Thử lại', onPressed: reload),
     ),
   );
 }

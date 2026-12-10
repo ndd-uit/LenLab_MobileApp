@@ -188,14 +188,16 @@ void main() {
       await tester.pumpAndSettle();
       await choose(tester);
       (s.repository as MockLenlabRepository).failNext('saveProfile');
-      await tester.tap(find.text('Lưu').first);
+      await tester.ensureVisible(find.text('Lưu thay đổi'));
+      await tester.tap(find.text('Lưu thay đổi'));
       await settleImage(tester);
       expect(s.profile.avatarBytes, isNull);
       expect(
         tester.widget<ProfileAvatar>(find.byType(ProfileAvatar)).bytes,
         isNotNull,
       );
-      await tester.tap(find.text('Lưu').first);
+      await tester.ensureVisible(find.text('Lưu thay đổi'));
+      await tester.tap(find.text('Lưu thay đổi'));
       await settleImage(tester);
       expect(find.text('Edit'), findsOneWidget);
       expect(s.profile.avatarBytes, orderedEquals(png()));
@@ -258,7 +260,9 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Lưu').first)
+            .widget<ElevatedButton>(
+              find.widgetWithText(ElevatedButton, 'Lưu thay đổi'),
+            )
             .onPressed,
         isNull,
       );

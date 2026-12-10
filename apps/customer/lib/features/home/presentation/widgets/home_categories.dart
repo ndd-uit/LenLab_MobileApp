@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/navigation.dart';
@@ -8,9 +9,21 @@ import '../home_styles.dart';
 import '../../data/home_content.dart';
 
 class HomeCategories extends StatelessWidget {
-  const HomeCategories({super.key});
+  const HomeCategories({super.key, this.labels, this.icons = const {}});
+  final List<String>? labels;
+  final Map<String, String> icons;
+
+  String _categoryName(String label) => switch (label) {
+    'Đồ trang trí' => 'Decor',
+    'Thời trang len' => 'Thời trang',
+    _ => label,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final labels =
+        this.labels ?? homeCategories.map((item) => item.label).toList();
+    if (labels.isEmpty) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
     const labelStyle = TextStyle(
       fontFamily: homeFont,
@@ -22,9 +35,9 @@ class HomeCategories extends StatelessWidget {
     );
     final widths = <double>[];
     var rowHeight = 111.0;
-    for (final item in homeCategories) {
+    for (final label in labels) {
       final painter = TextPainter(
-        text: TextSpan(text: item.label, style: labelStyle),
+        text: TextSpan(text: label, style: labelStyle),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout();
@@ -49,58 +62,76 @@ class HomeCategories extends StatelessWidget {
         const SizedBox(height: 16),
         SizedBox(
           height: rowHeight,
-          child: ListView.separated(
-            key: const ValueKey('home-categories'),
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemCount: homeCategories.length,
-            itemBuilder: (context, index) {
-              final item = homeCategories[index];
-              return SizedBox(
-                width: widths[index],
-                child: InkWell(
-                  onTap: () => go(context, '/products', switch (item.label) {
-                    'Đồ trang trí' => 'Decor',
-                    'Thời trang len' => 'Thời trang',
-                    _ => item.label,
-                  }),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 80,
-                        height: 80,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: P2.cream,
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x40000000),
-                              offset: Offset(0, 4),
-                              blurRadius: 2,
-                            ),
-                          ],
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: {
+                ...ScrollConfiguration.of(context).dragDevices,
+                PointerDeviceKind.mouse,
+              },
+            ),
+            child: ListView.separated(
+              key: ValueKey(
+                this.labels == null ? 'home-categories' : 'home-api-categories',
+              ),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemCount: labels.length,
+              itemBuilder: (context, index) {
+                final label = labels[index];
+                final item = homeCategories.firstWhere(
+                  (item) =>
+                      _categoryName(item.label).toLowerCase() ==
+                      _categoryName(label).toLowerCase(),
+                  orElse: () => homeCategories.first,
+                );
+                return SizedBox(
+                  width: widths[index],
+                  child: InkWell(
+                    onTap: () => go(
+                      context,
+                      '/products',
+                      this.labels == null ? _categoryName(label) : label,
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 80,
+                          height: 80,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: P2.cream,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x40000000),
+                                offset: Offset(0, 4),
+                                blurRadius: 2,
+                              ),
+                            ],
+                          ),
+                          child: this.labels != null
+                              ? CategoryIcon(value: icons[label] ?? 'default')
+                              : P2Asset.node(
+                                  '2026:664',
+                                  item.icon,
+                                  width: item.width,
+                                  height: item.height,
+                                ),
                         ),
-                        child: P2Asset.node(
-                          '2026:664',
-                          item.icon,
-                          width: item.width,
-                          height: item.height,
+                        const SizedBox(height: 8),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: labelStyle,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        item.label,
-                        textAlign: TextAlign.center,
-                        style: labelStyle,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         const SizedBox(height: 2.65),

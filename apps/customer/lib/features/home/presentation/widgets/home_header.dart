@@ -68,7 +68,8 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
                 const Spacer(),
                 IconButton(
                   tooltip: 'Tìm kiếm sản phẩm',
-                  onPressed: () => go(context, '/products'),
+                  onPressed: () =>
+                      go(context, '/products', CatalogIntent.search),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
                     width: 44,

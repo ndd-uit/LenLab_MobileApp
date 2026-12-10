@@ -24,7 +24,9 @@ class _CustomOrdersPageState extends State<CustomOrdersPage> {
     request ??= api!.request('/custom-orders');
   }
 
-  void reload() => setState(() => request = api!.request('/custom-orders'));
+  void reload() => setState(() {
+    request = api!.request('/custom-orders');
+  });
   Future<void> create() async {
     final saved = await Navigator.push<bool>(
       context,

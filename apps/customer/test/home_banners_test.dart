@@ -34,7 +34,8 @@ void main() {
         ),
       ),
     );
-    expect(tester.widget<HomeHero>(find.byType(HomeHero)).imageUrl, isNull);
+    expect(find.byType(HomeHero), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     result.complete([
       {
         'title': 'Ảnh chính',
@@ -132,15 +133,16 @@ void main() {
     final frameBuilder = tester.widget<Image>(remote).frameBuilder!;
     const loaded = SizedBox();
     final fallback = frameBuilder(tester.element(remote), loaded, null, false);
-    expect(fallback, isA<P2Asset>());
+    expect(fallback, isA<ColoredBox>());
     expect(
       frameBuilder(tester.element(remote), loaded, 0, false),
       same(loaded),
     );
     expect(find.byType(PageView), findsNothing);
+    expect(find.text('Xem thêm'), findsNothing);
   });
 
-  testWidgets('an unavailable banner feed keeps the default home hero', (
+  testWidgets('an unavailable banner feed shows an error and allows retry', (
     tester,
   ) async {
     final store = LenlabStore();
@@ -160,7 +162,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<HomeHero>(find.byType(HomeHero)).imageUrl, isNull);
+    expect(find.byType(HomeHero), findsNothing);
+    expect(find.text('Không thể tải banner'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
     expect(find.byType(Card), findsNothing);
   });
 }

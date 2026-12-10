@@ -89,7 +89,7 @@ void main() {
     },
   );
   testWidgets(
-    'account settings opens password form without changing checkout',
+    'profile change password opens dedicated form without changing checkout',
     (tester) async {
       final store =
           LenlabStore(repository: MockLenlabRepository(latency: Duration.zero))
@@ -99,8 +99,9 @@ void main() {
         CustomerApp(store: store, initialRoute: '/profile'),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Cài đặt tài khoản'));
-      await tester.tap(find.text('Cài đặt tài khoản'));
+      expect(find.text('Cài đặt tài khoản'), findsNothing);
+      await tester.ensureVisible(find.text('Đổi mật khẩu'));
+      await tester.tap(find.text('Đổi mật khẩu'));
       await tester.pumpAndSettle();
       expect(find.text('Mật khẩu hiện tại'), findsOneWidget);
       expect(find.text('Mật khẩu mới'), findsOneWidget);

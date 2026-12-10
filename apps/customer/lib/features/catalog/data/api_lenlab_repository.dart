@@ -5,6 +5,13 @@ import 'package:http/http.dart' as http;
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 class ApiLenlabRepository implements LenlabRepository {
+  Future<List<dynamic>> categories() async {
+    final result = await _get('/products/categories');
+    if (result is! List)
+      throw const RepositoryException('Dữ liệu danh mục không hợp lệ.');
+    return result;
+  }
+
   ApiLenlabRepository({http.Client? client, String? baseUrl})
     : _client = client ?? http.Client(),
       _baseUrl =
@@ -49,7 +56,21 @@ class ApiLenlabRepository implements LenlabRepository {
     }
     return all.map((data) {
       final variants = (data['product_variants'] as List?) ?? [];
-      final images = (data['product_images'] as List?) ?? [];
+      final images = List<dynamic>.from(
+        (data['product_images'] as List?) ?? [],
+      );
+      images.sort((a, b) {
+        final primary = (b['is_primary'] == true ? 1 : 0).compareTo(
+          a['is_primary'] == true ? 1 : 0,
+        );
+        if (primary != 0) return primary;
+        final order = ((a['sort_order'] as num?) ?? 0).compareTo(
+          (b['sort_order'] as num?) ?? 0,
+        );
+        return order != 0
+            ? order
+            : '${a['id'] ?? ''}'.compareTo('${b['id'] ?? ''}');
+      });
       final category = data['categories'];
       final stock = variants.fold<int>(
         0,
@@ -66,6 +87,14 @@ class ApiLenlabRepository implements LenlabRepository {
       final standard = variants
           .where((variant) => variant['name'] == 'Tiêu chuẩn')
           .toList();
+      final availablePrices =
+          variants
+              .where((v) => (v['stock'] as num) > 0)
+              .map((v) => (v['price'] as num).round())
+              .toList()
+            ..sort();
+      final allPrices =
+          variants.map((v) => (v['price'] as num).round()).toList()..sort();
       return Product(
         id: data['id'] as String,
         name: data['name'] as String,
@@ -77,13 +106,21 @@ class ApiLenlabRepository implements LenlabRepository {
                 price: (v['price'] as num).round(),
                 stock: (v['stock'] as num).toInt(),
                 sku: v['sku'] as String? ?? '',
+                color: v['color'] as String?,
+                size: v['size'] as String?,
               ),
             )
             .toList(),
         images: images.map((i) => i['url'] as String).toList(),
-        price: (data['price'] as num).round(),
+        price:
+            availablePrices.firstOrNull ??
+            allPrices.firstOrNull ??
+            (data['price'] as num).round(),
         image: image == null ? '' : (image['url'] as String? ?? ''),
         category: category is Map ? category['name'] as String? ?? '' : '',
+        categoryIcon: category is Map
+            ? category['icon'] as String? ?? 'default'
+            : 'default',
         stock: stock,
         sku: standard.isEmpty ? '' : (standard.first['sku'] as String? ?? ''),
         detail: data['detail'] as String? ?? '',

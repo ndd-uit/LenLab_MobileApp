@@ -79,6 +79,7 @@ class VoucherCardLayout {
     final label = switch (voucher.status) {
       WalletVoucherStatus.expired => 'Hết hạn',
       WalletVoucherStatus.used => 'Đã dùng',
+      WalletVoucherStatus.customerLimitReached => 'Đã hết lượt của bạn',
       WalletVoucherStatus.available =>
         voucher.kind == WalletVoucherKind.cash ? 'Sao chép' : 'Dùng ngay',
     };

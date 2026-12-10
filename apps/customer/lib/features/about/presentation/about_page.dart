@@ -117,7 +117,7 @@ class _AboutPageState extends State<AboutPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AboutHero(),
+                AboutHero(illustrativeHistory: content.illustrativeHistory),
                 const SizedBox(height: 24),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -162,10 +162,12 @@ class _AboutPageState extends State<AboutPage> {
                   text: content.mission,
                   vision: false,
                 ),
-                const SizedBox(height: 32),
-                const _SectionTitle('Hành trình phát triển'),
-                const SizedBox(height: 24),
-                AboutTimeline(content: content),
+                if (content.milestones.isNotEmpty) ...[
+                  const SizedBox(height: 32),
+                  const _SectionTitle('Hành trình phát triển'),
+                  const SizedBox(height: 24),
+                  AboutTimeline(content: content),
+                ],
               ],
             ),
           );

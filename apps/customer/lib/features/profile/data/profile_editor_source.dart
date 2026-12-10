@@ -23,6 +23,11 @@ class ProfileDraft {
 
 String normalizedProfilePhone(String value) =>
     value.replaceAll(RegExp(r'\s+'), '');
+String? profilePhoneError(String? value) {
+  final normalized = normalizedProfilePhone(value ?? '');
+  return normalized.isEmpty ? null : phoneValidator(normalized);
+}
+
 DateTime? parseBirthday(String value) {
   final match = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$').firstMatch(value.trim());
   if (match == null) return null;
@@ -103,7 +108,7 @@ class MockProfileEditorSource implements ProfileEditorSource {
     final normalized = normalizedProfilePhone(phone);
     final error =
         requiredText(name) ??
-        phoneValidator(normalized) ??
+        profilePhoneError(normalized) ??
         birthdayError(birthday);
     if (error != null) throw RepositoryException(error);
     if (!['', 'Nam', 'Nữ', 'Khác'].contains(gender) &&

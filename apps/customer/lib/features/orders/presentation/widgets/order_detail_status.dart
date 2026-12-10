@@ -8,6 +8,79 @@ import '../order_detail_styles.dart';
 class OrderDetailStatus extends StatelessWidget {
   const OrderDetailStatus({super.key, required this.order});
   final Order order;
+  Color get statusColor => OrderStatusPalette.of(order.state).$2;
+
+  List<Widget> get timeline {
+    if (order.state == OrderState.cancelled) {
+      return [
+        _Step(
+          key: const ValueKey('order-step-0'),
+          title: 'Đơn hàng đã đặt',
+          detail: orderPlacedLabel(order.createdAt),
+          kind: 0,
+          state: _Stage.complete,
+        ),
+        _Step(
+          key: const ValueKey('order-step-cancelled'),
+          title: 'Đã hủy đơn hàng',
+          detail: 'Đơn hàng đã dừng xử lý',
+          kind: 3,
+          state: _Stage.cancelled,
+          last: true,
+        ),
+      ];
+    }
+    final completed = switch (order.state) {
+      OrderState.pending || OrderState.processing => 0,
+      OrderState.shipping => 1,
+      OrderState.delivered => 3,
+      OrderState.cancelled => -1,
+    };
+    final active = order.state == OrderState.delivered ? -1 : completed + 1;
+    final details = [
+      orderPlacedLabel(order.createdAt),
+      switch (order.state) {
+        OrderState.pending => 'Chờ shop xác nhận',
+        OrderState.processing => 'Shop đang chuẩn bị đơn hàng',
+        _ => 'Shop đã xác nhận đơn hàng',
+      },
+      switch (order.state) {
+        OrderState.delivered => 'Đã vận chuyển đến người nhận',
+        OrderState.shipping =>
+          order.deliveryEstimate == null
+              ? 'Đơn hàng đang được vận chuyển'
+              : 'Dự kiến: ${order.deliveryEstimate}',
+        _ =>
+          order.deliveryEstimate == null
+              ? 'Chưa có lịch giao hàng'
+              : 'Dự kiến: ${order.deliveryEstimate}',
+      },
+      order.state == OrderState.delivered
+          ? 'Đã giao thành công'
+          : 'Chờ giao hàng hoàn tất',
+    ];
+    return [
+      for (var index = 0; index < 4; index++)
+        _Step(
+          key: ValueKey('order-step-$index'),
+          title: const [
+            'Đơn hàng đã đặt',
+            'Xác nhận & chuẩn bị',
+            'Giao hàng',
+            'Hoàn tất',
+          ][index],
+          detail: details[index],
+          kind: index,
+          last: index == 3,
+          state: index <= completed
+              ? _Stage.complete
+              : index == active
+              ? _Stage.active
+              : _Stage.upcoming,
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => Container(
     decoration: orderDetailPanel(blur: 4),
@@ -67,9 +140,9 @@ class OrderDetailStatus extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: P2.cream.withValues(alpha: .4),
+                      color: OrderStatusPalette.of(order.state).$1,
                       border: Border.all(
-                        color: P2.cream.withValues(alpha: .45),
+                        color: statusColor.withValues(alpha: .2),
                       ),
                       borderRadius: BorderRadius.circular(99),
                       boxShadow: [
@@ -85,8 +158,8 @@ class OrderDetailStatus extends StatelessWidget {
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(
-                            color: P2.brown,
+                          decoration: BoxDecoration(
+                            color: statusColor,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -97,7 +170,7 @@ class OrderDetailStatus extends StatelessWidget {
                             style: orderDetailType(
                               12,
                               weight: FontWeight.w700,
-                              color: P2.brown,
+                              color: statusColor,
                               height: 16 / 12,
                             ),
                           ),
@@ -112,129 +185,163 @@ class OrderDetailStatus extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-          child: Column(
-            children: [
-              _Step(
-                title: 'Đơn hàng đã đặt',
-                detail: orderPlacedLabel(order.createdAt),
-                kind: 0,
-              ),
-              _Step(
-                title: orderLabel(order.state),
-                detail: switch (order.state) {
-                  OrderState.pending => 'Chờ shop xác nhận',
-                  OrderState.processing => 'Shop đang chuẩn bị đơn hàng',
-                  OrderState.shipping => 'Đơn hàng đang được vận chuyển',
-                  OrderState.delivered => 'Đơn hàng đã được giao',
-                  OrderState.cancelled => 'Đơn hàng đã hủy',
-                },
-                kind: 1,
-              ),
-              _Step(
-                title: 'Giao hàng',
-                detail: switch (order.state) {
-                  OrderState.cancelled => 'Đã hủy',
-                  OrderState.delivered => 'Đã giao',
-                  _ =>
-                    order.deliveryEstimate == null
-                        ? 'Chưa có lịch giao hàng'
-                        : 'Dự kiến: ${order.deliveryEstimate}',
-                },
-                kind: 2,
-              ),
-            ],
-          ),
+          child: Column(children: timeline),
         ),
       ],
     ),
   );
 }
 
+enum _Stage { complete, active, upcoming, cancelled }
+
 class _Step extends StatelessWidget {
-  const _Step({required this.title, required this.detail, required this.kind});
+  const _Step({
+    super.key,
+    required this.title,
+    required this.detail,
+    required this.kind,
+    required this.state,
+    this.last = false,
+  });
   final String title, detail;
   final int kind;
+  final _Stage state;
+  final bool last;
+  String get stateLabel => switch (state) {
+    _Stage.complete => 'Đã hoàn thành',
+    _Stage.active => 'Đang thực hiện',
+    _Stage.upcoming => 'Chưa thực hiện',
+    _Stage.cancelled => 'Đã hủy',
+  };
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final titleStyle = orderDetailType(
-        kind == 1 ? 16 : 14,
-        weight: kind == 1 ? FontWeight.w700 : FontWeight.w600,
-        color: kind == 0 ? P2.ink : orderDetailText,
-        height: 1,
-      );
-      final detailStyle = orderDetailType(
-        12,
-        color: kind == 0 ? P2.ink : orderDetailText,
-        height: 16 / 12,
-      );
-      double textHeight(String text, TextStyle style) => (TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout(maxWidth: math.max(1, constraints.maxWidth - 44))).height;
-      final rowHeight = math.max(
-        kind == 0
-            ? 60.0
-            : kind == 1
-            ? 66.0
-            : 40.0,
-        textHeight(title, titleStyle) +
-            6 +
-            textHeight(detail, detailStyle) +
-            (kind < 2 ? 24 : 0) +
-            (kind > 0 ? 4 : 0),
-      );
-      const iconSize = 32.0;
-      return SizedBox(
-        height: rowHeight,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 32,
-              child: Column(
-                children: [
-                  Container(
-                    width: iconSize,
-                    height: iconSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: kind == 0
-                          ? P2.checkoutButton
-                          : Colors.white.withValues(alpha: kind == 1 ? 1 : .85),
-                      shape: BoxShape.circle,
-                    ),
-                    child: P2Asset.node(
-                      orderDetailNode,
-                      'imgContainer${kind == 0 ? '' : kind}',
-                      width: kind == 0
-                          ? 10.867
-                          : kind == 1
-                          ? 16.667
-                          : 14.667,
-                      height: kind == 0
-                          ? 8.017
-                          : kind == 1
-                          ? 16.667
-                          : 10.667,
-                    ),
-                  ),
-                  if (kind < 2)
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    excludeSemantics: true,
+    label: '$title: $stateLabel. $detail',
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final complete = state == _Stage.complete;
+        final active = state == _Stage.active;
+        final cancelled = state == _Stage.cancelled;
+        final color = cancelled
+            ? orderDetailRed
+            : complete
+            ? orderDetailSuccess
+            : active
+            ? P2.ink
+            : orderDetailText.withValues(alpha: .65);
+        final titleStyle = orderDetailType(
+          14,
+          weight: active || cancelled ? FontWeight.w700 : FontWeight.w600,
+          color: color,
+          height: 1.3,
+        );
+        final detailStyle = orderDetailType(
+          12,
+          color: state == _Stage.upcoming
+              ? orderDetailText.withValues(alpha: .65)
+              : orderDetailText,
+          height: 16 / 12,
+        );
+        double textHeight(String text, TextStyle style) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout(maxWidth: math.max(1, constraints.maxWidth - 44));
+          final height = painter.height;
+          painter.dispose();
+          return height;
+        }
+
+        final rowHeight = math.max(
+          last ? 44.0 : 64.0,
+          textHeight(title, titleStyle) +
+              6 +
+              textHeight(detail, detailStyle) +
+              (last ? 0 : 20),
+        );
+        final assetKind = complete || kind == 0 || kind == 3 ? 0 : kind;
+        final iconColor = cancelled ? Colors.white : color;
+        return SizedBox(
+          height: rowHeight,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 32,
+                child: Column(
+                  children: [
                     Container(
-                      width: 2,
-                      height: math.max(0, rowHeight - iconSize),
-                      color: Colors.white.withValues(
-                        alpha: kind == 0 ? 1 : .85,
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: cancelled
+                            ? orderDetailRed
+                            : complete
+                            ? orderDetailSuccessSurface
+                            : active
+                            ? P2.checkoutButton
+                            : P2.cream.withValues(alpha: .65),
+                        shape: BoxShape.circle,
+                        border: complete || state == _Stage.upcoming
+                            ? Border.all(color: color.withValues(alpha: .3))
+                            : null,
                       ),
+                      child: cancelled
+                          ? const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            )
+                          : complete
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 22,
+                              color: orderDetailSuccess,
+                            )
+                          : state == _Stage.upcoming && kind == 3
+                          ? Icon(
+                              Icons.radio_button_unchecked,
+                              size: 16,
+                              color: color,
+                            )
+                          : ColorFiltered(
+                              colorFilter: ColorFilter.mode(
+                                iconColor,
+                                BlendMode.srcIn,
+                              ),
+                              child: P2Asset.node(
+                                orderDetailNode,
+                                'imgContainer${assetKind == 0 ? '' : assetKind}',
+                                width: assetKind == 0
+                                    ? 10.867
+                                    : assetKind == 1
+                                    ? 16.667
+                                    : 14.667,
+                                height: assetKind == 0
+                                    ? 8.017
+                                    : assetKind == 1
+                                    ? 16.667
+                                    : 10.667,
+                              ),
+                            ),
                     ),
-                ],
+                    if (!last)
+                      Container(
+                        width: 2,
+                        height: math.max(0, rowHeight - 32),
+                        color: complete
+                            ? orderDetailSuccess.withValues(alpha: .5)
+                            : P2.brown.withValues(alpha: .2),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(top: kind == 0 ? 0 : 4),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -244,10 +351,10 @@ class _Step extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-    },
+            ],
+          ),
+        );
+      },
+    ),
   );
 }

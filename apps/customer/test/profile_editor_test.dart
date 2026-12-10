@@ -8,6 +8,40 @@ import 'package:lenlab_customer/features/profile/presentation/profile_editor_pag
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets(
+    'profile saves without optional phone and has only the bottom save action',
+    (tester) async {
+      final store = LenlabStore(
+        repository: MockLenlabRepository(latency: Duration.zero),
+      )..signedIn = true;
+      addTearDown(store.dispose);
+      store.profile.phone = '';
+      await tester.pumpWidget(
+        CustomerApp(store: store, initialRoute: '/profile'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sửa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lưu'), findsNothing);
+      expect(find.text('Lưu thay đổi'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('profile-name')),
+        'Updated name',
+      );
+      await tester.ensureVisible(find.text('Lưu thay đổi'));
+      await tester.tap(find.text('Lưu thay đổi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileEditorPage), findsNothing);
+      expect(store.profile.name, 'Updated name');
+      expect(store.profile.phone, isEmpty);
+    },
+  );
+  test('profile phone is optional while a supplied phone must be valid', () {
+    expect(profilePhoneError(''), isNull);
+    expect(profilePhoneError('   '), isNull);
+    expect(profilePhoneError('0912 345 678'), isNull);
+    expect(profilePhoneError('123'), isNotNull);
+  });
   for (final width in [360.0, 390.0, 430.0]) {
     testWidgets(
       'profile editor $width retry keeps draft and successful save refreshes profile',
@@ -43,6 +77,11 @@ void main() {
           isTrue,
         );
         expect(find.byType(TextFormField), findsNWidgets(4));
+        expect(find.text('Đổi mật khẩu'), findsNothing);
+        expect(find.text('Mật khẩu hiện tại'), findsNothing);
+        expect(find.text('Mật khẩu mới'), findsNothing);
+        expect(find.text('Nhập lại mật khẩu mới'), findsNothing);
+        expect(find.text('Bảo mật'), findsNothing);
         await tester.enterText(
           find.byKey(const ValueKey('profile-name')),
           'Khách đã cập nhật',
@@ -51,11 +90,13 @@ void main() {
           find.byKey(const ValueKey('profile-phone')),
           '0912 345 678',
         );
-        await tester.tap(find.text('Lưu').first);
+        await tester.ensureVisible(find.text('Lưu thay đổi'));
+        await tester.tap(find.text('Lưu thay đổi'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Không thể kết nối'), findsOneWidget);
         expect(store.profile.name, oldName);
-        await tester.tap(find.text('Lưu').first);
+        await tester.ensureVisible(find.text('Lưu thay đổi'));
+        await tester.tap(find.text('Lưu thay đổi'));
         await tester.pump();
         await tester.binding.handlePopRoute();
         await tester.pump();
@@ -146,7 +187,8 @@ void main() {
         find.byKey(const ValueKey('profile-phone')),
         '123',
       );
-      await tester.tap(find.text('Lưu').first);
+      await tester.ensureVisible(find.text('Lưu thay đổi'));
+      await tester.tap(find.text('Lưu thay đổi'));
       await tester.pumpAndSettle();
       expect(find.text('Vui lòng nhập thông tin.'), findsOneWidget);
       expect(store.profile.name, 'Nguyễn Văn A');

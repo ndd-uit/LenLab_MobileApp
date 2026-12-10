@@ -43,7 +43,6 @@ class HomeFooter extends StatelessWidget {
                 links: [
                   ('Về chúng tôi', () => go(context, '/about')),
                   ('Sản phẩm', () => go(context, '/products')),
-                  ('Liên hệ', () => go(context, '/chat')),
                 ],
               ),
             ),
@@ -52,9 +51,9 @@ class HomeFooter extends StatelessWidget {
               child: _FooterLinks(
                 title: 'HỖ TRỢ',
                 links: [
-                  ('Chính sách đổi trả', () => go(context, '/policies')),
+                  ('Câu hỏi thường gặp', () => go(context, '/faq')),
                   ('Hướng dẫn chọn size', () => go(context, '/size-guide')),
-                  ('Bảo mật thông tin', () => go(context, '/policies')),
+                  ('Liên hệ', () => go(context, '/live-support')),
                 ],
               ),
             ),

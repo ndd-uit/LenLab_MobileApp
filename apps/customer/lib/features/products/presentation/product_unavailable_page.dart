@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/customer_refresh.dart';
+
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/navigation.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
@@ -19,17 +22,14 @@ class ProductUnavailablePage extends StatelessWidget {
       title: const Text('Chi tiết sản phẩm'),
     ),
     body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: EmptyPanel(
-            'Không tìm thấy sản phẩm',
-            description:
-                'Thông tin sản phẩm không hợp lệ hoặc chưa được cung cấp.',
-            action: P2Button(
-              'Xem sản phẩm',
-              onPressed: () => go(context, '/products'),
-            ),
+      child: CustomerRefreshMessage(
+        child: EmptyPanel(
+          'Không tìm thấy sản phẩm',
+          description:
+              'Thông tin sản phẩm không hợp lệ hoặc chưa được cung cấp.',
+          action: P2Button(
+            'Xem sản phẩm',
+            onPressed: () => go(context, '/products'),
           ),
         ),
       ),

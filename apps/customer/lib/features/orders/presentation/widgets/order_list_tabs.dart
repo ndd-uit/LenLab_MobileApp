@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/customer_filter_colors.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../order_list_styles.dart';
@@ -37,11 +38,7 @@ class OrderListTabs extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: selected == tab.$2
-                          ? P2.rose
-                          : tab.$2 == OrderState.cancelled
-                          ? const Color(0xFF2C2219)
-                          : P2.categoryButton,
+                      color: CustomerFilterColors.background(selected == tab.$2),
                       borderRadius: BorderRadius.circular(99),
                       boxShadow: [
                         BoxShadow(
@@ -62,9 +59,7 @@ class OrderListTabs extends StatelessWidget {
                         tab.$1,
                         style: orderListType(
                           14,
-                          color: selected == tab.$2
-                              ? orderListText
-                              : Colors.white,
+                          color: CustomerFilterColors.foreground(selected == tab.$2),
                           weight: selected == tab.$2
                               ? FontWeight.w600
                               : FontWeight.w500,

@@ -13,33 +13,63 @@ class CatalogProductCard extends StatelessWidget {
     required this.product,
     this.titleHeight,
     this.reserveOldPrice = false,
-    this.stackPrice,
-  });
+    this.topRight,
+  }) : featured = false,
+       badge = null;
+
+  const CatalogProductCard.featured({
+    super.key,
+    required this.product,
+    this.badge,
+    this.titleHeight,
+    this.topRight,
+  }) : featured = true,
+       reserveOldPrice = false;
+
   final Product product;
+  final bool featured;
   final double? titleHeight;
   final bool reserveOldPrice;
-  final bool? stackPrice;
+  final Widget? badge;
+  final Widget? topRight;
+  String get displayPrice {
+    final prices = product.variants
+        .where((v) => v.stock > 0)
+        .map((v) => v.price)
+        .toSet();
+    final amount = featured
+        ? money(product.price).replaceAll('đ', '₫')
+        : money(product.price);
+    return prices.length > 1 ? 'Từ $amount' : amount;
+  }
+
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: () => go(context, '/product', product),
+    borderRadius: BorderRadius.circular(featured ? 16 : 32),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AspectRatio(
-          aspectRatio: 4 / 5,
+          aspectRatio: featured ? 3 / 4 : 4 / 5,
           child: Stack(
             fit: StackFit.expand,
             children: [
               P2Asset(
                 product.image,
-                radius: 32,
+                radius: featured ? 16 : 32,
                 label: product.name,
                 thumbnail: true,
               ),
-              if (CustomerScope.of(context)
-                  .reviewsFor(product.id)
-                  .reviews
-                  .isNotEmpty)
+              if (badge case final badge?)
+                Positioned(left: 12, top: 12, child: badge),
+              if (topRight case final action?)
+                Positioned(right: 4, top: 4, child: action),
+              if (!featured &&
+                  CustomerScope.of(context)
+                      .reviewsFor(product.id)
+                      .reviews
+                      .isNotEmpty)
                 Positioned(
                   left: 8,
                   bottom: 8,
@@ -88,21 +118,22 @@ class CatalogProductCard extends StatelessWidget {
         ConstrainedBox(
           constraints: BoxConstraints(
             minHeight:
-                titleHeight ?? MediaQuery.textScalerOf(context).scale(40),
+                titleHeight ??
+                (featured ? 0 : MediaQuery.textScalerOf(context).scale(40)),
           ),
           child: Text(
             product.name,
             style: P2
                 .serif(
                   16,
-                  color: const Color(0xFF9B4B3E),
+                  color: featured ? P2.brown : const Color(0xFF9B4B3E),
                   weight: FontWeight.w600,
                 )
-                .copyWith(height: 1.25, letterSpacing: 0),
+                .copyWith(height: featured ? 1.5 : 1.25, letterSpacing: 0),
           ),
         ),
         const SizedBox(height: 4),
-        if (product.oldPrice != null || reserveOldPrice)
+        if (!featured && (product.oldPrice != null || reserveOldPrice))
           Text(
             product.oldPrice == null ? ' ' : money(product.oldPrice!),
             style: const TextStyle(
@@ -111,67 +142,15 @@ class CatalogProductCard extends StatelessWidget {
               decoration: TextDecoration.lineThrough,
             ),
           ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final priceStyle = const TextStyle(
-              color: P2.ink,
-              fontSize: 16,
-              height: 1.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
-            );
-            final painter = TextPainter(
-              text: TextSpan(
-                text: money(product.price),
-                style: DefaultTextStyle.of(context).style.merge(priceStyle),
-              ),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-            )..layout();
-            final fits = painter.width + 48 <= constraints.maxWidth;
-            painter.dispose();
-            final children = <Widget>[
-              Text(
-                money(product.price),
-                style: const TextStyle(
-                  color: P2.ink,
-                  fontSize: 16,
-                  height: 1.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0,
-                ),
-              ),
-              IconButton.filled(
-                tooltip: 'Chọn biến thể ${product.name}',
-                onPressed: () => go(context, '/product', product),
-                style: IconButton.styleFrom(
-                  backgroundColor: P2.productCardButton,
-                  fixedSize: const Size(44, 44),
-                ),
-                icon: P2Asset.node(
-                  catalogNode,
-                  'imgContainer7',
-                  width: 10.5,
-                  height: 10.5,
-                ),
-              ),
-            ];
-            return !(stackPrice ?? !fits)
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: children,
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      children.first,
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: children.last,
-                      ),
-                    ],
-                  );
-          },
+        Text(
+          displayPrice,
+          style: TextStyle(
+            color: P2.ink,
+            fontSize: featured ? 14 : 16,
+            height: featured ? 20 / 14 : 1.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0,
+          ),
         ),
       ],
     ),

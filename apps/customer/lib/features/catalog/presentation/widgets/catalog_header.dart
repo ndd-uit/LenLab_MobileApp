@@ -7,13 +7,8 @@ import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 import '../catalog_styles.dart';
 
 class CatalogHeader extends StatelessWidget implements PreferredSizeWidget {
-  const CatalogHeader({
-    super.key,
-    required this.controller,
-    required this.onChanged,
-  });
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
+  const CatalogHeader({super.key, required this.onSearch});
+  final VoidCallback onSearch;
   @override
   Size get preferredSize => const Size.fromHeight(67);
   @override
@@ -44,48 +39,26 @@ class CatalogHeader extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ),
-              HeaderHomeLink(
-                child: Text(
-                  'LENLAB',
-                  style: P2
-                      .serif(20, color: P2.ink, weight: FontWeight.w800)
-                      .copyWith(letterSpacing: 0),
+              Expanded(
+                child: HeaderHomeLink(
+                  child: Text(
+                    'LENLAB',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: P2
+                        .serif(20, color: P2.ink, weight: FontWeight.w800)
+                        .copyWith(letterSpacing: 0),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  onChanged: onChanged,
-                  style: const TextStyle(fontSize: 14, letterSpacing: 0),
-                  decoration: InputDecoration(
-                    hintText: 'Tìm kiếm',
-                    isDense: true,
-                    filled: true,
-                    fillColor: P2.cream,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 10,
-                    ),
-                    prefixIconConstraints: const BoxConstraints(minWidth: 32),
-                    prefixIcon: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: P2Asset.node(
-                        catalogNode,
-                        'imgContainer1',
-                        width: 15,
-                        height: 15,
-                      ),
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(99),
-                      borderSide: const BorderSide(color: P2.brown),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(99),
-                      borderSide: const BorderSide(color: P2.brown),
-                    ),
-                  ),
+              IconButton(
+                tooltip: 'Tìm kiếm sản phẩm',
+                onPressed: onSearch,
+                icon: P2Asset.node(
+                  catalogNode,
+                  'imgContainer1',
+                  width: 18,
+                  height: 18,
                 ),
               ),
               IconButton(

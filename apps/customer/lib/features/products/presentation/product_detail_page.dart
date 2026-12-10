@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
+import '../../favorites/presentation/favorite_button.dart';
+
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/app/navigation.dart';
-import 'package:lenlab_customer/app/auth_return_intent.dart';
 import 'package:lenlab_customer/shared/widgets/header_widgets.dart';
 
 import 'detail_styles.dart';
@@ -28,10 +30,32 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   bool choosingVariant = false;
   bool reviewsLoaded = false;
   int imageIndex = 0;
+  ProductVariant? selectedApiVariant;
+  @override
+  void didUpdateWidget(covariant ProductDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final selected = selectedApiVariant;
+    if (selected != null) {
+      selectedApiVariant =
+          widget.product.variants
+              .where((v) => v.name == selected.name && v.stock > 0)
+              .firstOrNull ??
+          widget.product.variants.where((v) => v.stock > 0).firstOrNull;
+      final stock = selectedApiVariant?.stock ?? 1;
+      quantity = quantity.clamp(1, stock > 0 ? stock : 1);
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
+    if (store.repository is! MockLenlabRepository &&
+        selectedApiVariant == null) {
+      selectedApiVariant = widget.product.variants
+          .where((v) => v.stock > 0)
+          .firstOrNull;
+    }
     if (!reviewsLoaded && store.repository is! MockLenlabRepository) {
       reviewsLoaded = true;
       ApiReviewSource(store)
@@ -47,64 +71,40 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     if (choosingVariant) return;
     final store = CustomerScope.of(context);
     final actor = store.captureSession();
-    final variants = widget.product.variants.where((v) => v.stock > 0).toList();
-    if (variants.isEmpty) {
-      toast(context, 'Sản phẩm hiện hết hàng.');
+    final selected = selectedApiVariant;
+    if (selected == null || selected.stock <= 0) {
+      toast(context, 'Vui lòng chọn phân loại còn hàng.');
       return;
     }
-    choosingVariant = true;
+    setState(() => choosingVariant = true);
     try {
-      ProductVariant? selected = variants.first;
-      if (variants.length > 1) {
-        selected = await showModalBottomSheet<ProductVariant>(
-          context: context,
-          isScrollControlled: true,
-          builder: (context) => SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    'Chọn biến thể',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                for (final variant in variants)
-                  ListTile(
-                    title: Text(variant.name),
-                    subtitle: Text(
-                      '${money(variant.price)} · Còn ${variant.stock}',
-                    ),
-                    onTap: () => Navigator.pop(context, variant),
-                  ),
-              ],
-            ),
-          ),
-        );
-      }
-      if (selected == null || !mounted || !store.isCurrentSession(actor))
-        return;
+      if (!store.isCurrentSession(actor)) return;
       final existing = store.cart
           .where(
             (line) =>
                 line.product.id == widget.product.id &&
-                line.variant == selected!.name,
+                line.variant == selected.name,
           )
           .fold(0, (sum, line) => sum + line.quantity);
       if (quantity + existing > selected.stock)
-        throw const RepositoryException('Số lượng vượt tồn kho của biến thể.');
-      final product = Product.snapshot(widget.product)..price = selected.price;
+        throw const RepositoryException(
+          'Số lượng vượt quá số sản phẩm còn lại.',
+        );
+      final product = Product.snapshot(widget.product)
+        ..price = selected.price
+        ..stock = selected.stock;
       if (store.signedIn) {
         await ApiCart.of(store).add(product, quantity, selected.name);
       } else {
         store.addToCart(product, quantity, selected.name);
       }
-      if (mounted) toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
+      if (mounted && store.isCurrentSession(actor))
+        toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
     } catch (e) {
-      if (mounted) toast(context, e.toString());
+      if (mounted && store.isCurrentSession(actor))
+        toast(context, e.toString());
     } finally {
-      choosingVariant = false;
+      if (mounted) setState(() => choosingVariant = false);
     }
   }
 
@@ -196,14 +196,24 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
     final p = widget.product;
+    final apiMode = store.repository is! MockLenlabRepository;
+    final stock = apiMode ? selectedApiVariant?.stock ?? 0 : p.stock;
     final reviews = store.reviewsFor(p.id);
     return Scaffold(
-      backgroundColor: P2.rose,
+      backgroundColor: P2.cream,
       bottomNavigationBar: DetailActionBar(
         quantity: quantity,
-        onMinus: quantity > 1 ? () => setState(() => quantity--) : null,
-        onPlus: quantity < p.stock ? () => setState(() => quantity++) : null,
-        onAdd: p.stock > 0 ? (p.id == 'merino' ? chooseVariant : add) : null,
+        loading: apiMode && choosingVariant,
+        soldOut: stock <= 0,
+        onMinus: !choosingVariant && quantity > 1
+            ? () => setState(() => quantity--)
+            : null,
+        onPlus: !choosingVariant && quantity < stock
+            ? () => setState(() => quantity++)
+            : null,
+        onAdd: !choosingVariant && stock > 0
+            ? (!apiMode && p.id == 'merino' ? chooseVariant : add)
+            : null,
       ),
       body: Stack(
         children: [
@@ -276,7 +286,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     key: const ValueKey('merino-sheet'),
                     padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
                     decoration: const BoxDecoration(
-                      color: P2.rose,
+                      color: P2.cream,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(32),
                       ),
@@ -353,7 +363,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              money(p.price).replaceAll('đ', '₫'),
+                              money(
+                                apiMode
+                                    ? selectedApiVariant?.price ?? p.price
+                                    : p.price,
+                              ).replaceAll('đ', '₫'),
                               style: const TextStyle(
                                 fontSize: 24,
                                 height: 32 / 24,
@@ -390,7 +404,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         const SizedBox(height: 24),
                         const Divider(color: Color(0x0DFFFFFF), height: 1),
                         const SizedBox(height: 24),
-                        if (p.id == 'merino') ...[
+                        if (!apiMode && p.id == 'merino') ...[
                           Text(
                             'Màu sắc',
                             style: detailSerif(14, color: Colors.black),
@@ -506,7 +520,51 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             ],
                           ),
                         ],
-                        if (p.id != 'merino' && p.detail.isNotEmpty)
+                        if (apiMode) ...[
+                          Text(
+                            'Chọn phân loại',
+                            style: detailSerif(14, color: Colors.black),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              for (final variant in p.variants)
+                                ChoiceChip(
+                                  label: Text(variant.name),
+                                  selected: identical(
+                                    selectedApiVariant,
+                                    variant,
+                                  ),
+                                  selectedColor: detailOrange,
+                                  onSelected:
+                                      choosingVariant || variant.stock <= 0
+                                      ? null
+                                      : (_) => setState(() {
+                                          selectedApiVariant = variant;
+                                          quantity = quantity.clamp(
+                                            1,
+                                            variant.stock,
+                                          );
+                                        }),
+                                ),
+                            ],
+                          ),
+                          if (selectedApiVariant case final variant?) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              [
+                                if (variant.color?.isNotEmpty ?? false)
+                                  'Màu: ${variant.color}',
+                                if (variant.size?.isNotEmpty ?? false)
+                                  'Kích thước: ${variant.size}',
+                                'Còn ${variant.stock} sản phẩm',
+                              ].join(' · '),
+                            ),
+                          ],
+                        ],
+                        if (!apiMode && p.id != 'merino' && p.detail.isNotEmpty)
                           Text(p.detail, style: detailSerif(14)),
                         const SizedBox(height: 32),
                         const Text(
@@ -554,17 +612,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         const SizedBox(height: 24),
                         DetailReviews(product: p),
                         const SizedBox(height: 32),
-                        const Text(
-                          'Có thể bạn cũng thích',
-                          style: TextStyle(
-                            fontSize: 18,
-                            height: 28 / 18,
-                            color: Colors.black,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const DetailRelated(),
+                        DetailRelated(productId: p.id),
                       ],
                     ),
                   ),
@@ -580,24 +628,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 children: [
                   const HeaderBackButton(round: true),
                   const Spacer(),
-                  DetailOverlayButton(
-                    label: 'Yêu thích',
-                    asset: 'imgContainer1',
-                    width: 20,
-                    height: 18.35,
-                    selected: store.favorites.contains(p.id),
-                    onPressed: () {
-                      if (!store.signedIn) {
-                        go(
-                          context,
-                          '/login',
-                          AuthReturnIntent.forRoute(store, '/product', p.id),
-                        );
-                        return;
-                      }
-                      store.toggleFavorite(p.id);
-                    },
-                  ),
+                  FavoriteButton(productId: p.id),
                   const SizedBox(width: 8),
                   DetailOverlayButton(
                     label: 'Giỏ hàng',

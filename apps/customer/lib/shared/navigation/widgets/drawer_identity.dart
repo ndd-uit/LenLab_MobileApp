@@ -66,9 +66,11 @@ class DrawerIdentity extends StatelessWidget {
                         color: Color(0xFF251D13),
                       ),
                     ),
-                    const Text(
-                      'Khách hàng thân thiết',
-                      style: TextStyle(
+                    Text(
+                      store.repository is MockLenlabRepository
+                          ? 'Khách hàng thân thiết'
+                          : 'Xem hồ sơ',
+                      style: const TextStyle(
                         fontSize: 14,
                         height: 20 / 14,
                         fontWeight: FontWeight.w500,

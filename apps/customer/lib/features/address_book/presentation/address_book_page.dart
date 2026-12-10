@@ -1,3 +1,4 @@
+import '../../../shared/widgets/customer_refresh.dart';
 import '../../../app/session_bound_overlay.dart';
 import '../../../app/customer_session_gate.dart';
 
@@ -150,6 +151,20 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
     perform(() => actions.setDefault(address), 'Đã đổi địa chỉ mặc định.');
   }
 
+  Future<void> refreshData() async {
+    if (locked) return;
+    final next = customerReload(context, () => source!.load());
+    setState(() {
+      busy = true;
+      request = next;
+    });
+    try {
+      await next;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final signedIn = CustomerScope.of(context).signedIn;
@@ -170,95 +185,99 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
             title: const Text('Sổ địa chỉ'),
             actions: const [SizedBox(width: 72)],
           ),
-          body: SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                if (signedIn && busy)
-                  const LinearProgressIndicator(
-                    semanticsLabel: 'Đang cập nhật sổ địa chỉ',
-                  ),
-                if (signedIn && actionError != null)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Text(
-                          actionError!,
-                          style: const TextStyle(color: Color(0xFF7A2929)),
-                        ),
-                        TextButton(
-                          onPressed: retryAction,
-                          child: const Text('Thử lại'),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              actionError = null;
-                              retryAction = null;
-                            });
-                            retry();
-                          },
-                          child: const Text('Tải lại sổ địa chỉ'),
-                        ),
-                      ],
+          body: CustomerRefresh(
+            onRefresh: refreshData,
+            enabled: signedIn && !locked,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  if (signedIn && busy)
+                    const LinearProgressIndicator(
+                      semanticsLabel: 'Đang cập nhật sổ địa chỉ',
                     ),
-                  ),
-                Expanded(
-                  child: !signedIn
-                      ? _message(
-                          'Bạn chưa đăng nhập',
-                          P2Button(
-                            'Đăng nhập',
-                            onPressed: () => go(context, '/login'),
+                  if (signedIn && actionError != null)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Text(
+                            actionError!,
+                            style: const TextStyle(color: Color(0xFF7A2929)),
                           ),
-                        )
-                      : FutureBuilder<List<Address>>(
-                          future: request,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState !=
-                                ConnectionState.done) {
-                              return const Center(
-                                child: CircularProgressIndicator(
-                                  semanticsLabel: 'Đang tải sổ địa chỉ',
+                          TextButton(
+                            onPressed: retryAction,
+                            child: const Text('Thử lại'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                actionError = null;
+                                retryAction = null;
+                              });
+                              retry();
+                            },
+                            child: const Text('Tải lại sổ địa chỉ'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: !signedIn
+                        ? _message(
+                            'Bạn chưa đăng nhập',
+                            P2Button(
+                              'Đăng nhập',
+                              onPressed: () => go(context, '/login'),
+                            ),
+                          )
+                        : FutureBuilder<List<Address>>(
+                            future: request,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState !=
+                                  ConnectionState.done) {
+                                return const Center(
+                                  child: CircularProgressIndicator(
+                                    semanticsLabel: 'Đang tải sổ địa chỉ',
+                                  ),
+                                );
+                              }
+                              if (snapshot.hasError) {
+                                return _message(
+                                  'Không thể tải sổ địa chỉ',
+                                  P2Button('Thử lại', onPressed: retry),
+                                );
+                              }
+                              final addresses = snapshot.data ?? [];
+                              if (addresses.isEmpty) {
+                                return _message(
+                                  'Bạn chưa có địa chỉ đã lưu',
+                                  P2Button('Tải lại', onPressed: retry),
+                                );
+                              }
+                              return ListView.separated(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: addresses.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 16),
+                                itemBuilder: (_, index) => AddressBookCard(
+                                  address: addresses[index],
+                                  onEdit: () => edit(addresses[index]),
+                                  onDelete: locked
+                                      ? null
+                                      : () => remove(addresses[index]),
+                                  onSetDefault:
+                                      locked || addresses[index].isDefault
+                                      ? null
+                                      : () => setDefault(addresses[index]),
+                                  alternateDeleteIcon: index.isEven,
                                 ),
                               );
-                            }
-                            if (snapshot.hasError) {
-                              return _message(
-                                'Không thể tải sổ địa chỉ',
-                                P2Button('Thử lại', onPressed: retry),
-                              );
-                            }
-                            final addresses = snapshot.data ?? [];
-                            if (addresses.isEmpty) {
-                              return _message(
-                                'Bạn chưa có địa chỉ đã lưu',
-                                P2Button('Tải lại', onPressed: retry),
-                              );
-                            }
-                            return ListView.separated(
-                              padding: const EdgeInsets.all(16),
-                              itemCount: addresses.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 16),
-                              itemBuilder: (_, index) => AddressBookCard(
-                                address: addresses[index],
-                                onEdit: () => edit(addresses[index]),
-                                onDelete: locked
-                                    ? null
-                                    : () => remove(addresses[index]),
-                                onSetDefault:
-                                    locked || addresses[index].isDefault
-                                    ? null
-                                    : () => setDefault(addresses[index]),
-                                alternateDeleteIcon: index.isEven,
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
           bottomNavigationBar: !signedIn
@@ -316,10 +335,6 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
     );
   }
 
-  Widget _message(String title, Widget action) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: EmptyPanel(title, action: action),
-    ),
-  );
+  Widget _message(String title, Widget action) =>
+      CustomerRefreshMessage(child: EmptyPanel(title, action: action));
 }

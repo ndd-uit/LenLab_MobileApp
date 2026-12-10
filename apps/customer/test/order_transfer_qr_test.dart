@@ -30,6 +30,10 @@ class _Auth implements CustomerAuthSource {
 }
 
 void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
   const code = 'WOOL-01234567-89ab-cdef-0123-456789abcdef';
   const qr = {
     'qrUrl': 'https://vietqr.app/img?amount=30000',
@@ -73,8 +77,8 @@ void main() {
     'order_items': [],
   };
 
-  http.Response response(Object body) => http.Response(
-    jsonEncode(body),
+  http.Response response(Object body) => http.Response.bytes(
+    utf8.encode(jsonEncode(body)),
     200,
     headers: {'Content-Type': 'application/json; charset=utf-8'},
   );
@@ -144,7 +148,7 @@ void main() {
     expect(find.text('Mở mã QR'), findsOneWidget);
     expect(qrLoads, 1);
     method = 'cod';
-    await tester.tap(find.text('Kiểm tra thanh toán'));
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('Mở mã QR'), findsNothing);
     expect(qrLoads, 1);
@@ -182,5 +186,158 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BankTransferPaymentDialog), findsNothing);
     expect(find.text('Mở mã QR'), findsNothing);
+  });
+
+  testWidgets('expiry removes QR and surfaces a late-payment support notice', (
+    tester,
+  ) async {
+    final store = LenlabStore(
+      repository: ApiLenlabRepository(),
+      authSource: _Auth(),
+    );
+    addTearDown(store.dispose);
+    await store.signIn(identity: 'buyer', password: 'test');
+    var expired = false;
+    final serverTime = DateTime.utc(2040);
+    final client = MockClient(
+      (_) async => response({
+        ...order(),
+        'status': expired ? 'cancelled' : 'pending',
+        'server_time': serverTime.toIso8601String(),
+        'payment_expires_at': serverTime
+            .add(const Duration(seconds: 2))
+            .toIso8601String(),
+        'payment_review_required': expired,
+        if (expired) 'cancel_reason': 'Quá hạn thanh toán 15 phút',
+      }),
+    );
+    addTearDown(client.close);
+    await tester.pumpWidget(page(store, client));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thanh toán trong'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Đã hết thời gian thanh toán'), findsOneWidget);
+    expect(find.text('Mở mã QR'), findsNothing);
+    expired = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Quá hạn thanh toán 15 phút'), findsOneWidget);
+    expect(
+      find.textContaining('Shop đã nhận tiền sau khi đơn bị hủy hoặc hết hạn'),
+      findsOneWidget,
+    );
+    expect(find.text('Mở mã QR'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'automatically closes the QR when payment is confirmed and stops polling',
+    (tester) async {
+      final store = LenlabStore(
+        repository: ApiLenlabRepository(),
+        authSource: _Auth(),
+      );
+      addTearDown(store.dispose);
+      await store.signIn(identity: 'buyer', password: 'test');
+      var paid = false;
+      var reads = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/orders/order-1') {
+          reads++;
+          return response(order(paid: paid));
+        }
+        return response(qr);
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(page(store, client));
+      await tester.pumpAndSettle();
+      expect(find.text('Kiểm tra thanh toán'), findsNothing);
+      await tester.tap(find.text('Mở mã QR'));
+      await tester.pumpAndSettle();
+      paid = true;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(BankTransferPaymentDialog), findsNothing);
+      expect(find.textContaining('Đã xác nhận thanh toán'), findsOneWidget);
+      expect(find.text('Thanh toán thành công!'), findsOneWidget);
+      expect(find.text('Mở mã QR'), findsNothing);
+      final settledReads = reads;
+      await tester.pump(const Duration(seconds: 15));
+      expect(reads, settledReads);
+      await tester.tap(find.text('Xem đơn hàng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thanh toán thành công!'), findsNothing);
+      expect(find.textContaining('Đã xác nhận thanh toán'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('rechecks on resume and retries a transient polling failure', (
+    tester,
+  ) async {
+    final store = LenlabStore(
+      repository: ApiLenlabRepository(),
+      authSource: _Auth(),
+    );
+    addTearDown(store.dispose);
+    await store.signIn(identity: 'buyer', password: 'test');
+    var paid = false;
+    var fail = false;
+    var reads = 0;
+    final client = MockClient((request) async {
+      reads++;
+      if (fail) throw http.ClientException('offline');
+      return response(order(paid: paid));
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(page(store, client));
+    await tester.pumpAndSettle();
+    fail = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Mở mã QR'), findsOneWidget);
+    expect(find.textContaining('Đã xác nhận thanh toán'), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    final pausedReads = reads;
+    await tester.pump(const Duration(seconds: 15));
+    expect(reads, pausedReads);
+    fail = false;
+    paid = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Đã xác nhận thanh toán'), findsOneWidget);
+    expect(reads, pausedReads + 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('ignores a late polling response after switching accounts', (
+    tester,
+  ) async {
+    final store = LenlabStore(
+      repository: ApiLenlabRepository(),
+      authSource: _Auth(),
+    );
+    addTearDown(store.dispose);
+    await store.signIn(identity: 'buyer', password: 'test');
+    final pending = Completer<http.Response>();
+    var reads = 0;
+    final client = MockClient((request) async {
+      reads++;
+      return reads == 1 ? response(order()) : pending.future;
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(page(store, client));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await store.signIn(identity: 'other', password: 'test');
+    await tester.pumpAndSettle();
+    pending.complete(response(order(paid: true)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Đã xác nhận thanh toán'), findsNothing);
+    final settledReads = reads;
+    await tester.pump(const Duration(seconds: 15));
+    expect(reads, settledReads);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
   });
 }

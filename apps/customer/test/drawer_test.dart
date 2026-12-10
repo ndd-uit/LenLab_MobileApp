@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_app.dart';
+import 'package:lenlab_customer/app/customer_scope.dart';
+import 'package:lenlab_customer/features/catalog/data/api_lenlab_repository.dart';
 import 'package:lenlab_customer/features/auth/presentation/auth_page.dart';
 import 'package:lenlab_customer/features/profile/presentation/profile_page.dart';
 import 'package:lenlab_customer/shared/navigation/customer_drawer.dart';
@@ -8,6 +10,35 @@ import 'package:lenlab_customer/features/help/presentation/faq_page.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets('API drawer names and opens the matching destinations', (tester) async {
+    final store = LenlabStore(repository: ApiLenlabRepository())..signedIn = true;
+    await tester.pumpWidget(CustomerScope(store: store, child: MaterialApp(
+      home: const Scaffold(drawer: CustomerDrawer()),
+      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+        settings: settings, builder: (_) => Scaffold(body: Text(settings.name!)),
+      ),
+    )));
+    for (final (label, route) in [
+      ('Câu hỏi thường gặp', '/faq'),
+      ('Trung tâm hỗ trợ', '/live-support'),
+      ('Đơn hàng của tôi', '/orders'),
+      ('Ví voucher', '/vouchers'),
+    ]) {
+      tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+      await tester.pumpAndSettle();
+      expect(find.text('Xem hồ sơ'), findsOneWidget);
+      expect(find.text('Đặt theo mẫu'), findsNothing);
+      expect(find.text('Tính nguyên liệu'), findsNothing);
+      expect(find.text('Khách hàng thân thiết'), findsNothing);
+      expect(find.text('Điều khoản'), findsNothing);
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text(route), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+    }
+  });
   Future<void> open(WidgetTester tester) async {
     await tester.tap(find.byTooltip('Mở menu'));
     await tester.pumpAndSettle();

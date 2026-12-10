@@ -14,6 +14,112 @@ import 'package:lenlab_customer/features/products/presentation/product_detail_pa
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets(
+    'API home fills four available products and refreshes independent categories',
+    (tester) async {
+      var productReads = 0;
+      var categoryReads = 0;
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/categories')) {
+          categoryReads++;
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'empty',
+                'name': 'Danh mục chưa có sản phẩm',
+                'icon': 'flowers',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        productReads++;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              for (var index = 0; index < 5; index++)
+                {
+                  'id': 'p$index',
+                  'name': 'Product $index',
+                  'price': 100,
+                  'status': 'active',
+                  'categories': {'name': 'Clothes', 'icon': 'fashion'},
+                  'product_variants': [
+                    {
+                      'name': 'Standard',
+                      'price': 100,
+                      'stock': index == 0 ? 0 : 2,
+                    },
+                  ],
+                },
+            ],
+            'total': 5,
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final store = LenlabStore(
+        repository: ApiLenlabRepository(
+          client: client,
+          baseUrl: 'https://test.invalid/api',
+        ),
+      );
+      addTearDown(store.dispose);
+      await tester.pumpWidget(
+        CustomerScope(
+          store: store,
+          child: MaterialApp(theme: P2.theme(), home: const HomePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Danh mục chưa có sản phẩm'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-product-p0')), findsNothing);
+      for (var index = 1; index < 5; index++) {
+        expect(find.byKey(ValueKey('home-product-p$index')), findsOneWidget);
+      }
+      final refresh = tester
+          .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+          .show();
+      await tester.pumpAndSettle();
+      await refresh;
+      expect(productReads, 2);
+      expect(categoryReads, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('footer links open the destinations named by their labels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(CustomerApp());
+    await tester.pumpAndSettle();
+    final footer = find.byKey(const ValueKey('home-footer'));
+    for (final (label, route) in [
+      ('Về chúng tôi', '/about'),
+      ('Sản phẩm', '/products'),
+      ('Câu hỏi thường gặp', '/faq'),
+      ('Hướng dẫn chọn size', '/size-guide'),
+      ('Liên hệ', '/live-support'),
+    ]) {
+      final link = find.descendant(of: footer, matching: find.text(label));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      final screen = tester.element(find.byType(Scaffold).last);
+      expect(ModalRoute.of(screen)?.settings.name, route);
+      Navigator.of(screen).pop();
+      await tester.pumpAndSettle();
+    }
+    for (final label in ['Chính sách đổi trả', 'Bảo mật thông tin']) {
+      expect(
+        find.descendant(of: footer, matching: find.text(label)),
+        findsNothing,
+      );
+    }
+  });
+
   testWidgets('API home categories stay on one row and scroll horizontally', (
     tester,
   ) async {
@@ -28,19 +134,24 @@ void main() {
       'Thú bông len',
     ];
     final client = MockClient(
-      (_) async => http.Response(
-        jsonEncode({
-          'data': [
-            for (final name in names)
-              {
-                'id': name,
-                'name': name,
-                'price': 100,
-                'categories': {'name': name},
-              },
-          ],
-          'total': names.length,
-        }),
+      (request) async => http.Response(
+        request.url.path.endsWith('/categories')
+            ? jsonEncode([
+                for (final name in names)
+                  {'id': name, 'name': name, 'icon': 'fashion'},
+              ])
+            : jsonEncode({
+                'data': [
+                  for (final name in names)
+                    {
+                      'id': name,
+                      'name': name,
+                      'price': 100,
+                      'categories': {'name': name},
+                    },
+                ],
+                'total': names.length,
+              }),
         200,
         headers: {'content-type': 'application/json; charset=utf-8'},
       ),
@@ -73,6 +184,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final row = find.byKey(const ValueKey('home-api-categories'));
+    expect(find.text('Danh mục'), findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.byType(P2Asset)),
+      findsWidgets,
+    );
     Finder category(String name) =>
         find.descendant(of: row, matching: find.text(name));
     final last = category(names.last);
@@ -81,16 +197,14 @@ void main() {
           find.descendant(of: row, matching: find.byType(Scrollable)),
         )
         .position;
-    expect(
-      tester.getCenter(category(names.first)).dy,
-      tester.getCenter(last).dy,
-    );
-    expect(tester.getCenter(last).dx, greaterThan(tester.getRect(row).right));
+    final firstLabelY = tester.getCenter(category(names.first)).dy;
+    expect(last.hitTestable(), findsNothing);
     final dragDistance = position.maxScrollExtent + 64;
     await tester.drag(row, Offset(-dragDistance, 0));
     await tester.pumpAndSettle();
     expect(position.pixels, greaterThan(0));
     expect(tester.getRect(row).contains(tester.getCenter(last)), isTrue);
+    expect(tester.getCenter(last).dy, firstLabelY);
     await tester.drag(
       row,
       Offset(dragDistance, 0),
@@ -105,9 +219,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.getRect(row).contains(tester.getCenter(last)), isTrue);
-    await tester.tap(
-      find.ancestor(of: last, matching: find.byType(ActionChip)),
-    );
+    await tester.tap(find.ancestor(of: last, matching: find.byType(InkWell)));
     await tester.pumpAndSettle();
     expect(find.text('Danh mục: Thú bông len'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -161,12 +273,24 @@ void main() {
     await tester.tap(products);
     await tester.pumpAndSettle();
     expect(find.text('Thú Bông Cừu Handmade Size L'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isFalse,
+    );
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
     final search = find.byTooltip('Tìm kiếm sản phẩm');
     await tester.tap(search);
     await tester.pumpAndSettle();
     expect(find.text('Thú Bông Cừu Handmade Size L'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('từ khóa không khớp');
+    await tester.pumpAndSettle();
+    expect(find.text('Không có kết quả'), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tài khoản'));

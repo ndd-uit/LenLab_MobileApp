@@ -1,3 +1,5 @@
+import '../../../shared/widgets/customer_refresh.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -44,6 +46,28 @@ class _CartPageState extends State<CartPage> {
     }
   }
 
+  Future<void> refreshData() async {
+    final store = CustomerScope.of(context);
+    if (!store.signedIn ||
+        store.repository is MockLenlabRepository ||
+        store.isSubmittingCod) {
+      return;
+    }
+    final actor = store.captureSession();
+    try {
+      await ApiCart.of(store).load();
+    } catch (error) {
+      if (mounted && store.isCurrentSession(actor)) {
+        toast(
+          context,
+          error is RepositoryException
+              ? error.message
+              : 'Không thể tải lại giỏ hàng.',
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
@@ -53,12 +77,13 @@ class _CartPageState extends State<CartPage> {
       bottomNavigationBar: store.cart.isEmpty
           ? null
           : const CartCheckoutButton(),
-      body: SafeArea(
-        top: false,
-        child: store.cart.isEmpty
-            ? Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
+      body: CustomerRefresh(
+        onRefresh: refreshData,
+        enabled: !store.isSubmittingCod,
+        child: SafeArea(
+          top: false,
+          child: store.cart.isEmpty
+              ? CustomerRefreshMessage(
                   child: EmptyPanel(
                     'Giỏ hàng đang trống',
                     description: 'Khám phá các sản phẩm len của LENLAB.',
@@ -67,47 +92,50 @@ class _CartPageState extends State<CartPage> {
                       onPressed: () => go(context, '/products'),
                     ),
                   ),
-                ),
-              )
-            : SingleChildScrollView(
-                key: const ValueKey('cart-scroll'),
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                child: Column(
-                  children: [
-                    for (final line in store.cart)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: CartItemCard(
-                          key: ValueKey(line.key),
-                          line: line,
+                )
+              : SingleChildScrollView(
+                  key: const ValueKey('cart-scroll'),
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                  child: Column(
+                    children: [
+                      for (final line in store.cart)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: CartItemCard(
+                            key: ValueKey(line.key),
+                            line: line,
+                          ),
                         ),
-                      ),
-                    const SizedBox(height: 8),
-                    const CartVoucher(),
-                    const SizedBox(height: 24),
-                    if (store.checkoutLines.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 16),
-                        child: Text('Chọn ít nhất một sản phẩm để thanh toán.'),
-                      ),
-                    if (store.hasUnquotedVoucherSelection)
-                      CheckoutQuoteBuilder(
-                        builder: (context, quote) => CartSummary(
-                          subtotal:
-                              quote?.itemsSubtotalVnd ?? store.checkoutSubtotal,
-                          discount: quote?.itemsDiscountVnd ?? 0,
-                          quote: quote,
-                          useQuote: true,
+                      const SizedBox(height: 8),
+                      const CartVoucher(),
+                      const SizedBox(height: 24),
+                      if (store.checkoutLines.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 16),
+                          child: Text(
+                            'Chọn ít nhất một sản phẩm để thanh toán.',
+                          ),
                         ),
-                      )
-                    else
-                      CartSummary(
-                        subtotal: store.checkoutSubtotal,
-                        discount: store.checkoutDiscount,
-                      ),
-                  ],
+                      if (store.hasUnquotedVoucherSelection)
+                        CheckoutQuoteBuilder(
+                          builder: (context, quote) => CartSummary(
+                            subtotal:
+                                quote?.itemsSubtotalVnd ??
+                                store.checkoutSubtotal,
+                            discount: quote?.itemsDiscountVnd ?? 0,
+                            quote: quote,
+                            useQuote: true,
+                          ),
+                        )
+                      else
+                        CartSummary(
+                          subtotal: store.checkoutSubtotal,
+                          discount: store.checkoutDiscount,
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
     return PopScope(

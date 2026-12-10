@@ -85,6 +85,8 @@ class ApiProfileSource implements ProfileEditorSource {
     required String birthday,
     Uint8List? avatarBytes,
   }) async {
+    final phoneError = profilePhoneError(phone);
+    if (phoneError != null) throw RepositoryException(phoneError);
     final avatar = avatarBytes == null
         ? null
         : await CustomerApi(store).upload(

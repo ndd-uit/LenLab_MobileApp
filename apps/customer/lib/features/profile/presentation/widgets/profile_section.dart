@@ -4,15 +4,14 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 class ProfileEntry {
   const ProfileEntry(
     this.title,
-    this.asset,
-    this.width,
+    this.icon,
     this.onTap, {
-    this.white = false,
+    this.color = P2.brown,
   });
-  final String title, asset;
-  final double width;
+  final String title;
   final VoidCallback onTap;
-  final bool white;
+  final IconData icon;
+  final Color color;
 }
 
 class ProfileSection extends StatelessWidget {
@@ -60,17 +59,14 @@ class ProfileSection extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: entries[i].white
-                              ? (i == 0
-                                    ? Colors.white.withValues(alpha: .59)
-                                    : Colors.white)
-                              : const Color(0xFFEFE2DB),
+                          color: Color.lerp(entries[i].color, Colors.white, .9),
                         ),
-                        child: P2Asset.node(
-                          '2026:244',
-                          entries[i].asset,
-                          width: entries[i].width,
-                          height: 20,
+                        child: ExcludeSemantics(
+                          child: Icon(
+                            entries[i].icon,
+                            size: 22,
+                            color: entries[i].color,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -86,11 +82,12 @@ class ProfileSection extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      P2Asset.node(
-                        '2026:244',
-                        'imgContainer2',
-                        width: 9.813,
-                        height: 16.667,
+                      const ExcludeSemantics(
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 22,
+                          color: P2.brown,
+                        ),
                       ),
                     ],
                   ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/customer_filter_colors.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../catalog_styles.dart';
@@ -86,15 +87,7 @@ class CatalogCategories extends StatelessWidget {
                               vertical: 8,
                             ),
                             decoration: BoxDecoration(
-                              color: value == category
-                                  ? P2.rose
-                                  : [
-                                      'Thời trang',
-                                      'Decor',
-                                      'Combo tiết kiệm',
-                                    ].contains(category)
-                                  ? P2.productCardButton
-                                  : P2.categoryButton,
+                              color: CustomerFilterColors.background(value == category),
                               borderRadius: BorderRadius.circular(99),
                               boxShadow: const [
                                 BoxShadow(
@@ -111,9 +104,7 @@ class CatalogCategories extends StatelessWidget {
                                 height: 20 / 14,
                                 letterSpacing: 0,
                                 fontWeight: FontWeight.w600,
-                                color: value == category
-                                    ? const Color(0xFF523A30)
-                                    : const Color(0xFFD1D5DB),
+                                color: CustomerFilterColors.foreground(value == category),
                               ),
                             ),
                           ),
