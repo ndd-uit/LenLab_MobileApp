@@ -28,7 +28,7 @@ class ApiAdminReviewsSource
           .map((row) {
             final created = DateTime.tryParse(
               row['created_at'] as String? ?? '',
-            )?.toLocal();
+            )?.toUtc().add(const Duration(hours: 7));
             return AdminReview(
               id: row['id'] as String,
               customerName:
@@ -38,7 +38,7 @@ class ApiAdminReviewsSource
               comment: row['comment'] as String? ?? '',
               timeLabel: created == null
                   ? 'Chưa rõ thời gian'
-                  : '${created.day}/${created.month}/${created.year}',
+                  : '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}',
               status: row['is_visible'] == true
                   ? AdminReviewStatus.visible
                   : AdminReviewStatus.hidden,

@@ -1,3 +1,5 @@
+import '../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 
 import '../app/admin_scope.dart';
@@ -122,6 +124,9 @@ class _NotesDialogState extends State<_NotesDialog> {
     return PopScope(
       canPop: !_busy || !active,
       child: AlertDialog(
+        titlePadding: adminDialogTitlePadding,
+        contentPadding: adminDialogContentPadding,
+        actionsPadding: adminDialogActionsPadding,
         title: const Text('Ghi chú nội bộ'),
         scrollable: true,
         content: SizedBox(

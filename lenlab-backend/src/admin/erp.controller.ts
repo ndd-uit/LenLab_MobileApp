@@ -37,7 +37,7 @@ class NoteDto {
   @IsBoolean() flagged!: boolean;
 }
 class AdvanceOrderDto {
-  @IsIn(['processing', 'shipping', 'delivered']) status!: string;
+  @IsIn(['processing', 'shipping', 'delivered', 'cancelled']) status!: string;
   @IsString() expectedStatus!: string;
 }
 class UpdateOrderRecipientDto {

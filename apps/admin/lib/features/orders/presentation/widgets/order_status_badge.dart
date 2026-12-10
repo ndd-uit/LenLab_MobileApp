@@ -1,4 +1,7 @@
+import '../../../../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
+import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../data/admin_order_summary.dart';
 
@@ -7,29 +10,18 @@ class OrderStatusBadge extends StatelessWidget {
   final AdminOrderStatus status;
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = switch (status) {
-      AdminOrderStatus.pending || AdminOrderStatus.processing => (
-        const Color(0xFFFEF9C3),
-        const Color(0xFF854D0E),
-      ),
-      AdminOrderStatus.shipping => (
-        const Color(0xFFDBEAFE),
-        const Color(0xFF1E40AF),
-      ),
-      AdminOrderStatus.delivered => (
-        const Color(0xFFDCFCE7),
-        const Color(0xFF166534),
-      ),
-      AdminOrderStatus.cancelled => (
-        const Color(0xFFFEE2E2),
-        const Color(0xFF991B1B),
-      ),
-    };
+    final (background, foreground) = OrderStatusPalette.of(switch (status) {
+      AdminOrderStatus.pending => OrderState.pending,
+      AdminOrderStatus.processing => OrderState.processing,
+      AdminOrderStatus.shipping => OrderState.shipping,
+      AdminOrderStatus.delivered => OrderState.delivered,
+      AdminOrderStatus.cancelled => OrderState.cancelled,
+    });
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: adminBadgePadding,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(adminBadgeRadius),
       ),
       child: Text(
         status.label,

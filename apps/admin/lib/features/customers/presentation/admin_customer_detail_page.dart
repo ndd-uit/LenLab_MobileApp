@@ -1,3 +1,6 @@
+import '../../../app/admin_destination.dart';
+import '../../../shared/widgets/admin_breadcrumb.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_customer_navigation.dart';
@@ -272,24 +275,11 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text(
-                        'Khách hàng',
-                        style: TextStyle(fontSize: 14, color: adminListMuted),
-                      ),
-                      customerDetailAsset('imgContainer9', 3.299, 5.578),
-                      if (detail != null)
-                        Text(
-                          detail.customer.name,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: adminListInk,
-                          ),
-                        ),
-                    ],
+                  AdminBreadcrumb(
+                    parent: AdminDestination.customers.title,
+                    current: detail?.customer.name ?? '...',
+                    parentKey: const ValueKey('customers-parent-breadcrumb'),
+                    onParent: () => backToAdminCustomers(context),
                   ),
                   const SizedBox(height: 4),
                   const Text(
@@ -306,42 +296,7 @@ class _AdminCustomerDetailPageState extends State<AdminCustomerDetailPage> {
             ),
           ],
         );
-        if (widget.live) return title;
-
-        final actions = Wrap(
-          spacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            adminUnavailableIcon(
-              'Đổi giao diện',
-              customerDetailAsset('imgContainer10', 17.96, 17.955),
-            ),
-            TextButton.icon(
-              onPressed: () => backToAdminCustomers(context),
-              style: TextButton.styleFrom(
-                backgroundColor: adminListBorder,
-                foregroundColor: const Color(0xFF374151),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: customerDetailAsset('imgContainer11', 9.105, 8.859),
-              label: const Text('Quay lại'),
-            ),
-          ],
-        );
-        return constraints.maxWidth >= 760
-            ? Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 16),
-                  actions,
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [title, const SizedBox(height: 12), actions],
-              );
+        return title;
       },
     ),
   );

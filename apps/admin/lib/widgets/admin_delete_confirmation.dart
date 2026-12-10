@@ -1,3 +1,5 @@
+import '../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 
 Future<bool> confirmAdminDelete(
@@ -19,6 +21,9 @@ Future<bool> confirmAdminDelete(
           builder: (context, update) => PopScope(
             canPop: !busy,
             child: AlertDialog(
+              titlePadding: adminDialogTitlePadding,
+              contentPadding: adminDialogContentPadding,
+              actionsPadding: adminDialogActionsPadding,
               title: Text(title),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -43,6 +48,10 @@ Future<bool> confirmAdminDelete(
                   child: const Text('Hủy'),
                 ),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: adminDanger,
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: busy
                       ? null
                       : () async {

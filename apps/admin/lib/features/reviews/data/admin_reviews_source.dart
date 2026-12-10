@@ -1,3 +1,5 @@
+import '../../../shared/admin_pagination.dart';
+
 enum AdminReviewStatus {
   pending('Chờ duyệt'),
   approved('Đã duyệt'),
@@ -41,7 +43,7 @@ class AdminReviewsQuery {
     this.stars,
     this.page = 1,
   });
-  static const pageSize = 3;
+  static const pageSize = adminPageSize;
   final String search;
   final AdminReviewFilter filter;
   final int? stars;

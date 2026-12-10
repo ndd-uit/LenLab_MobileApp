@@ -355,6 +355,8 @@ export class AdminCatalogService {
         throw new BadRequestException('Ngày kết thúc phải sau ngày bắt đầu');
       if (data.code) data.code = (data.code as string).toUpperCase();
       if (!id) {
+        // Every customer may redeem a newly created voucher only once.
+        data.per_customer_limit = 1;
         data.publication ??= 'public';
         data.campaign_kind ??=
           final.discount_type === 'percent' ? 'percentage' : 'fixed';
@@ -415,6 +417,39 @@ export class AdminCatalogService {
       .order('name')
       .order('id');
     if (error) throw new ServiceUnavailableException('Không tải được biến thể');
+    return data ?? [];
+  }
+  async reorderBanners(input: unknown) {
+    const invalid = () => new BadRequestException('Danh sách thứ tự banner không hợp lệ.');
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid();
+    const { ids, expected } = input as { ids?: unknown; expected?: unknown };
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 1000 ||
+        ids.some((id) => typeof id !== 'string' || !isUUID(id)) ||
+        new Set(ids.map((id: string) => id.toLowerCase())).size !== ids.length ||
+        !Array.isArray(expected) || expected.length !== ids.length) throw invalid();
+    const snapshot = expected.map((row) => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) ||
+          typeof row.id !== 'string' || !isUUID(row.id) ||
+          !Number.isInteger(row.sort_order) || row.sort_order < -2147483648 || row.sort_order > 2147483647) throw invalid();
+      return { id: row.id.toLowerCase(), sort_order: row.sort_order };
+    });
+    const expectedIds = new Set(snapshot.map((row) => row.id));
+    if (expectedIds.size !== ids.length || ids.some((id: string) => !expectedIds.has(id.toLowerCase()))) throw invalid();
+    const { data, error } = await this.db.client.rpc('admin_reorder_banners', {
+      p_ids: ids.map((id: string) => id.toLowerCase()), p_expected: snapshot,
+    });
+    if (data === 'changed') throw new ConflictException('Danh sách banner đã thay đổi. Hãy tải lại rồi sắp xếp.');
+    if (error || data !== 'updated') throw new ServiceUnavailableException('Không lưu được thứ tự banner. Vui lòng thử lại.');
+    return { success: true };
+  }
+  async productImages(productId: string) {
+    const { data, error } = await this.db.client
+      .from('product_images')
+      .select('id,url,is_primary,sort_order')
+      .eq('product_id', productId)
+      .order('sort_order')
+      .order('id');
+    if (error) throw new ServiceUnavailableException('Không tải được ảnh sản phẩm');
     return data ?? [];
   }
   async setProductsVisibility(input: unknown, visible: boolean) {

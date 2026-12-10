@@ -7,7 +7,7 @@ import '../../data/admin_reviews_source.dart';
 
 Widget reviewAsset(String alias, double width, double height) =>
     P2Asset.node('2026:5597', alias, width: width, height: height);
-const reviewAccent = Color(0xFFF2994A);
+const reviewAccent = adminAccent;
 
 class ReviewCard extends StatelessWidget {
   const ReviewCard({super.key, required this.review, this.onReply});
@@ -31,24 +31,6 @@ class ReviewCard extends StatelessWidget {
     final pending =
         review.status == AdminReviewStatus.pending ||
         review.status == AdminReviewStatus.hidden;
-    final badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-      decoration: BoxDecoration(
-        color: pending ? const Color(0xFFFEF9C3) : const Color(0xFFDCFCE7),
-        border: Border.all(
-          color: pending ? const Color(0xFFFEF08A) : const Color(0xFFBBF7D0),
-        ),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        review.status.label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: pending ? const Color(0xFF854D0E) : const Color(0xFF15803D),
-        ),
-      ),
-    );
     final identity = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -94,10 +76,10 @@ class ReviewCard extends StatelessWidget {
     );
     return Container(
       key: ValueKey('review-${review.id}'),
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: adminListBorder),
         boxShadow: const [
           BoxShadow(
@@ -110,21 +92,7 @@ class ReviewCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, c) => c.maxWidth >= 400
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: identity),
-                      const SizedBox(width: 12),
-                      badge,
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [identity, const SizedBox(height: 12), badge],
-                  ),
-          ),
+          identity,
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),

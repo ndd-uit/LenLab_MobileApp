@@ -46,9 +46,9 @@ class _AdminSettingsPageState extends State<AdminSettingsPage> {
         child: LayoutBuilder(
           builder: (context, c) => SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
-              c.maxWidth >= 800 ? 32 : 16,
-              c.maxWidth >= 800 ? 56 : 24,
-              c.maxWidth >= 800 ? 32 : 16,
+              c.maxWidth >= 800 ? 24 : 16,
+              24,
+              c.maxWidth >= 800 ? 24 : 16,
               32,
             ),
             child: FutureBuilder<AdminGeneralSettings?>(

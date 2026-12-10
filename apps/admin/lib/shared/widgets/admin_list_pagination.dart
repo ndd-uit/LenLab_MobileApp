@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_list_styles.dart';
+import '../admin_pagination.dart';
 
 class AdminListPagination extends StatelessWidget {
   const AdminListPagination({
@@ -12,12 +13,14 @@ class AdminListPagination extends StatelessWidget {
     required this.accent,
     required this.previousIcon,
     required this.nextIcon,
+    this.enabled = true,
   });
   final String summary;
   final int page, pages;
   final ValueChanged<int> onPage;
   final Color accent;
   final Widget previousIcon, nextIcon;
+  final bool enabled;
 
   List<int> get _visiblePages {
     if (pages <= 7) {
@@ -44,9 +47,20 @@ class AdminListPagination extends StatelessWidget {
       spacing: 16,
       runSpacing: 12,
       children: [
-        Text(
-          summary,
-          style: const TextStyle(fontSize: 14, color: adminListMuted),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              summary,
+              style: const TextStyle(fontSize: 14, color: adminListMuted),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '$adminPageSize mục/trang',
+              style: TextStyle(fontSize: 12, color: adminListMuted),
+            ),
+          ],
         ),
         Wrap(
           spacing: 8,
@@ -54,7 +68,7 @@ class AdminListPagination extends StatelessWidget {
           children: [
             _button(
               'Trang trước',
-              page > 1 ? () => onPage(page - 1) : null,
+              enabled && page > 1 ? () => onPage(page - 1) : null,
               previousIcon,
             ),
             for (var index = 0; index < _visiblePages.length; index++) ...[
@@ -63,7 +77,7 @@ class AdminListPagination extends StatelessWidget {
                 const Padding(padding: EdgeInsets.all(8), child: Text('…')),
               _button(
                 'Trang ${_visiblePages[index]}',
-                _visiblePages[index] == page
+                !enabled || _visiblePages[index] == page
                     ? null
                     : () => onPage(_visiblePages[index]),
                 Text('${_visiblePages[index]}'),
@@ -72,7 +86,7 @@ class AdminListPagination extends StatelessWidget {
             ],
             _button(
               'Trang sau',
-              page < pages ? () => onPage(page + 1) : null,
+              enabled && page < pages ? () => onPage(page + 1) : null,
               nextIcon,
             ),
           ],

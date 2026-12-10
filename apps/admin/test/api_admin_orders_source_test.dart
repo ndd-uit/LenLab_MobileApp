@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,10 +12,167 @@ import 'package:lenlab_admin/features/orders/data/api_admin_orders_source.dart';
 import 'package:lenlab_admin/features/orders/data/selected_orders_csv.dart';
 import 'package:lenlab_admin/features/orders/presentation/admin_order_detail_page.dart';
 import 'package:lenlab_admin/features/orders/presentation/admin_orders_content.dart';
+import 'package:lenlab_admin/features/orders/presentation/widgets/order_detail_cards.dart';
 
 import 'support/admin_test_session.dart';
 
 void main() {
+  test(
+    'API cancellation rechecks pending/unpaid and uses the server id',
+    () async {
+      final row = <String, dynamic>{
+        'id': 'server-id',
+        'order_code': 'WOOL-CANCEL',
+        'display_code': 'LEN-000999',
+        'recipient_name': 'Test',
+        'total_amount': 30000,
+        'status': 'pending',
+        'payment_method': 'bankTransfer',
+        'payment_status': 'pending',
+        'order_items': <dynamic>[],
+      };
+      var writes = 0;
+      final api = AdminApi(
+        client: MockClient((request) async {
+          if (request.method == 'PATCH') {
+            writes++;
+            expect(request.url.path, '/api/admin/erp/orders/server-id/status');
+            expect(jsonDecode(request.body), {
+              'status': 'cancelled',
+              'expectedStatus': 'pending',
+            });
+            row['status'] = 'cancelled';
+          }
+          return http.Response(jsonEncode(row), 200);
+        }),
+      )..token = 'test-token';
+      final source = ApiAdminOrdersSource(api);
+      addTearDown(api.dispose);
+      addTearDown(source.dispose);
+      expect((await source.detail('WOOL-CANCEL'))!.canCancel, isTrue);
+      row['payment_status'] = 'confirmed';
+      expect((await source.detail('WOOL-CANCEL'))!.canCancel, isFalse);
+      await expectLater(
+        source.transition(
+          'WOOL-CANCEL',
+          AdminOrderStatus.pending,
+          AdminOrderStatus.cancelled,
+        ),
+        throwsStateError,
+      );
+      expect(writes, 0);
+      row['payment_status'] = 'pending';
+      row['status'] = 'processing';
+      expect((await source.detail('WOOL-CANCEL'))!.canCancel, isFalse);
+      row['status'] = 'pending';
+      row['payment_review_required'] = true;
+      expect((await source.detail('WOOL-CANCEL'))!.canCancel, isFalse);
+      row['payment_review_required'] = false;
+      await source.transition(
+        'WOOL-CANCEL',
+        AdminOrderStatus.pending,
+        AdminOrderStatus.cancelled,
+      );
+      expect(writes, 1);
+      expect((await source.detail('WOOL-CANCEL'))!.canCancel, isFalse);
+    },
+  );
+  test('flags a late bank payment for manual review instead of showing it as confirmed', () async {
+    final api = AdminApi(
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'id': 'late-order',
+            'order_code': 'LEN-000123',
+            'status': 'cancelled',
+            'total_amount': 10000,
+            'payment_method': 'bankTransfer',
+            'payment_status': 'pending',
+            'payment_review_required': true,
+            'order_items': [],
+          }),
+          200,
+        ),
+      ),
+    )..token = 'test-token';
+    final source = ApiAdminOrdersSource(api);
+    addTearDown(api.dispose);
+    addTearDown(source.dispose);
+    final order = (await source.detail('LEN-000123'))!;
+    expect(order.paymentStatusLabel, contains('tiền về sau khi hủy/hết hạn'));
+    expect(order.paymentStatusLabel, contains('liên hệ khách'));
+  });
+
+  testWidgets('order history recovers after retry', (tester) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrderHistoryCard(
+            load: () async {
+              if (++attempts == 1) throw StateError('offline');
+              return [(label: 'Recovered', at: null)];
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thử lại lịch sử'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Recovered'), findsOneWidget);
+    expect(attempts, 2);
+  });
+
+  test(
+    'order detail reads account email, cover and matching variant SKU',
+    () async {
+      final product = {
+        'name': 'Test product',
+        'product_images': [
+          {'url': 'other', 'is_primary': false},
+          {'url': 'cover', 'is_primary': true},
+        ],
+        'product_variants': [
+          {'name': 'Small', 'sku': 'S001'},
+          {'name': 'Large', 'sku': 'L001'},
+        ],
+      };
+      final api = AdminApi(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'order_code': 'LEN-000004',
+              'status': 'delivered',
+              'total_amount': 200,
+              'users': {'email': 'buyer@example.test'},
+              'order_items': [
+                for (final variant in ['Large', 'Removed'])
+                  {
+                    'products': product,
+                    'variant': variant,
+                    'quantity': 1,
+                    'unit_price': 100,
+                  },
+              ],
+            }),
+            200,
+          ),
+        ),
+      )..token = 'test-token';
+      final source = ApiAdminOrdersSource(api);
+      addTearDown(api.dispose);
+      addTearDown(source.dispose);
+      final order = (await source.detail('LEN-000004'))!;
+      expect(order.email, 'buyer@example.test');
+      expect(order.lines.first.imageUrl, 'cover');
+      expect(order.lines.first.sku, 'L001');
+      expect(order.lines.last.sku, isEmpty);
+      expect(order.subtotal, 200);
+    },
+  );
+
   testWidgets('edits pending recipient and refreshes the order', (
     tester,
   ) async {
@@ -146,7 +304,11 @@ void main() {
       addTearDown(source.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: AdminOrdersContent(source: source)),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AdminOrdersContent(source: source),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -210,9 +372,13 @@ void main() {
           return http.Response(
             jsonEncode({
               'page': page,
-              'total': 6,
+              'total': 11,
               'data': [
-                for (var i = (page - 1) * 5 + 1; i <= (page == 1 ? 5 : 6); i++)
+                for (
+                  var i = (page - 1) * 10 + 1;
+                  i <= (page == 1 ? 10 : 11);
+                  i++
+                )
                   {
                     'order_code': 'WOOL-$i',
                     'recipient_name': 'Buyer $i',
@@ -236,7 +402,11 @@ void main() {
       addTearDown(source.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: AdminOrdersContent(source: source)),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AdminOrdersContent(source: source),
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -245,7 +415,7 @@ void main() {
       expect(find.text('Xuất CSV'), findsNothing);
       expect(find.text('Chờ xác nhận'), findsOneWidget);
       expect(find.text('Đã xác nhận'), findsOneWidget);
-      expect(find.text('Thu khi nhận hàng'), findsNWidgets(3));
+      expect(find.text('Thu khi nhận hàng'), findsNWidgets(8));
       await tester.tap(first);
       await tester.pumpAndSettle();
       expect(tester.widget<Checkbox>(header).value, isNull);
@@ -253,7 +423,7 @@ void main() {
       expect(find.text('Xuất CSV'), findsOneWidget);
       await tester.tap(header);
       await tester.pumpAndSettle();
-      expect(find.text('Đã chọn 5 đơn'), findsOneWidget);
+      expect(find.text('Đã chọn 10 đơn'), findsOneWidget);
       expect(tester.widget<Checkbox>(header).value, isTrue);
       await tester.tap(find.text('Bỏ chọn'));
       await tester.pumpAndSettle();
@@ -261,11 +431,170 @@ void main() {
       expect(find.text('Xuất CSV'), findsNothing);
       await tester.tap(header);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Trang sau'));
       await tester.tap(find.byTooltip('Trang sau'));
       await tester.pumpAndSettle();
       expect(tester.widget<Checkbox>(header).value, isFalse);
+      expect(find.text('Đã chọn 10 đơn'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('select-order-WOOL-11')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(header);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(find.text('Đã chọn 11 đơn'), findsOneWidget);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(find.text('Đã chọn 10 đơn'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('select-order-WOOL-11')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Trang trước'));
+      await tester.tap(find.byTooltip('Trang trước'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(first).value, isTrue);
+      expect(tester.widget<Checkbox>(header).value, isTrue);
+      expect(find.text('Đã chọn 11 đơn'), findsOneWidget);
+      await tester.ensureVisible(find.text('Bỏ chọn'));
+      await tester.tap(find.text('Bỏ chọn'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(header).value, isFalse);
+      expect(find.text('Xuất CSV'), findsNothing);
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(TextField).first);
+      await tester.enterText(find.byType(TextField).first, 'Buyer');
+      await tester.pumpAndSettle();
       expect(find.textContaining('Đã chọn'), findsNothing);
-      expect(find.byKey(const ValueKey('select-order-WOOL-6')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'orders on different pages are processed together after confirmation',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final rows = [
+        for (var i = 1; i <= 11; i++)
+          <String, dynamic>{
+            'id': '$i',
+            'order_code': 'LEN-$i',
+            'recipient_name': 'Buyer $i',
+            'total_amount': 100000,
+            'status': 'pending',
+            'payment_method': 'cod',
+            'payment_status': 'cod',
+          },
+      ];
+      final gate = Completer<void>();
+      var delayPage = true;
+      final writes = <String>[];
+      final rechecked = <String>[];
+      final api = AdminApi(
+        client: MockClient((request) async {
+          if (request.url.path == '/api/admin/orders') {
+            final page = int.parse(request.url.queryParameters['page']!);
+            if (page == 2 && delayPage) await gate.future;
+            return http.Response(
+              jsonEncode({
+                'page': page,
+                'total': rows.length,
+                'data': page == 1
+                    ? rows.take(10).toList()
+                    : rows.skip(10).toList(),
+              }),
+              200,
+            );
+          }
+          if (request.method == 'GET') {
+            final code = request.url.pathSegments.last;
+            rechecked.add(code);
+            return http.Response(
+              jsonEncode(rows.singleWhere((r) => r['order_code'] == code)),
+              200,
+            );
+          }
+          final id =
+              request.url.pathSegments[request.url.pathSegments.length - 2];
+          writes.add(id);
+          expect(jsonDecode(request.body), {
+            'status': 'processing',
+            'expectedStatus': 'pending',
+          });
+          if (id == '11')
+            return http.Response('{"message":"Order changed"}', 409);
+          rows.first['status'] = 'processing';
+          return http.Response('{}', 200);
+        }),
+      )..token = 'test-token';
+      final source = ApiAdminOrdersSource(api);
+      addTearDown(api.dispose);
+      addTearDown(source.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AdminOrdersContent(source: source),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final first = find.byKey(const ValueKey('select-order-LEN-1'));
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Trang sau'));
+      await tester.tap(find.byTooltip('Trang sau'));
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(first, findsOneWidget);
+      expect(tester.widget<Checkbox>(first).onChanged, isNull);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.descendant(
+                of: find.byTooltip('Trang sau'),
+                matching: find.byType(OutlinedButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Xuất CSV'),
+            )
+            .onPressed,
+        isNull,
+      );
+      delayPage = false;
+      gate.complete();
+      await tester.pumpAndSettle();
+      final last = find.byKey(const ValueKey('select-order-LEN-11'));
+      await tester.ensureVisible(last);
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(find.text('Đã chọn 2 đơn'), findsOneWidget);
+      expect(
+        find.text('Lựa chọn bao gồm đơn hàng ở các trang khác.'),
+        findsOneWidget,
+      );
+      final advance = find.text('Chuyển sang Đang xử lý');
+      await tester.ensureVisible(advance);
+      await tester.tap(advance);
+      await tester.pumpAndSettle();
+      expect(find.text('Chuyển 2 đơn sang Đang xử lý?'), findsOneWidget);
+      expect(writes, isEmpty);
+      await tester.tap(find.text('Xác nhận'));
+      await tester.pumpAndSettle();
+      expect(rechecked, ['LEN-1', 'LEN-11']);
+      expect(writes, ['1', '11']);
+      expect(find.textContaining('Đã cập nhật 1/2 đơn'), findsOneWidget);
+      expect(find.textContaining('Đã chọn'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -387,7 +716,7 @@ void main() {
       expect(detail.summary.total, 210000);
       expect(detail.paymentStatusLabel, 'Chờ xác nhận');
       expect(detail.nextStatus, isNull);
-      expect(detail.canCancel, isFalse);
+      expect(detail.canCancel, isTrue);
       await expectLater(
         source.transition(
           'WOOL-TEST',

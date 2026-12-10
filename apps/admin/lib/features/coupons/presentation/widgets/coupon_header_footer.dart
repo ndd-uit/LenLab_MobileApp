@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/admin_destination.dart';
 import 'coupon_styles.dart';
+import '../../../../shared/widgets/admin_list_styles.dart';
 
 void backToCouponParent(BuildContext context) {
   final navigator = Navigator.of(context);
@@ -17,14 +18,12 @@ void backToCouponParent(BuildContext context) {
 }
 
 class CouponHeader extends StatelessWidget {
-  const CouponHeader({super.key, this.onMenu, this.onDraft, this.live = false});
+  const CouponHeader({super.key, this.onMenu});
   final VoidCallback? onMenu;
-  final VoidCallback? onDraft;
-  final bool live;
   @override
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 64),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    padding: adminHeaderPadding,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: couponBorder)),
@@ -38,30 +37,7 @@ class CouponHeader extends StatelessWidget {
             icon: const Icon(Icons.menu, color: couponInk),
           ),
         const Expanded(
-          child: Text(
-            'Tạo mã giảm giá mới',
-            style: TextStyle(
-              fontSize: 18,
-              height: 28 / 18,
-              fontWeight: FontWeight.w600,
-              color: couponInk,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Tooltip(
-          message: live ? 'Lưu bản nháp trên hệ thống' : onDraft == null
-              ? 'Lưu nháp chưa triển khai trong bản chỉ đọc'
-              : 'Lưu nháp trong Admin mock',
-          child: FilledButton(
-            key: const ValueKey('coupon-draft'),
-            onPressed: onDraft,
-            style: couponButtonStyle(),
-            child: const Text(
-              'Lưu nháp',
-              style: TextStyle(fontSize: 14, height: 20 / 14),
-            ),
-          ),
+          child: Text('Quản lý mã giảm giá', style: adminPageTitleStyle),
         ),
       ],
     ),
@@ -69,18 +45,24 @@ class CouponHeader extends StatelessWidget {
 }
 
 class CouponFooter extends StatelessWidget {
-  const CouponFooter({super.key, this.onCreate, this.live = false});
-  final VoidCallback? onCreate;
+  const CouponFooter({
+    super.key,
+    this.onSave,
+    this.onCancel,
+    this.live = false,
+    this.busy = false,
+  });
+  final VoidCallback? onSave;
+  final VoidCallback? onCancel;
   final bool live;
+  final bool busy;
   @override
   Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(
-      horizontal: MediaQuery.sizeOf(context).width >= 960 ? 64 : 16,
-      vertical: 16,
-    ),
+    padding: const EdgeInsets.all(16),
     decoration: const BoxDecoration(
       color: Colors.white,
-      border: Border(top: BorderSide(color: couponBorder)),
+      border: Border.fromBorderSide(BorderSide(color: couponBorder)),
+      borderRadius: BorderRadius.all(Radius.circular(16)),
     ),
     child: Align(
       alignment: Alignment.centerLeft,
@@ -95,14 +77,16 @@ class CouponFooter extends StatelessWidget {
             children: [
               OutlinedButton(
                 key: const ValueKey('coupon-cancel'),
-                onPressed: () => backToCouponParent(context),
+                onPressed: busy
+                    ? null
+                    : onCancel ?? () => backToCouponParent(context),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: couponLabelInk,
-                  minimumSize: const Size(0, 48),
+                  minimumSize: const Size(0, adminControlSize),
                   side: const BorderSide(color: Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
-                    vertical: 14,
+                    vertical: 12,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -115,17 +99,25 @@ class CouponFooter extends StatelessWidget {
                 ),
               ),
               Tooltip(
-                message: live ? 'Lưu voucher dưới dạng bản nháp' : onCreate == null
-                    ? 'Tạo mã chưa triển khai trong bản chỉ đọc'
+                message: live
+                    ? 'Lưu bản nháp; công bố riêng để khách sử dụng'
+                    : onSave == null
+                    ? 'Lưu nháp chưa triển khai trong bản chỉ đọc'
                     : 'Lưu voucher nháp trong Admin mock',
                 child: FilledButton.icon(
-                  key: const ValueKey('coupon-create'),
-                  onPressed: onCreate,
+                  key: const ValueKey('coupon-draft'),
+                  onPressed: busy ? null : onSave,
                   style: couponButtonStyle(create: true),
-                  icon: couponAsset('imgContainer10', 13, 10),
-                  label: const Text(
-                    'Tạo mã',
-                    style: TextStyle(fontSize: 14, height: 20 / 14),
+                  icon: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined, size: 18),
+                  label: Text(
+                    busy ? 'Đang xử lý…' : 'Lưu nháp',
+                    style: const TextStyle(fontSize: 14, height: 20 / 14),
                   ),
                 ),
               ),

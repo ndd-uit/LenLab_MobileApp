@@ -43,20 +43,37 @@ void viewport(WidgetTester tester, {double width = 1280, double scale = 1}) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
+final pagingCustomerFixtures = [
+  ...adminCustomerFixtures,
+  for (var i = 11; i <= 23; i++)
+    AdminCustomer(
+      id: 'PAGE-$i',
+      name: 'Pagination $i',
+      email: 'page$i@example.test',
+      phone: '',
+      role: AdminCustomerRole.admin,
+      status: AdminCustomerStatus.active,
+      initials: 'P',
+    ),
+];
+
 void main() {
   test(
     'Source filters name/email/phone with role/status before pagination',
     () async {
-      final source = MockAdminCustomersSource(latency: Duration.zero);
+      final source = MockAdminCustomersSource(
+        latency: Duration.zero,
+        customers: pagingCustomerFixtures,
+      );
       final first = await source.fetch(const AdminCustomersQuery());
       final second = await source.fetch(const AdminCustomersQuery(page: 2));
-      expect(first.total, 10);
+      expect(first.total, 23);
       expect(first.start, 1);
-      expect(first.end, 4);
+      expect(first.end, 10);
       expect(first.pages, 3);
       expect(first.items[1].orderCount, isNull);
-      expect(second.start, 5);
-      expect(second.end, 8);
+      expect(second.start, 11);
+      expect(second.end, 20);
       expect(
         first.items
             .map((c) => c.id)
@@ -66,7 +83,7 @@ void main() {
       );
       final last = await source.fetch(const AdminCustomersQuery(page: 100));
       expect(last.page, 3);
-      expect(last.end, 10);
+      expect(last.end, 23);
       for (final search in [
         '  LÊ TUẤN ANH ',
         'TUANANH.LE@EXAMPLE.COM',
@@ -98,13 +115,15 @@ void main() {
     tester,
   ) async {
     viewport(tester);
-    await tester.pumpWidget(host(MockAdminCustomersSource()));
+    await tester.pumpWidget(
+      host(MockAdminCustomersSource(customers: pagingCustomerFixtures)),
+    );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('Hiển thị 1-4 trong số 10 người dùng'), findsOneWidget);
+    expect(find.text('Hiển thị 1-10 trong số 23 người dùng'), findsOneWidget);
     await tester.tap(find.byTooltip('Trang 2'));
     await tester.pumpAndSettle();
-    expect(find.text('Hiển thị 5-8 trong số 10 người dùng'), findsOneWidget);
+    expect(find.text('Hiển thị 11-20 trong số 23 người dùng'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('customers-search')),
       '0909000111',
@@ -113,18 +132,39 @@ void main() {
     expect(find.text('Hiển thị 1-1 trong số 1 người dùng'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('customers-role')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nhân viên').last);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(MenuItemButton),
+            matching: find.text('Nhân viên'),
+          )
+          .last,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Không có người dùng'), findsOneWidget);
     await tester.tap(find.text('Xóa bộ lọc'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('customers-role')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nhân viên').last);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(MenuItemButton),
+            matching: find.text('Nhân viên'),
+          )
+          .last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('customers-status')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Bị khóa').last);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(MenuItemButton),
+            matching: find.text('Bị khóa'),
+          )
+          .last,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Người dùng minh họa 9'), findsOneWidget);
     expect(find.text('Trần Thị Linh'), findsNothing);
@@ -134,7 +174,9 @@ void main() {
     'Retry keeps requested page and search; last page disables next',
     (tester) async {
       viewport(tester);
-      final source = MockAdminCustomersSource();
+      final source = MockAdminCustomersSource(
+        customers: pagingCustomerFixtures,
+      );
       await tester.pumpWidget(host(source));
       await tester.pumpAndSettle();
       source.failNext = true;
@@ -144,10 +186,16 @@ void main() {
       expect(find.byType(CustomersTable), findsNothing);
       await tester.tap(find.text('Thử lại'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 5-8 trong số 10 người dùng'), findsOneWidget);
+      expect(
+        find.text('Hiển thị 11-20 trong số 23 người dùng'),
+        findsOneWidget,
+      );
       await tester.tap(find.byTooltip('Trang sau'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 9-10 trong số 10 người dùng'), findsOneWidget);
+      expect(
+        find.text('Hiển thị 21-23 trong số 23 người dùng'),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<OutlinedButton>(
@@ -237,7 +285,11 @@ void main() {
             child: Column(
               children: [
                 const CustomersHeader(),
-                AdminCustomersContent(source: MockAdminCustomersSource()),
+                AdminCustomersContent(
+                  source: MockAdminCustomersSource(
+                    customers: pagingCustomerFixtures,
+                  ),
+                ),
               ],
             ),
           ),
@@ -273,7 +325,9 @@ void main() {
   for (final width in [390.0, 800.0, 1280.0]) {
     testWidgets('Customer table at $width with 120% text', (tester) async {
       viewport(tester, width: width, scale: 1.2);
-      await tester.pumpWidget(host(MockAdminCustomersSource()));
+      await tester.pumpWidget(
+        host(MockAdminCustomersSource(customers: pagingCustomerFixtures)),
+      );
       await tester.pumpAndSettle();
       final horizontal = find.descendant(
         of: find.byType(CustomersTable),

@@ -75,14 +75,20 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.text('MK-GAU-\n003'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('product-row-MK-GAU-003')),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('Bộ lọc đang áp dụng'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('MK-GAU-\n003'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('product-row-MK-GAU-003')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
   testWidgets('Large totals keep pagination compact and allow last page', (
@@ -100,9 +106,9 @@ void main() {
       ),
     );
     expect(find.byType(OutlinedButton).evaluate().length, lessThanOrEqualTo(7));
-    await tester.tap(find.byTooltip('Trang 1000'));
+    await tester.tap(find.byTooltip('Trang 500'));
     await tester.pumpAndSettle();
-    expect(selected, 1000);
+    expect(selected, 500);
   });
   test('Source combines filters before pagination, clamps pages and has immutable results', () async {
     final source = MockAdminProductsSource(latency: Duration.zero);
@@ -110,10 +116,10 @@ void main() {
     final second = await source.fetch(const AdminProductsQuery(page: 2));
     expect(first.total, 12);
     expect(first.start, 1);
-    expect(first.end, 5);
-    expect(first.pages, 3);
-    expect(second.start, 6);
-    expect(second.end, 10);
+    expect(first.end, 10);
+    expect(first.pages, 2);
+    expect(second.start, 11);
+    expect(second.end, 12);
     expect(
       first.items
           .map((p) => p.sku)
@@ -122,7 +128,7 @@ void main() {
       isEmpty,
     );
     final last = await source.fetch(const AdminProductsQuery(page: 100));
-    expect(last.page, 3);
+    expect(last.page, 2);
     expect(last.end, 12);
     final filtered = await source.fetch(
       const AdminProductsQuery(
@@ -150,10 +156,10 @@ void main() {
       await tester.pumpWidget(host(MockAdminProductsSource()));
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 1-5 trong số 12 sản phẩm'), findsOneWidget);
+      expect(find.text('Hiển thị 1-10 trong số 12 sản phẩm'), findsOneWidget);
       await tester.tap(find.byTooltip('Trang 2'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 6-10 trong số 12 sản phẩm'), findsOneWidget);
+      expect(find.text('Hiển thị 11-12 trong số 12 sản phẩm'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('products-search')),
         'Móc khóa',
@@ -162,18 +168,38 @@ void main() {
       expect(find.text('Hiển thị 1-3 trong số 3 sản phẩm'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('products-visibility')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đang ẩn').last);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text('Đang ẩn'),
+            )
+            .last,
+      );
       await tester.pumpAndSettle();
-      expect(find.text('MK-GAU-\n003'), findsOneWidget);
-      expect(find.text('MK-MEO-\n001'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('product-row-MK-GAU-003')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('product-row-MK-MEO-001')),
+        findsNothing,
+      );
       await tester.tap(find.byKey(const ValueKey('products-category')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thời trang & Phụ kiện').last);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text('Thời trang & Phụ kiện'),
+            )
+            .last,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Không có sản phẩm'), findsOneWidget);
       await tester.tap(find.text('Xóa bộ lọc'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 1-5 trong số 12 sản phẩm'), findsOneWidget);
+      expect(find.text('Hiển thị 1-10 trong số 12 sản phẩm'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -191,9 +217,7 @@ void main() {
     expect(find.byType(ProductsTable), findsNothing);
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Hiển thị 6-10 trong số 12 sản phẩm'), findsOneWidget);
-    await tester.tap(find.byTooltip('Trang sau'));
-    await tester.pumpAndSettle();
+    expect(find.text('Hiển thị 11-12 trong số 12 sản phẩm'), findsOneWidget);
     expect(find.text('Hiển thị 11-12 trong số 12 sản phẩm'), findsOneWidget);
     final next = find.descendant(
       of: find.byTooltip('Trang sau'),
@@ -231,8 +255,11 @@ void main() {
       AdminProductsResult(items: [adminProductFixtures[2]], total: 1, page: 1),
     );
     await tester.pumpAndSettle();
-    expect(find.text('MK-MEO-\n001'), findsOneWidget);
-    expect(find.text('MK-GAU-\n003'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('product-row-MK-MEO-001')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('product-row-MK-GAU-003')), findsNothing);
     expect(find.text('Không thể tải danh sách sản phẩm'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -268,7 +295,7 @@ void main() {
       await tester.drag(horizontal, const Offset(-800, 0));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Hiển thị 1-5 trong số 12 sản phẩm'), findsOneWidget);
+      expect(find.text('Hiển thị 1-10 trong số 12 sản phẩm'), findsOneWidget);
     });
   }
 }

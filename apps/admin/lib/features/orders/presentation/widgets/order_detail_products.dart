@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../widgets/admin_catalog_image.dart';
 import '../../data/admin_order_detail.dart';
 import 'order_detail_cards.dart';
 import 'order_styles.dart';
@@ -104,7 +105,15 @@ class _OrderDetailProductsState extends State<OrderDetailProducts> {
                               _cell(
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: line.imageAlias == null
+                                  child: line.imageUrl != null
+                                      ? SizedBox(
+                                          width: 48,
+                                          height: 48,
+                                          child: AdminCatalogImage(
+                                            line.imageUrl!,
+                                          ),
+                                        )
+                                      : line.imageAlias == null
                                       ? const SizedBox(
                                           width: 48,
                                           height: 48,
@@ -133,13 +142,14 @@ class _OrderDetailProductsState extends State<OrderDetailProducts> {
                                         color: adminListMuted,
                                       ),
                                     ),
-                                    Text(
-                                      'SKU: ${line.sku}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: adminListMuted,
+                                    if (line.sku.isNotEmpty)
+                                      Text(
+                                        'SKU: ${line.sku}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: adminListMuted,
+                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),

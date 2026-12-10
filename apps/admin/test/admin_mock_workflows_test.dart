@@ -63,7 +63,7 @@ void main() {
     (t) async {
       final session = await mount(t, '/vouchers/fixed');
       final old = t
-          .widget<FilledButton>(find.byKey(const ValueKey('coupon-create')))
+          .widget<FilledButton>(find.byKey(const ValueKey('coupon-draft')))
           .onPressed!;
       session.signOut();
       await t.pumpAndSettle();
@@ -85,24 +85,26 @@ void main() {
       expect(find.text('Trường bắt buộc'), findsNWidgets(4));
       expect(session.products.products.length, adminProductFixtures.length);
       await productFields(t);
-      await tap(t, find.byType(DropdownButtonFormField<ProductCategory>));
+      await tap(
+        t,
+        find.byWidgetPredicate(
+          (widget) => widget is FormField<ProductCategory>,
+        ),
+      );
       await tap(t, find.text(ProductCategory.fashion.label).last);
       await tap(t, find.byKey(const ValueKey('product-save')));
       expect(session.products.products.first.category, ProductCategory.fashion);
       expect(find.text('UI Product'), findsOneWidget);
-      await tap(t, find.byTooltip('Thao tác UI Product'));
-      await tap(t, find.widgetWithText(PopupMenuItem<String>, 'Sửa sản phẩm'));
+      await tap(t, find.byTooltip('Chỉnh sửa UI Product'));
       await t.enterText(find.byKey(const ValueKey('product-price')), '15000');
       await tap(t, find.byType(SwitchListTile));
       await tap(t, find.byKey(const ValueKey('product-save')));
       expect(session.products.products.first.price, 15000);
       expect(session.products.products.first.visible, isTrue);
-      await tap(t, find.byTooltip('Thao tác UI Product'));
-      await tap(t, find.text('Xóa sản phẩm'));
+      await tap(t, find.byTooltip('Xóa UI Product'));
       await tap(t, find.text('Hủy'));
       expect(session.products.products.first.sku, 'UI-1');
-      await tap(t, find.byTooltip('Thao tác UI Product'));
-      await tap(t, find.text('Xóa sản phẩm'));
+      await tap(t, find.byTooltip('Xóa UI Product'));
       await tap(t, find.widgetWithText(FilledButton, 'Xóa sản phẩm'));
       expect(find.text('UI Product'), findsNothing);
       expect(session.products.products.last, same(original));
@@ -192,9 +194,22 @@ void main() {
         await field('Giới hạn số lượng', '10');
         await field('NGÀY BẮT ĐẦU', '01/11/2026');
         await field('NGÀY HẾT HẠN', '05/11/2026');
-        await tap(t, find.byKey(const ValueKey('coupon-create')));
+        await tap(t, find.byKey(const ValueKey('coupon-draft')));
         expect(session.vouchers.items.length, 1);
+        expect(find.byKey(const ValueKey('coupon-draft')), findsOneWidget);
+        expect(find.byKey(const ValueKey('coupon-create')), findsNothing);
+        expect(find.text('Tạo mã'), findsNothing);
+        expect(
+          session.vouchers.items.single.publication,
+          AdminVoucherPublication.draft,
+        );
         final id = session.vouchers.items.single.id;
+        expect(
+          t.getRect(find.byKey(ValueKey('saved-voucher-$id'))).top,
+          greaterThan(
+            t.getRect(find.byKey(const ValueKey('coupon-draft'))).bottom,
+          ),
+        );
         await tap(t, find.text('Sửa nháp'));
         await field('Giá trị giảm *', fixed ? '12000' : '25');
         await tap(t, find.byKey(const ValueKey('coupon-draft')));
@@ -210,6 +225,13 @@ void main() {
           session.vouchers.items.single.publication,
           AdminVoucherPublication.hidden,
         );
+        await tap(t, find.text('Tạo bản nháp khác'));
+        final codeField = find.byKey(
+          const ValueKey('coupon-field-Mã giảm giá'),
+        );
+        expect(t.widget<TextFormField>(codeField).controller!.text, isEmpty);
+        expect(t.getRect(codeField).top, greaterThanOrEqualTo(0));
+        expect(t.getRect(codeField).bottom, lessThan(1200));
         t
             .state<NavigatorState>(find.byType(Navigator))
             .pushNamed(fixed ? '/vouchers/percentage' : '/vouchers/fixed');
@@ -229,13 +251,13 @@ void main() {
         find.byKey(const ValueKey('coupon-field-Giá trị giảm *')),
         '-1',
       );
-      await tap(t, find.byKey(const ValueKey('coupon-create')));
+      await tap(t, find.byKey(const ValueKey('coupon-draft')));
       expect(session.vouchers.items, isEmpty);
       await t.enterText(
         find.byKey(const ValueKey('coupon-field-Giá trị giảm *')),
         '10000',
       );
-      await tap(t, find.byKey(const ValueKey('coupon-create')));
+      await tap(t, find.byKey(const ValueKey('coupon-draft')));
       await tap(t, find.text('Công bố'));
       expect(
         session.vouchers.items.single.publication,

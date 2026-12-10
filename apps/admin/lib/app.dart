@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import 'app/admin_access_page.dart';
@@ -159,6 +160,8 @@ class _AdminAppState extends State<AdminApp> {
     child: MaterialApp(
       navigatorKey: _navigator,
       title: 'LENLAB Admin',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('en'), Locale('vi')],
       debugShowCheckedModeBanner: false,
       theme: P2
           .theme(admin: true)

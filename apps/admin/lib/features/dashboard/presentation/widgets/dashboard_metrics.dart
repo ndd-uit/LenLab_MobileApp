@@ -179,22 +179,35 @@ class _Metric extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              height: 16 / 12,
-              color: adminText,
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(12) * 32 / 12,
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 16 / 12,
+                color: adminText,
+              ),
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 24,
-              height: 32 / 24,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(24) * 32 / 24,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 24,
+                  height: 32 / 24,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
             ),
           ),
         ],

@@ -29,8 +29,7 @@ class ControlledCoupon implements AdminPercentageCouponSource {
   Future<AdminPercentageCoupon?> fetch() => result.future;
 }
 
-Finder create = find.byKey(const ValueKey('coupon-create'));
-Finder draft = find.byKey(const ValueKey('coupon-draft'));
+Finder create = find.byKey(const ValueKey('coupon-draft'));
 
 void main() {
   test('P2 numbers and date are a display fixture; examples are not a saved code, limit or expiry', () async {
@@ -77,8 +76,11 @@ void main() {
       }
       expect(find.byType(TextField), findsNothing);
       expect(find.byType(DatePickerDialog), findsNothing);
-      expect(tester.widget<FilledButton>(draft).onPressed, isNull);
+      expect(find.text('Lưu nháp'), findsOneWidget);
+      expect(find.text('Tạo mã'), findsNothing);
       expect(tester.widget<FilledButton>(create).onPressed, isNull);
+      await tester.ensureVisible(create);
+      await tester.pumpAndSettle();
       await tester.tap(create);
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsNothing);
@@ -224,6 +226,8 @@ void main() {
             .selected,
         isTrue,
       );
+      await tester.ensureVisible(find.byKey(const ValueKey('coupon-cancel')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('coupon-cancel')));
       await tester.pumpAndSettle();
       expect(find.byType(AdminPercentageCouponPage), findsNothing);
@@ -231,7 +235,11 @@ void main() {
         find.byKey(const ValueKey('admin-nav-percentageCoupon')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('coupon-parent-breadcrumb')));
+      expect(
+        find.byKey(const ValueKey('coupon-parent-breadcrumb')),
+        findsNothing,
+      );
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(AdminPercentageCouponPage), findsNothing);
       await tester.tap(
@@ -254,7 +262,7 @@ void main() {
   );
   for (final width in [390.0, 800.0, 1280.0]) {
     testWidgets(
-      'Web $width text120 wrapping and fixed footer, final field reachable, Drawer navigation',
+      'Web $width text120 save follows form, final field reachable, Drawer navigation',
       (tester) async {
         viewport(tester, width: width);
         tester.platformDispatcher.textScaleFactorTestValue = 1.2;
@@ -266,16 +274,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final before = tester.getRect(create);
-        expect(before.right, lessThanOrEqualTo(width));
-        expect(before.bottom, lessThanOrEqualTo(1400));
-        await tester.ensureVisible(find.text('dd/mm/yyyy'));
+        await tester.ensureVisible(create);
         await tester.pumpAndSettle();
+        expect(tester.getRect(create).right, lessThanOrEqualTo(width));
+        expect(tester.getRect(create).bottom, lessThanOrEqualTo(1400));
         expect(
           tester.getRect(find.text('dd/mm/yyyy')).bottom,
           lessThanOrEqualTo(tester.getRect(find.byType(CouponFooter)).top),
         );
-        expect(tester.getRect(create), before);
+        expect(find.text('Lưu nháp'), findsOneWidget);
         expect(find.byType(TextField), findsNWidgets(7));
         expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
         if (width < 960) {

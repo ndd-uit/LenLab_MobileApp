@@ -144,7 +144,7 @@ void main() {
     },
   );
   testWidgets(
-    'Forgot and remember are honest placeholders; keyboard keeps form reachable',
+    'Forgot notice and password visibility keep keyboard form reachable',
     (tester) async {
       tester.view.physicalSize = const Size(390, 800);
       tester.view.devicePixelRatio = 1;
@@ -153,7 +153,8 @@ void main() {
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpWidget(const AdminApp());
       await tester.pumpAndSettle();
-      for (final title in ['Quên mật khẩu?', 'Ghi nhớ đăng nhập']) {
+      expect(find.text('Ghi nhớ đăng nhập'), findsNothing);
+      for (final title in ['Quên mật khẩu?']) {
         await tester.ensureVisible(find.text(title));
         await tester.tap(find.text(title));
         await tester.pumpAndSettle();
@@ -165,6 +166,16 @@ void main() {
         find.byKey(const ValueKey('admin-password')),
         'draft',
       );
+      await tester.tap(find.byTooltip('Hiện mật khẩu'));
+      await tester.pumpAndSettle();
+      final passwordField = find.descendant(
+        of: find.byKey(const ValueKey('admin-password')),
+        matching: find.byType(TextField),
+      );
+      expect(tester.widget<TextField>(passwordField).obscureText, isFalse);
+      expect(tester.widget<TextField>(passwordField).controller!.text, 'draft');
+      await tester.tap(find.byTooltip('Ẩn mật khẩu'));
+      await tester.pumpAndSettle();
       tester.view.viewInsets = const FakeViewPadding(bottom: 320);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Đăng nhập ngay'));

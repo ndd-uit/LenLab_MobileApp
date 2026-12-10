@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../shared/admin_pagination.dart';
+
 import 'admin_order_detail.dart';
 
 import 'package:flutter/foundation.dart';
@@ -14,7 +16,7 @@ class AdminOrdersQuery {
     this.payment,
     this.page = 1,
   });
-  static const pageSize = 5;
+  static const pageSize = adminPageSize;
   final String search;
   final AdminOrderStatus? status;
   final AdminOrderPayment? payment;

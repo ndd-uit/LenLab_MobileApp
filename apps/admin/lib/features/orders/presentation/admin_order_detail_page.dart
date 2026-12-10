@@ -1,3 +1,6 @@
+import '../../../shared/widgets/admin_breadcrumb.dart';
+import '../../../app/admin_destination.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_order_navigation.dart';
@@ -118,6 +121,9 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
+          titlePadding: adminDialogTitlePadding,
+          contentPadding: adminDialogContentPadding,
+          actionsPadding: adminDialogActionsPadding,
           title: const Text('Hủy đơn hàng?'),
           content: Text(
             'Hủy #${detail.summary.displayCode}. Không thay thanh toán hoặc hoàn tiền.',
@@ -323,16 +329,16 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                 onPressed: widget.onMenu,
                 icon: const Icon(Icons.menu),
               ),
-            IconButton(
-              tooltip: 'Về danh sách đơn hàng',
-              onPressed: () => backToAdminOrders(context),
-              icon: detailAsset('imgLink', 31.609, 37.188),
-            ),
-            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  AdminBreadcrumb(
+                    parent: AdminDestination.orders.title,
+                    current: detail?.summary.displayCode ?? '...',
+                    parentKey: const ValueKey('orders-parent-breadcrumb'),
+                    onParent: () => backToAdminOrders(context),
+                  ),
                   Wrap(
                     spacing: 12,
                     runSpacing: 8,
@@ -401,7 +407,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                   _ => 'Duyệt đơn',
                 },
                 'imgContainer11',
-                const Color(0xFFD1A272),
+                adminAccent,
                 const Color(0xFF523A30),
                 onPressed: canAct && detail != null && next != null
                     ? () => transition(detail, next)

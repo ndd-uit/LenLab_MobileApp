@@ -1,9 +1,16 @@
+import '../../../shared/widgets/admin_list_styles.dart';
+
+import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_scope.dart';
+import '../../../shared/widgets/admin_form_error.dart';
+import '../../../widgets/admin_catalog_image.dart';
 import '../data/admin_products_source.dart';
 import '../data/api_admin_products_source.dart';
-import 'widgets/product_styles.dart';
+import 'widgets/product_editor_ui.dart';
+import 'product_variants_panel.dart';
+import 'product_images_panel.dart';
 
 Future<void> editAdminProduct(
   BuildContext context,
@@ -71,6 +78,11 @@ class _ProductEditorState extends State<_ProductEditor> {
     text: widget.product?.stock.toString(),
   );
   late final cover = TextEditingController(text: widget.product?.imageUrl);
+  late final description = TextEditingController(
+    text: widget.product?.description,
+  );
+  late final detail = TextEditingController(text: widget.product?.detail);
+  late String persistedCover = widget.product?.imageUrl ?? '';
   late ProductCategory? category =
       widget.categories.contains(widget.product?.category)
       ? widget.product!.category
@@ -78,14 +90,29 @@ class _ProductEditorState extends State<_ProductEditor> {
       ? widget.categories.firstOrNull
       : null;
   late bool visible = widget.product?.visible ?? false;
-  late final revision = widget.source.revision;
+  late int revision = widget.source.revision;
   String? error;
   bool busy = false;
+  bool variantBusy = false;
+  bool variantEditing = false;
+  int tab = 0;
+  bool loadedVariants = false;
+  bool loadedImages = false;
   bool get fromApi => widget.source is ApiAdminProductsSource;
+  bool get hasClassifications => fromApi && widget.product?.id != null;
   bool get canEditStock => !fromApi || widget.product == null;
   @override
   void dispose() {
-    for (final c in [sku, name, variant, price, stock, cover]) {
+    for (final c in [
+      sku,
+      name,
+      variant,
+      price,
+      stock,
+      cover,
+      description,
+      detail,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -102,7 +129,8 @@ class _ProductEditorState extends State<_ProductEditor> {
           .pickAndUpload(digital: false);
       if (mounted && widget.canSave() && path != null) cover.text = path;
     } catch (e) {
-      if (mounted && widget.canSave()) setState(() => error = '$e');
+      if (mounted && widget.canSave())
+        setState(() => error = adminFormError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -116,16 +144,13 @@ class _ProductEditorState extends State<_ProductEditor> {
     bool optional = false,
     bool readOnly = false,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       key: ValueKey('product-$key'),
       controller: c,
       enabled: !busy,
       readOnly: readOnly || (key == 'sku' && widget.product != null),
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: ProductEditorUi.input(label),
       keyboardType: number ? TextInputType.number : TextInputType.text,
       validator: (v) {
         if (optional) return null;
@@ -166,17 +191,14 @@ class _ProductEditorState extends State<_ProductEditor> {
           stock: count,
           category: selected,
           visible: visible,
-          stockTone: widget.product?.stock == count
-              ? widget.product!.stockTone
-              : count == 0
-              ? ProductStockTone.empty
-              : ProductStockTone.available,
+          stockTone: productStockTone(count),
+          description: description.text.trim(),
+          detail: detail.text.trim(),
           thumbnail: widget.product?.thumbnail ?? ProductThumbnail.pending,
           id: widget.product?.id,
           canEditStock: canEditStock,
           imageUrl: cover.text.trim().isEmpty ? null : cover.text.trim(),
-          coverChanged:
-              fromApi && cover.text.trim() != (widget.product?.imageUrl ?? ''),
+          coverChanged: fromApi && cover.text.trim() != persistedCover,
         ),
         originalSku: widget.product?.sku,
         original: widget.product,
@@ -188,120 +210,392 @@ class _ProductEditorState extends State<_ProductEditor> {
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted && widget.canSave()) setState(() => error = '$e');
+      if (mounted && widget.canSave())
+        setState(() => error = adminFormError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(
-      widget.product == null ? 'Thêm sản phẩm' : 'Chỉnh sửa sản phẩm',
-    ),
-    content: SizedBox(
-      width: 500,
-      child: SingleChildScrollView(
-        child: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              field(
-                'sku',
-                fromApi && widget.product == null
-                    ? 'SKU (để trống để tự sinh)'
-                    : 'SKU *',
-                sku,
-                optional: fromApi,
-              ),
-              field('name', 'Tên sản phẩm *', name),
-              if (!fromApi || widget.product != null)
-                field(
-                  'variant',
-                  'Thông tin biến thể',
-                  variant,
-                  optional: true,
-                  readOnly: fromApi,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy && !variantBusy,
+    child: AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      titlePadding: adminDialogTitlePadding,
+      contentPadding: adminDialogContentPadding,
+      actionsPadding: adminDialogActionsPadding,
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: ProductEditorUi.warm,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.inventory_2_outlined,
+              color: ProductEditorUi.ink,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.product == null
+                      ? 'Thêm sản phẩm'
+                      : 'Chỉnh sửa sản phẩm',
+                  style: ProductEditorUi.heading.copyWith(fontSize: 20),
                 ),
-              field('price', 'Giá (VND) *', price, number: true),
-              field(
-                'stock',
-                canEditStock ? 'Tồn kho *' : 'Tồn kho (theo biến thể)',
-                stock,
-                number: true,
-                readOnly: !canEditStock,
-              ),
-              if (!canEditStock)
-                const Text('Chỉnh số tồn trong mục Biến thể và tồn kho.'),
-              DropdownButtonFormField<ProductCategory>(
-                isExpanded: true,
-                initialValue: category,
-                decoration: const InputDecoration(
-                  labelText: 'Danh mục',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final v in widget.categories)
-                    DropdownMenuItem(value: v, child: Text(v.label)),
-                ],
-                onChanged: busy ? null : (v) => setState(() => category = v),
-                validator: (v) => v == null ? 'Chọn danh mục để lưu.' : null,
-              ),
-              SwitchListTile(
-                title: const Text('Hiển thị sản phẩm'),
-                value: visible,
-                onChanged: busy ? null : (v) => setState(() => visible = v),
-              ),
-              if (fromApi) ...[
-                TextFormField(
-                  controller: cover,
-                  enabled: !busy,
-                  decoration: const InputDecoration(
-                    labelText: 'Liên kết HTTPS của ảnh chính',
-                  ),
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty || text == widget.product?.imageUrl) {
-                      return null;
-                    }
-                    return (widget.source as ApiAdminProductsSource).api
-                            .acceptsImageUrl(text)
-                        ? null
-                        : 'Nhập liên kết ảnh HTTPS.';
-                  },
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: busy ? null : chooseCover,
-                    icon: const Icon(Icons.upload),
-                    label: const Text('Chọn ảnh'),
-                  ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Thông tin, hình ảnh và phân loại bán hàng.',
+                  style: ProductEditorUi.caption,
                 ),
               ],
-              if (error != null)
-                Text(error!, style: const TextStyle(color: Colors.red)),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: fromApi ? 800 : 500,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasClassifications) ...[
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: ProductEditorUi.surface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final entry in [
+                        (0, 'Thông tin chung', Icons.description_outlined),
+                        (1, 'Giá & tồn kho', Icons.inventory_2_outlined),
+                        (2, 'Hình ảnh', Icons.photo_library_outlined),
+                      ])
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: tab == entry.$1
+                                ? ProductEditorUi.ink
+                                : ProductEditorUi.muted,
+                            backgroundColor: tab == entry.$1
+                                ? Colors.white
+                                : Colors.transparent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                          ),
+                          icon: Icon(entry.$3, size: 18),
+                          label: Text(entry.$2),
+                          onPressed: busy || variantBusy
+                              ? null
+                              : () => setState(() {
+                                  tab = entry.$1;
+                                  if (tab == 1) loadedVariants = true;
+                                  if (tab == 2) loadedImages = true;
+                                }),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+              Offstage(
+                offstage: tab != 0,
+                child: Form(
+                  key: form,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final details = Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'Thông tin sản phẩm',
+                                style: ProductEditorUi.heading,
+                              ),
+                              const SizedBox(height: 20),
+                              if (!hasClassifications)
+                                field(
+                                  'sku',
+                                  fromApi && widget.product == null
+                                      ? 'SKU (để trống để tự sinh)'
+                                      : 'SKU *',
+                                  sku,
+                                  optional: fromApi,
+                                ),
+                              field('name', 'Tên sản phẩm *', name),
+                              if (!fromApi)
+                                field(
+                                  'variant',
+                                  'Thông tin biến thể',
+                                  variant,
+                                  optional: true,
+                                  readOnly: fromApi,
+                                ),
+                              if (!hasClassifications)
+                                field(
+                                  'price',
+                                  'Giá bán ban đầu (VND) *',
+                                  price,
+                                  number: true,
+                                ),
+                              if (!hasClassifications)
+                                field(
+                                  'stock',
+                                  canEditStock
+                                      ? 'Tồn kho *'
+                                      : 'Tồn kho (theo biến thể)',
+                                  stock,
+                                  number: true,
+                                  readOnly: !canEditStock,
+                                ),
+                              styledDropdownFormField<ProductCategory>(
+                                admin: true,
+                                isExpanded: true,
+                                initialValue: category,
+                                decoration: ProductEditorUi.input('Danh mục'),
+                                items: [
+                                  for (final v in widget.categories)
+                                    DropdownMenuItem(
+                                      value: v,
+                                      child: Text(v.label),
+                                    ),
+                                ],
+                                onChanged: busy
+                                    ? null
+                                    : (v) => setState(() => category = v),
+                                validator: (v) =>
+                                    v == null ? 'Chọn danh mục để lưu.' : null,
+                              ),
+                              const SizedBox(height: 16),
+                              Material(
+                                color: ProductEditorUi.surface,
+                                borderRadius: BorderRadius.circular(12),
+                                child: SwitchListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  title: const Text(
+                                    'Hiển thị sản phẩm',
+                                    style: ProductEditorUi.heading,
+                                  ),
+                                  subtitle: const Text(
+                                    'Cho phép khách xem và mua.',
+                                    style: ProductEditorUi.caption,
+                                  ),
+                                  activeTrackColor: ProductEditorUi.ink,
+                                  value: visible,
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(() => visible = v),
+                                ),
+                              ),
+                            ],
+                          );
+                          if (!fromApi) return details;
+                          final image = ProductEditorUi.card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'Ảnh sản phẩm',
+                                  style: ProductEditorUi.heading,
+                                ),
+                                const SizedBox(height: 12),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    color: Colors.white,
+                                    height: 220,
+                                    child: cover.text.trim().isNotEmpty
+                                        ? AdminCatalogImage(
+                                            cover.text.trim(),
+                                            fit: BoxFit.contain,
+                                          )
+                                        : const Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons
+                                                    .add_photo_alternate_outlined,
+                                                size: 36,
+                                                color: ProductEditorUi.muted,
+                                              ),
+                                              SizedBox(height: 10),
+                                              Text(
+                                                'Chưa có ảnh',
+                                                style: ProductEditorUi.caption,
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: busy
+                                      ? null
+                                      : hasClassifications
+                                      ? () => setState(() {
+                                          tab = 2;
+                                          loadedImages = true;
+                                        })
+                                      : chooseCover,
+                                  icon: const Icon(
+                                    Icons.upload_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    hasClassifications
+                                        ? 'Quản lý ảnh'
+                                        : cover.text.trim().isEmpty
+                                        ? 'Chọn ảnh'
+                                        : 'Đổi ảnh',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (constraints.maxWidth < 620 ||
+                              MediaQuery.textScalerOf(context).scale(14) > 19) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                details,
+                                const SizedBox(height: 20),
+                                image,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 3, child: details),
+                              const SizedBox(width: 24),
+                              Expanded(flex: 2, child: image),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Nội dung sản phẩm',
+                        style: ProductEditorUi.heading,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const ValueKey('product-description'),
+                        controller: description,
+                        enabled: !busy,
+                        minLines: 3,
+                        maxLines: 6,
+                        maxLength: 50000,
+                        decoration: ProductEditorUi.input('Mô tả sản phẩm')
+                            .copyWith(
+                              counterText: '',
+                              hintText: 'Giới thiệu ngắn về sản phẩm, chất liệu, điểm nổi bật…',
+                            ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const ValueKey('product-detail'),
+                        controller: detail,
+                        enabled: !busy,
+                        minLines: 4,
+                        maxLines: 8,
+                        maxLength: 50000,
+                        decoration: ProductEditorUi.input('Thông tin chi tiết')
+                            .copyWith(
+                              counterText: '',
+                              hintText: 'Kích thước, thành phần, hướng dẫn sử dụng và bảo quản…',
+                            ),
+                      ),
+                      if (error != null)
+                        Text(error!, style: const TextStyle(color: Colors.red)),
+                    ],
+                  ),
+                ),
+              ),
+              if (hasClassifications && loadedVariants)
+                Offstage(
+                  offstage: tab != 1,
+                  child: ProductVariantsPanel(
+                    source: widget.source as ApiAdminProductsSource,
+                    productId: widget.product!.id!,
+                    canEdit: widget.canSave,
+                    onChanged: () {
+                      if (mounted)
+                        setState(() => revision = widget.source.revision);
+                    },
+                    onBusy: (value) {
+                      if (mounted) setState(() => variantBusy = value);
+                    },
+                    onEditing: (value) {
+                      if (mounted) setState(() => variantEditing = value);
+                    },
+                  ),
+                ),
+              if (hasClassifications && loadedImages)
+                Offstage(
+                  offstage: tab != 2,
+                  child: ProductImagesPanel(
+                    source: widget.source as ApiAdminProductsSource,
+                    productId: widget.product!.id!,
+                    canEdit: widget.canSave,
+                    onChanged: () {
+                      if (mounted)
+                        setState(() => revision = widget.source.revision);
+                    },
+                    onBusy: (value) {
+                      if (mounted) setState(() => variantBusy = value);
+                    },
+                    onCoverChanged: (url) {
+                      if (mounted)
+                        setState(() {
+                          persistedCover = url ?? '';
+                          cover.text = persistedCover;
+                        });
+                    },
+                  ),
+                ),
             ],
           ),
         ),
       ),
+      actions: [
+        if (tab != 1 || !variantEditing)
+          OutlinedButton(
+            onPressed: busy || variantBusy
+                ? null
+                : () => Navigator.pop(context),
+            child: Text(tab == 0 ? 'Hủy' : 'Đóng'),
+          ),
+        if (tab == 0)
+          FilledButton(
+            key: const ValueKey('product-save'),
+            onPressed: busy ? null : save,
+            style: ProductEditorUi.primary,
+            child: Text(busy ? 'Đang lưu…' : 'Lưu sản phẩm'),
+          ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('Hủy'),
-      ),
-      FilledButton(
-        key: const ValueKey('product-save'),
-        onPressed: busy ? null : save,
-        style: FilledButton.styleFrom(
-          backgroundColor: productAccent,
-          foregroundColor: productInk,
-        ),
-        child: Text(busy ? 'Đang lưu…' : 'Lưu sản phẩm'),
-      ),
-    ],
   );
 }
 
@@ -319,6 +613,9 @@ Future<void> deleteAdminProduct(
   final yes = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
+      titlePadding: adminDialogTitlePadding,
+      contentPadding: adminDialogContentPadding,
+      actionsPadding: adminDialogActionsPadding,
       title: Text(hides ? 'Ẩn sản phẩm?' : 'Xóa sản phẩm?'),
       content: Text(
         hides

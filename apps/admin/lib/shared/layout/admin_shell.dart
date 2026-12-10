@@ -23,6 +23,7 @@ import '../../features/customers/presentation/admin_customer_detail_page.dart';
 import 'admin_header.dart';
 import 'admin_sidebar.dart';
 import 'admin_styles.dart';
+import '../widgets/admin_list_styles.dart';
 import '../../features/reviews/presentation/admin_reviews_page.dart';
 import '../../features/settings/presentation/admin_settings_page.dart';
 import '../../features/conversations/data/admin_conversations_source.dart';
@@ -64,12 +65,6 @@ class AdminShell extends StatelessWidget {
       final session = AdminScope.of(context);
       final productsSource = session.productsSource;
       final live = session.api != null;
-      final listPage =
-          destination == AdminDestination.products ||
-          destination == AdminDestination.appearance ||
-          destination == AdminDestination.conversations ||
-          destination == AdminDestination.orders ||
-          destination == AdminDestination.customers;
       void select(BuildContext shellContext, AdminDestination target) {
         if (compact) Navigator.pop(shellContext);
         if (customerDetail && target == AdminDestination.customers) {
@@ -84,14 +79,10 @@ class AdminShell extends StatelessWidget {
       }
 
       return Scaffold(
-        backgroundColor: destination == AdminDestination.reviews
-            ? const Color(0xFFF9FAFB)
-            : listPage
-            ? const Color(0xFFF3F4F6)
-            : adminCanvas,
+        backgroundColor: adminCanvas,
         drawer: compact
             ? Drawer(
-                width: 256,
+                width: adminSidebarWidth,
                 shape: const RoundedRectangleBorder(),
                 child: Builder(
                   builder: (drawerContext) => AdminSidebar(
@@ -238,24 +229,7 @@ class AdminShell extends StatelessWidget {
                           ),
                           Expanded(
                             child: SingleChildScrollView(
-                              padding: EdgeInsets.fromLTRB(
-                                listPage
-                                    ? 24
-                                    : compact
-                                    ? 24
-                                    : 32,
-                                listPage
-                                    ? 24
-                                    : compact
-                                    ? 32
-                                    : 64,
-                                listPage
-                                    ? 24
-                                    : compact
-                                    ? 24
-                                    : 32,
-                                32,
-                              ),
+                              padding: adminPagePadding,
                               child: destination == AdminDestination.dashboard
                                   ? DashboardContent(
                                       source: AdminScope.of(context)

@@ -1,11 +1,12 @@
 import '../../../data/admin_api.dart';
+import '../../../shared/admin_pagination.dart';
 import 'admin_conversations_source.dart';
 
 class ApiAdminConversationsSource implements LiveAdminConversationsSource {
   ApiAdminConversationsSource(this.api);
 
   final AdminApi api;
-  static const pageSize = 20;
+  static const pageSize = adminPageSize;
 
   Future<({List<AdminConversation> items, int page, int total})> fetchPage(
     int page,
@@ -113,11 +114,12 @@ class ApiAdminConversationsSource implements LiveAdminConversationsSource {
     final instant = DateTime.tryParse(row['created_at'] as String? ?? '')
         ?.toLocal();
     final sender = fromAdmin ? 'Nhân viên LENLAB' : 'Khách hàng';
+    String pad(int n) => n.toString().padLeft(2, '0');
     return AdminConversationMessage(
       text: row['message'] as String,
       caption: instant == null
           ? sender
-          : '$sender · ${instant.toString().substring(0, 16)}',
+          : '$sender · ${pad(instant.day)}/${pad(instant.month)}/${instant.year} ${pad(instant.hour)}:${pad(instant.minute)}',
       fromAdmin: fromAdmin,
       resolvableId: !fromAdmin && row.containsKey('admin_resolved_at')
           ? row['id'] as String?

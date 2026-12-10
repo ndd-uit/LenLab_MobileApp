@@ -1,3 +1,5 @@
+import '../../../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
@@ -94,6 +96,9 @@ class _CatalogOptionsDialogState extends State<_CatalogOptionsDialog> {
     final category = item is ProductCategory ? item : null;
     final variant = item is AdminProductVariant ? item : null;
     final name = category?.label ?? variant?.name;
+    var selectedIcon = categoryIconLabels.containsKey(category?.icon)
+        ? category!.icon
+        : 'default';
     final form = GlobalKey<FormState>();
     final values = <String, String>{};
     var busy = false;
@@ -161,6 +166,7 @@ class _CatalogOptionsDialogState extends State<_CatalogOptionsDialog> {
                 await widget.source.saveCategory(
                   values['name']!,
                   original: category,
+                  icon: selectedIcon,
                 );
               } else {
                 await widget.source.saveVariant(
@@ -190,11 +196,14 @@ class _CatalogOptionsDialogState extends State<_CatalogOptionsDialog> {
           return PopScope(
             canPop: !busy,
             child: AlertDialog(
+              titlePadding: adminDialogTitlePadding,
+              contentPadding: adminDialogContentPadding,
+              actionsPadding: adminDialogActionsPadding,
               title: Text(
                 _managingCategories
                     ? category == null
                           ? 'Thêm danh mục'
-                          : 'Đổi tên danh mục'
+                          : 'Sửa danh mục'
                     : variant == null
                     ? 'Thêm biến thể'
                     : 'Chỉnh biến thể',
@@ -214,6 +223,33 @@ class _CatalogOptionsDialogState extends State<_CatalogOptionsDialog> {
                           initial: name,
                           readOnly: variant != null,
                         ),
+                        if (_managingCategories)
+                          styledDropdownFormField<String>(
+                            admin: true,
+                            initialValue: selectedIcon,
+                            decoration: const InputDecoration(
+                              labelText: 'Biểu tượng',
+                            ),
+                            items: [
+                              for (final entry in categoryIconLabels.entries)
+                                DropdownMenuItem(
+                                  value: entry.key,
+                                  child: Row(
+                                    children: [
+                                      CategoryIcon(value: entry.key),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: Text(entry.value)),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                            onChanged: busy
+                                ? null
+                                : (value) {
+                                    if (value != null)
+                                      update(() => selectedIcon = value);
+                                  },
+                          ),
                         if (!_managingCategories) ...[
                           field(
                             'sku',
@@ -290,6 +326,9 @@ class _CatalogOptionsDialogState extends State<_CatalogOptionsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    titlePadding: adminDialogTitlePadding,
+    contentPadding: adminDialogContentPadding,
+    actionsPadding: adminDialogActionsPadding,
     title: Text(
       _managingCategories ? 'Quản lý danh mục' : 'Biến thể và tồn kho',
     ),

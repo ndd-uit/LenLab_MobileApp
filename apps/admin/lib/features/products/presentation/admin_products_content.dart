@@ -9,9 +9,10 @@ import 'widgets/products_filters.dart';
 import 'widgets/products_pagination.dart';
 import 'widgets/products_table.dart';
 import 'product_editor.dart';
-import 'catalog_options_dialog.dart';
+
 import '../../../app/admin_scope.dart';
 import '../../../widgets/admin_delete_confirmation.dart';
+import '../../../shared/widgets/admin_selection_bar.dart';
 
 class AdminProductsContent extends StatefulWidget {
   const AdminProductsContent({super.key, this.source});
@@ -30,7 +31,7 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
   int _generation = 0;
   int _requestedPage = 1;
   Timer? _debounce;
-  final _selected = <String>{};
+  final _selected = <String, AdminProduct>{};
 
   @override
   void initState() {
@@ -72,21 +73,46 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
     if (mounted) _load(page: _requestedPage);
   }
 
-  void _load({int page = 1, bool debounce = false}) {
+  AdminProductsQuery _query(int page) => AdminProductsQuery(
+    search: _search.text,
+    category: _category,
+    visibility: _visibility,
+    page: page,
+  );
+
+  void _changePage(int page) {
+    final source = _source;
+    final cached = source is ApiAdminProductsSource
+        ? source.pageFromSnapshot(_query(page))
+        : null;
+    if (cached == null) {
+      _load(page: page, preserveSelection: true);
+      return;
+    }
+    _debounce?.cancel();
+    _generation++;
+    setState(() {
+      _requestedPage = cached.page;
+      _result = cached;
+      _loading = false;
+      _error = false;
+    });
+  }
+
+  void _load({
+    int page = 1,
+    bool debounce = false,
+    bool preserveSelection = false,
+  }) {
     _requestedPage = page;
     _debounce?.cancel();
     final generation = ++_generation;
-    final query = AdminProductsQuery(
-      search: _search.text,
-      category: _category,
-      visibility: _visibility,
-      page: page,
-    );
+    final query = _query(page);
     setState(() {
       _loading = true;
       _error = false;
       _result = null;
-      _selected.clear();
+      if (!preserveSelection) _selected.clear();
     });
     Future<void> fetch() async {
       try {
@@ -95,6 +121,15 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
         setState(() {
           _result = result;
           _loading = false;
+          for (final product in result.items) {
+            if (_selected.containsKey(product.id)) {
+              if (product.canChangeVisibility) {
+                _selected[product.id!] = product;
+              } else {
+                _selected.remove(product.id);
+              }
+            }
+          }
         });
       } catch (_) {
         if (!mounted || generation != _generation) return;
@@ -124,7 +159,7 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
     if (id == null) return;
     setState(() {
       if (selected) {
-        _selected.add(id);
+        _selected[id] = product;
       } else {
         _selected.remove(id);
       }
@@ -133,28 +168,25 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
 
   void _selectPage(bool selected) {
     setState(() {
-      _selected.clear();
-      if (selected) {
-        _selected.addAll(
-          _result!.items
-              .where((product) => product.canChangeVisibility)
-              .map((product) => product.id)
-              .whereType<String>(),
-        );
+      for (final product in _result!.items) {
+        final id = product.id;
+        if (id == null || !product.canChangeVisibility) continue;
+        if (selected) {
+          _selected[id] = product;
+        } else {
+          _selected.remove(id);
+        }
       }
     });
   }
 
-  Set<String> _visibilityTargets(bool visible) =>
-      (_result?.items ?? const <AdminProduct>[])
-          .where(
-            (product) =>
-                product.canChangeVisibility && product.visible != visible,
-          )
-          .map((product) => product.id)
-          .whereType<String>()
-          .where(_selected.contains)
-          .toSet();
+  Set<String> _visibilityTargets(bool visible) => _selected.values
+      .where(
+        (product) => product.canChangeVisibility && product.visible != visible,
+      )
+      .map((product) => product.id)
+      .whereType<String>()
+      .toSet();
 
   Future<void> _changeVisibility(bool visible) async {
     final session = AdminScope.maybeOf(context);
@@ -246,7 +278,7 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
                   'Không thể tải danh sách sản phẩm',
                   'Vui lòng thử lại. Bộ lọc của bạn được giữ nguyên.',
                   'Thử lại',
-                  () => _load(page: _requestedPage),
+                  () => _load(page: _requestedPage, preserveSelection: true),
                 )
               : _result!.total == 0
               ? _message(
@@ -263,36 +295,26 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (canSetVisibility && (hideCount > 0 || showCount > 0))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 8,
-                        ),
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            if (hideCount > 0)
-                              _visibilityButton(false, hideCount),
-                            if (showCount > 0)
-                              _visibilityButton(true, showCount),
-                          ],
-                        ),
+                      AdminSelectionBar(
+                        summary: 'Đã chọn ${_selected.length} sản phẩm',
+                        hint:
+                            _selected.keys.any(
+                              (id) => !_result!.items.any((p) => p.id == id),
+                            )
+                            ? 'Lựa chọn bao gồm sản phẩm ở các trang khác.'
+                            : null,
+                        onClear: () => setState(_selected.clear),
+                        actions: [
+                          if (hideCount > 0)
+                            _visibilityButton(false, hideCount),
+                          if (showCount > 0) _visibilityButton(true, showCount),
+                        ],
                       ),
                     ProductsTable(
                       products: _result!.items,
-                      selected: _selected,
+                      selected: _selected.keys.toSet(),
                       onSelect: canSetVisibility ? _selectProduct : null,
                       onSelectPage: canSetVisibility ? _selectPage : null,
-                      onVariants:
-                          _source is ApiAdminProductsSource &&
-                              AdminScope.maybeOf(context)?.signedIn == true
-                          ? (product) => manageCatalogOptions(
-                              context,
-                              _source as ApiAdminProductsSource,
-                              product: product,
-                            )
-                          : null,
                       onEdit:
                           _source is AdminProductsCommands &&
                               AdminScope.maybeOf(context)?.signedIn == true
@@ -305,10 +327,7 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
                           ? (p) => deleteAdminProduct(context, _source, p)
                           : null,
                     ),
-                    ProductsPagination(
-                      result: _result!,
-                      onPage: (page) => _load(page: page),
-                    ),
+                    ProductsPagination(result: _result!, onPage: _changePage),
                   ],
                 ),
         ),

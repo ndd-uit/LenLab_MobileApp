@@ -326,7 +326,10 @@ void main() {
       expect(tester.getSize(surface).width, lessThan(600));
       await tester.tap(find.text('Theo tháng'));
       await tester.pumpAndSettle();
-      expect(find.byType(DropdownButtonFormField<int>), findsNWidgets(2));
+      expect(
+        find.byWidgetPredicate((widget) => widget is FormField<int>),
+        findsNWidgets(2),
+      );
       await tester.tapAt(const Offset(30, 30));
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
@@ -335,7 +338,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Theo năm'));
       await tester.pumpAndSettle();
-      expect(find.byType(DropdownButtonFormField<int>), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((widget) => widget is FormField<int>),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Áp dụng'));
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);

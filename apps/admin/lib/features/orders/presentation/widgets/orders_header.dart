@@ -10,7 +10,7 @@ class OrdersHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    padding: adminHeaderPadding,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: adminListBorder)),
@@ -79,7 +79,7 @@ class OrdersHeader extends StatelessWidget {
                 icon: orderAsset('imgContainer10', 8.148, 8.148),
                 label: const Text(
                   'Tạo đơn hàng',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                 ),
               ),
             ),

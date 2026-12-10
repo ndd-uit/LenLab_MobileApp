@@ -1,3 +1,5 @@
+import '../../../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../shared/layout/admin_styles.dart';
@@ -142,6 +144,9 @@ class _DashboardContentState extends State<DashboardContent> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          titlePadding: adminDialogTitlePadding,
+          contentPadding: adminDialogContentPadding,
+          actionsPadding: adminDialogActionsPadding,
           title: const Text('Biến thể tồn dưới 5'),
           content: SizedBox(
             width: 560,
@@ -236,7 +241,7 @@ class _DashboardContentState extends State<DashboardContent> {
                 ? () => Navigator.of(context).pushNamed('/orders')
                 : null,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFD97757),
+              backgroundColor: adminAccent,
               foregroundColor: const Color(0xFF332620),
               disabledBackgroundColor: adminDisabledBackground,
               disabledForegroundColor: adminDisabledForeground,
@@ -268,7 +273,7 @@ class _DashboardContentState extends State<DashboardContent> {
           color: adminDisabledForeground,
         ),
       ),
-      const SizedBox(height: 32),
+      const SizedBox(height: 24),
       Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -336,16 +341,16 @@ class _DashboardContentState extends State<DashboardContent> {
                   source: source,
                   refreshVersion: _refreshVersion,
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 DashboardRecentOrders(
                   key: ValueKey(('recentOrders', source)),
                   api: source.api,
                   refreshVersion: _refreshVersion,
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 _buildLiveProducts(source),
               ] else if (snapshot != null) ...[
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 DashboardProducts(items: snapshot.products),
               ],
             ],

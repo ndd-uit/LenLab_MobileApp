@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
@@ -35,5 +35,11 @@ export class OrdersController {
   @ApiOperation({ summary: 'Mua lại (thêm toàn bộ sản phẩm của đơn cũ vào giỏ hàng)' })
   reorder(@CurrentUser('id') userId: string, @Param('id') id: string) {
     return this.ordersService.reorder(userId, id);
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({ summary: 'Hủy đơn của tôi khi chờ xác nhận và chưa thanh toán' })
+  cancel(@CurrentUser('id') userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.ordersService.cancelOrder(userId, id);
   }
 }

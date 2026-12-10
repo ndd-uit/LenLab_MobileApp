@@ -158,14 +158,19 @@ void main() {
       await tester.tap(find.byTooltip('Trang 2'));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('customer-detail-DEMO-USR-005')),
+        find.byKey(const ValueKey('customer-detail-shared-only')),
       );
       await tester.pumpAndSettle();
       expect(find.byType(AdminCustomerDetailPage), findsOneWidget);
-      expect(find.text('demo5@example.com'), findsOneWidget);
-      await tester.tap(find.text('Quay lại'));
+      expect(find.text('shared-only@example.com'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('customers-parent-breadcrumb')),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 5-8 trong số 11 người dùng'), findsOneWidget);
+      expect(
+        find.text('Hiển thị 11-11 trong số 11 người dùng'),
+        findsOneWidget,
+      );
       await tester.enterText(
         find.byKey(const ValueKey('customers-search')),
         'linh.tran',
@@ -201,7 +206,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('mai.pham@example.com'), findsOneWidget);
-      await tester.tap(find.text('Quay lại'));
+      await tester.tap(
+        find.byKey(const ValueKey('customers-parent-breadcrumb')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Quản lý người dùng'), findsOneWidget);
       active.signOut();

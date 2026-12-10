@@ -52,7 +52,7 @@ void main() {
       expectOverview(tester);
     });
     for (final entry in ['sidebar', 'direct-url', 'no-history']) {
-      for (final action in ['coupon-cancel', 'coupon-parent-breadcrumb']) {
+      for (final action in ['coupon-cancel', 'platform-back']) {
         testWidgets('$path $entry $action returns to overview', (tester) async {
           viewport(tester);
           final session = await createSession();
@@ -102,17 +102,18 @@ void main() {
           final breadcrumb = find.byKey(
             const ValueKey('coupon-parent-breadcrumb'),
           );
-          expect(
-            find.descendant(of: breadcrumb, matching: find.text('Tổng quan')),
-            findsOneWidget,
-          );
+          expect(breadcrumb, findsNothing);
           final existingParent = entry == 'no-history'
               ? null
               : ModalRoute.of(tester.element(find.byType(AdminShell).first));
-            if (entry == 'no-history') {
+          if (entry == 'no-history') {
             expect(navigator(tester).canPop(), isFalse);
-            }
-          await tester.tap(find.byKey(ValueKey(action)));
+          }
+          if (action == 'platform-back') {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tap(find.byKey(ValueKey(action)));
+          }
           await tester.pumpAndSettle();
           expectOverview(tester);
           if (existingParent != null) {
@@ -150,6 +151,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('coupon-type-percentage')));
       await tester.pumpAndSettle();
     }
+    await tester.ensureVisible(find.byKey(const ValueKey('coupon-cancel')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('coupon-cancel')));
     await tester.pumpAndSettle();
     expectOverview(tester);

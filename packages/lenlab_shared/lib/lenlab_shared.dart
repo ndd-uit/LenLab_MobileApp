@@ -1,5 +1,7 @@
 library;
 
+export 'src/ui/category_icons.dart';
+
 export 'src/domain/models.dart';
 export 'src/domain/customer_identity.dart';
 export 'src/domain/customer_voucher_candidate.dart';
@@ -24,3 +26,5 @@ export 'src/data/review_photo.dart';
 export 'src/state/lenlab_store.dart';
 export 'src/ui/theme.dart';
 export 'src/ui/widgets.dart';
+export 'src/ui/dropdown_styles.dart';
+export 'src/ui/order_status_palette.dart';

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'settings_styles.dart';
+import '../../../../shared/widgets/admin_list_styles.dart';
 
 class SettingsHeader extends StatelessWidget {
   const SettingsHeader({super.key, this.onMenu});
   final VoidCallback? onMenu;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    padding: adminHeaderPadding,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: settingsBorder)),
@@ -23,25 +24,10 @@ class SettingsHeader extends StatelessWidget {
                 icon: const Icon(Icons.menu, color: adminText),
               ),
             Expanded(
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Cấu hình hệ thống',
-                    style: TextStyle(
-                      fontSize: 18,
-                      height: 28 / 18,
-                      fontWeight: FontWeight.bold,
-                      color: adminHeading,
-                    ),
-                  ),
-                  if (c.maxWidth >= 750)
-                    const Text(
-                      '|',
-                      style: TextStyle(fontSize: 16, color: adminText),
-                    ),
+                  const Text('Cấu hình hệ thống', style: adminPageTitleStyle),
                   const Text(
                     'Tùy chỉnh giao diện & Thông báo',
                     style: TextStyle(

@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 
 class OrderRecipientDialog extends StatefulWidget {
@@ -53,6 +55,9 @@ class _OrderRecipientDialogState extends State<OrderRecipientDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: AlertDialog(
+      titlePadding: adminDialogTitlePadding,
+      contentPadding: adminDialogContentPadding,
+      actionsPadding: adminDialogActionsPadding,
       title: const Text('Sửa người nhận'),
       scrollable: true,
       content: Form(

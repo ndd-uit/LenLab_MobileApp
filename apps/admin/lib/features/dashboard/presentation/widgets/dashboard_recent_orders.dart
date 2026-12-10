@@ -37,7 +37,10 @@ class _DashboardRecentOrdersState extends State<DashboardRecentOrders> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Đơn hàng gần đây', style: Theme.of(context).textTheme.titleLarge),
+        const Text(
+          'Đơn hàng gần đây',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 12),
         FutureBuilder<
           List<({AdminOrderSummary summary, String? paymentStatus})>

@@ -17,7 +17,7 @@ void main() {
   testWidgets('live list shows Vietnamese voucher details and backend usage', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -70,12 +70,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('saved-voucher-id-for-fixed')),
-    );
+    await tester.ensureVisible(find.text('TEST25'));
     expect(find.text('TEST25'), findsOneWidget);
     expect(find.text('Đã công bố'), findsOneWidget);
-    expect(find.text('Ngừng công bố'), findsOneWidget);
+    expect(find.byTooltip('Ngừng công bố'), findsOneWidget);
     expect(find.text('Giảm 25.000đ'), findsOneWidget);
     expect(find.text('Hiệu lực 01/12/2026 – 04/12/2026'), findsOneWidget);
     expect(find.text('Đã dùng 2/10 lượt'), findsOneWidget);
@@ -190,7 +188,7 @@ void main() {
           amount: 25000,
           minimumOrder: 100000,
           quantityLimit: 10,
-          startDateLabel: '01/12/2026',
+          startDateLabel: '1/12/2026',
           expiryDateLabel: '04/12/2026',
         ),
       );

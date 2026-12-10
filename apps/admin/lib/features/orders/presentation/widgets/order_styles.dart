@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
+import '../../../../shared/widgets/admin_list_styles.dart';
+
 export '../../../../shared/widgets/admin_list_styles.dart';
 
-const orderAccent = Color(0xFFE09F56);
+const orderAccent = adminAccent;
 Widget orderAsset(String alias, double width, double height) =>
     P2Asset.node('2026:7027', alias, width: width, height: height);
 

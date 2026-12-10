@@ -83,6 +83,11 @@ export class AdminCatalogController {
   ) {
     return this.catalog.productVariants(id);
   }
+  @Get('products/:id/images') productImages(
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.catalog.productImages(id);
+  }
   @Post('products/hide')
   @HttpCode(200)
   hideProducts(@Body('ids') ids: unknown) {
@@ -92,6 +97,9 @@ export class AdminCatalogController {
   @HttpCode(200)
   showProducts(@Body('ids') ids: unknown) {
     return this.catalog.setProductsVisibility(ids, true);
+  }
+  @Patch('banners/reorder') reorderBanners(@Body() body: unknown) {
+    return this.catalog.reorderBanners(body);
   }
   @Post(':resource') create(
     @Param('resource') resource: string,

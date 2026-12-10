@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../../shared/widgets/admin_list_styles.dart';
 import 'review_card.dart';
@@ -12,6 +13,7 @@ class ReviewsHeader extends StatelessWidget {
     required this.onStars,
     this.onRefresh,
     this.onMenu,
+    this.controlsOnly = false,
   });
   final TextEditingController search;
   final ValueChanged<String> onSearch;
@@ -19,9 +21,10 @@ class ReviewsHeader extends StatelessWidget {
   final ValueChanged<int?> onStars;
   final VoidCallback? onRefresh;
   final VoidCallback? onMenu;
+  final bool controlsOnly;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+    padding: controlsOnly ? const EdgeInsets.all(12) : adminHeaderPadding,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: adminListBorder)),
@@ -78,7 +81,7 @@ class ReviewsHeader extends StatelessWidget {
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
-              vertical: 12,
+              vertical: 10,
             ),
             prefixIcon: Center(
               widthFactor: 1,
@@ -108,20 +111,24 @@ class ReviewsHeader extends StatelessWidget {
         final filter = PopupMenuButton<int>(
           key: const ValueKey('reviews-stars'),
           tooltip: 'Lọc theo sao',
-          initialValue: stars ?? 0,
+          position: PopupMenuPosition.under,
           onSelected: (value) => onStars(value == 0 ? null : value),
           itemBuilder: (_) => [
             for (var value = 0; value <= 5; value++)
               PopupMenuItem(
                 value: value,
-                child: Text(value == 0 ? 'Tất cả số sao' : '$value sao'),
+                child: DropdownOption(
+                  selected: value == (stars ?? 0),
+                  child: Text(value == 0 ? 'Tất cả số sao' : '$value sao'),
+                ),
               ),
           ],
           child: Container(
+            constraints: const BoxConstraints(minHeight: adminControlSize),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               border: Border.all(color: const Color(0xFFD1D5DB)),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -151,19 +158,23 @@ class ReviewsHeader extends StatelessWidget {
               ),
           ],
         );
-        return c.maxWidth >= 930 &&
-                MediaQuery.textScalerOf(context).scale(14) <= 16
+        if (!controlsOnly) return title;
+        return c.maxWidth >= 600
             ? Row(
                 children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 16),
-                  controls,
+                  SizedBox(width: 320, height: adminControlSize, child: input),
+                  const Spacer(),
+                  filter,
+                  const SizedBox(width: 12),
+                  if (onRefresh != null)
+                    IconButton(
+                      tooltip: 'Tải lại đánh giá',
+                      onPressed: onRefresh,
+                      icon: const Icon(Icons.refresh),
+                    ),
                 ],
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [title, const SizedBox(height: 16), controls],
-              );
+            : controls;
       },
     ),
   );

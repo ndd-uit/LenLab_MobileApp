@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../shared/layout/admin_styles.dart';
+import '../../../../shared/widgets/admin_list_styles.dart';
 
 const conversationInk = Color(0xFF523629);
 const conversationSelected = Color(0xFFF7EBDE);
@@ -8,10 +9,7 @@ const conversationSelected = Color(0xFFF7EBDE);
 Widget conversationCard({required Widget child, double padding = 16}) =>
     Container(
       padding: EdgeInsets.all(padding),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: adminListSurface(),
       child: child,
     );
 

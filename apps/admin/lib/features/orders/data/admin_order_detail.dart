@@ -8,10 +8,11 @@ class AdminOrderLine {
     required this.quantity,
     required this.unitPrice,
     this.imageAlias,
+    this.imageUrl,
   });
   final String sku, name, variant;
   final int quantity, unitPrice;
-  final String? imageAlias;
+  final String? imageAlias, imageUrl;
   int get total => quantity * unitPrice;
 }
 

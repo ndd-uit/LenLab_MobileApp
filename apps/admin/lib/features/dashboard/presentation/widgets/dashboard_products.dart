@@ -75,7 +75,7 @@ class DashboardProducts extends StatelessWidget {
         Stack(
           children: [
             SizedBox(
-              height: 220,
+              height: 176,
               width: double.infinity,
               child: item.imageUrl != null
                   ? AdminCatalogImage(item.imageUrl!)
@@ -89,7 +89,7 @@ class DashboardProducts extends StatelessWidget {
                   : P2Asset.node(
                       '2026:5862',
                       item.imageAlias!,
-                      height: 220,
+                      height: 176,
                       fit: BoxFit.cover,
                     ),
             ),

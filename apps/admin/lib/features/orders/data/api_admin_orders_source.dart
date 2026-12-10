@@ -73,6 +73,8 @@ class ApiAdminOrdersSource extends ChangeNotifier
       summary: _summary(row),
       apiId: row['id'] as String?,
       canEditRecipient: row['status'] == 'pending',
+      canCancel: _canCancel(row),
+      email: row['users']?['email'] as String?,
       updatedAt: row['updated_at'] as String?,
       address: row['address'] as String?,
       shipping: (row['shipping_fee'] as num?)?.toInt(),
@@ -81,14 +83,29 @@ class ApiAdminOrdersSource extends ChangeNotifier
       paymentStatusLabel: _paymentStatus(row),
       lines: [
         for (final line in (row['order_items'] as List? ?? const []))
-          AdminOrderLine(
-            sku: line['products']?['sku'] as String? ?? '',
-            name: line['products']?['name'] as String? ?? 'Sản phẩm',
-            variant: line['variant'] as String,
-            quantity: (line['quantity'] as num).toInt(),
-            unitPrice: (line['unit_price'] as num).toInt(),
-          ),
+          _orderLine(line as Map<String, dynamic>),
       ],
+    );
+  }
+
+  static AdminOrderLine _orderLine(Map<String, dynamic> line) {
+    final product = line['products'] as Map?;
+    final images = (product?['product_images'] as List? ?? const [])
+        .whereType<Map>();
+    final image =
+        images.where((item) => item['is_primary'] == true).firstOrNull ??
+        images.firstOrNull;
+    final variant = line['variant'] as String;
+    final variants = (product?['product_variants'] as List? ?? const [])
+        .whereType<Map>();
+    final match = variants.where((item) => item['name'] == variant).firstOrNull;
+    return AdminOrderLine(
+      sku: match?['sku'] as String? ?? '',
+      name: product?['name'] as String? ?? 'Sản phẩm',
+      imageUrl: image?['url'] as String?,
+      variant: variant,
+      quantity: (line['quantity'] as num).toInt(),
+      unitPrice: (line['unit_price'] as num).toInt(),
     );
   }
 
@@ -114,15 +131,17 @@ class ApiAdminOrdersSource extends ChangeNotifier
   }
 
   static String? _paymentStatus(Map<String, dynamic> row) =>
-      switch (row['payment_status']) {
-        'confirmed' || 'paid' || 'vnpay_paid' => 'Đã xác nhận',
-        'cod' => 'Thu khi nhận hàng',
-        'pending' when row['payment_method'] == 'cod' => 'Thu khi nhận hàng',
-        'pending' || 'verifying' || 'vnpay_pending' => 'Chờ xác nhận',
-        'refunded' => 'Đã hoàn tiền',
-        'vnpay_failed' => 'Thanh toán thất bại',
-        _ => null,
-      };
+      row['payment_review_required'] == true
+      ? 'Có tiền về sau khi hủy/hết hạn. Cần kiểm tra giao dịch và liên hệ khách.'
+      : switch (row['payment_status']) {
+          'confirmed' || 'paid' || 'vnpay_paid' => 'Đã xác nhận',
+          'cod' => 'Thu khi nhận hàng',
+          'pending' when row['payment_method'] == 'cod' => 'Thu khi nhận hàng',
+          'pending' || 'verifying' || 'vnpay_pending' => 'Chờ xác nhận',
+          'refunded' => 'Đã hoàn tiền',
+          'vnpay_failed' => 'Thanh toán thất bại',
+          _ => null,
+        };
 
   @override
   Future<void> transition(
@@ -168,7 +187,9 @@ class ApiAdminOrdersSource extends ChangeNotifier
     }
     if (row == null ||
         _status(row['status']) != expected ||
-        _nextStatus(row) != next) {
+        (next == AdminOrderStatus.cancelled
+            ? !_canCancel(row)
+            : _nextStatus(row) != next)) {
       throw StateError('Đơn hàng đã thay đổi hoặc chưa thể xử lý.');
     }
     final serverId = Uri.encodeComponent(row['id'] as String);
@@ -205,6 +226,12 @@ class ApiAdminOrdersSource extends ChangeNotifier
     'cancelled' => AdminOrderStatus.cancelled,
     _ => throw const FormatException('Trạng thái đơn hàng không hợp lệ.'),
   };
+
+  static bool _canCancel(Map<String, dynamic> row) =>
+      row['status'] == 'pending' &&
+      ['cod', 'bankTransfer'].contains(row['payment_method']) &&
+      ['pending', 'cod', 'failed'].contains(row['payment_status']) &&
+      row['payment_review_required'] != true;
 
   static AdminOrderStatus? _nextStatus(Map<String, dynamic> row) {
     if (row['payment_method'] != 'cod' &&

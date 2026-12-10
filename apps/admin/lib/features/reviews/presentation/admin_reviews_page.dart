@@ -144,16 +144,37 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
             : null,
         onMenu: widget.onMenu,
       ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: adminListSurface(),
+          child: ReviewsHeader(
+            controlsOnly: true,
+            search: _search,
+            onSearch: (_) => _load(debounce: true),
+            stars: _stars,
+            onStars: (value) {
+              _stars = value;
+              _load();
+            },
+            onRefresh: _source is ApiAdminReviewsSource
+                ? () => _load(page: _requestedPage)
+                : null,
+          ),
+        ),
+      ),
       Expanded(
         child: SingleChildScrollView(
           controller: _scroll,
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final value in AdminReviewFilter.values.where(
                     (value) =>
@@ -170,7 +191,7 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                           _load();
                         },
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 34),
+                          minimumSize: const Size(0, adminControlSize),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           backgroundColor: _filter == value
                               ? reviewAccent
@@ -180,14 +201,16 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                               : const Color(0xFF4B5563),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
-                            vertical: 6.5,
+                            vertical: 10,
                           ),
                           side: BorderSide(
                             color: _filter == value
                                 ? reviewAccent
                                 : adminListBorder,
                           ),
-                          shape: const StadiumBorder(),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                         child: Text(switch (value) {
                           AdminReviewFilter.all => 'Tất cả',
@@ -202,6 +225,14 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
                   if (_filtered)
                     TextButton(
                       onPressed: _clear,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, adminControlSize),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                      ),
                       child: const Text('Xóa bộ lọc'),
                     ),
                 ],
@@ -351,6 +382,9 @@ class _ReplyDialogState extends State<_ReplyDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
+      titlePadding: adminDialogTitlePadding,
+      contentPadding: adminDialogContentPadding,
+      actionsPadding: adminDialogActionsPadding,
       title: Text(
         widget.review.adminReply?.isNotEmpty == true
             ? 'Sửa phản hồi'

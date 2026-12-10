@@ -106,9 +106,13 @@ void main() {
             .selected,
         isFalse,
       );
-      for (final key in ['coupon-create', 'coupon-draft']) {
+      expect(find.text('Tạo mã'), findsNothing);
+      expect(find.text('Lưu nháp'), findsOneWidget);
+      for (final key in ['coupon-draft']) {
         final button = find.byKey(ValueKey(key));
         expect(tester.widget<FilledButton>(button).onPressed, isNull);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
         await tester.tap(button);
       }
       await tester.pumpAndSettle();
@@ -243,6 +247,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('coupon-type-fixed')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('coupon-cancel')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('coupon-cancel')));
       await tester.pumpAndSettle();
       expect(find.byType(AdminPercentageCouponPage), findsNothing);
@@ -259,7 +265,7 @@ void main() {
 
   for (final width in [390.0, 800.0, 1280.0]) {
     testWidgets(
-      'Fixed coupon $width text120 final field reachable, fixed footer and Drawer',
+      'Fixed coupon $width text120 save follows form and stays reachable with Drawer',
       (tester) async {
         viewport(tester, width: width);
         tester.platformDispatcher.textScaleFactorTestValue = 1.2;
@@ -271,16 +277,16 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final button = find.byKey(const ValueKey('coupon-create'));
-        final before = tester.getRect(button);
-        expect(before.right, lessThanOrEqualTo(width));
-        await tester.ensureVisible(find.text('dd/mm/yyyy'));
+        final button = find.byKey(const ValueKey('coupon-draft'));
+        await tester.ensureVisible(button);
         await tester.pumpAndSettle();
+        expect(tester.getRect(button).right, lessThanOrEqualTo(width));
+        expect(tester.getRect(button).bottom, lessThanOrEqualTo(1400));
         expect(
           tester.getRect(find.text('dd/mm/yyyy')).bottom,
           lessThanOrEqualTo(tester.getRect(find.byType(CouponFooter)).top),
         );
-        expect(tester.getRect(button), before);
+        expect(find.text('Lưu nháp'), findsOneWidget);
         if (width < 960) {
           await tester.tap(find.byTooltip('Mở menu quản trị'));
           await tester.pumpAndSettle();

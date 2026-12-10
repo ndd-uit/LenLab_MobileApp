@@ -57,8 +57,8 @@ class AdminSidebar extends StatelessWidget {
                     label,
                     style: TextStyle(
                       color: active ? sidebarActiveInk : sidebarInk,
-                      fontSize: 16,
-                      height: 1.5,
+                      fontSize: 14,
+                      height: 24 / 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -105,7 +105,7 @@ class AdminSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 256,
+    width: adminSidebarWidth,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(right: BorderSide(color: P2.border)),
@@ -114,7 +114,7 @@ class AdminSidebar extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: InkWell(
               onTap: () => onSelect(AdminDestination.dashboard),
               borderRadius: BorderRadius.circular(8),

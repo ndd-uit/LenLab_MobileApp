@@ -3,7 +3,7 @@ import '../../../../shared/widgets/unavailable_bulk_checkbox.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lenlab_shared/lenlab_shared.dart';
+
 
 import '../../data/admin_customers_source.dart';
 import 'customer_styles.dart';
@@ -52,14 +52,16 @@ class _CustomersTableState extends State<CustomersTable> {
           child: Table(
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             columnWidths: {
-              if (widget.showUnsupportedBulk) 0: const FixedColumnWidth(64),
-              for (final (index, width) in const [
+              if (widget.showUnsupportedBulk) 0: const FixedColumnWidth(56),
+              for (final (index, width) in [
                 FlexColumnWidth(270),
                 FlexColumnWidth(150),
                 FlexColumnWidth(127),
                 FlexColumnWidth(107),
                 FlexColumnWidth(133),
-                FixedColumnWidth(104),
+                FixedColumnWidth(
+                  120 * MediaQuery.textScalerOf(context).scale(14) / 14,
+                ),
               ].indexed)
                 index + (widget.showUnsupportedBulk ? 1 : 0): width,
             },
@@ -77,23 +79,9 @@ class _CustomersTableState extends State<CustomersTable> {
                     'VAI TRÒ',
                     'MUA HÀNG',
                     'TRẠNG THÁI',
-                    'HÀNH ĐỘNG',
+                    'THAO TÁC',
                   ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: Text(
-                        label,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 16 / 12,
-                          fontWeight: FontWeight.bold,
-                          color: adminListMuted,
-                        ),
-                      ),
-                    ),
+                    adminTableHeading(label, centered: label == 'THAO TÁC'),
                 ],
               ),
               for (final customer in widget.customers)
@@ -108,8 +96,8 @@ class _CustomersTableState extends State<CustomersTable> {
                     if (widget.showUnsupportedBulk) _check(),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                       child: Row(
                         children: [
@@ -149,8 +137,8 @@ class _CustomersTableState extends State<CustomersTable> {
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                       child: Text(
                         customer.phone,
@@ -162,7 +150,7 @@ class _CustomersTableState extends State<CustomersTable> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
@@ -174,7 +162,9 @@ class _CustomersTableState extends State<CustomersTable> {
                             color: customer.role == AdminCustomerRole.staff
                                 ? const Color(0xFFF3E8FF)
                                 : const Color(0xFFDBEAFE),
-                            borderRadius: BorderRadius.circular(99),
+                            borderRadius: BorderRadius.circular(
+                              adminBadgeRadius,
+                            ),
                           ),
                           child: Text(
                             customer.role.label,
@@ -202,7 +192,7 @@ class _CustomersTableState extends State<CustomersTable> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: _status(customer.status),
@@ -211,19 +201,14 @@ class _CustomersTableState extends State<CustomersTable> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        IconButton(
+                        adminTableAction(
                           key: ValueKey('customer-detail-${customer.id}'),
                           tooltip: 'Xem chi tiết ${customer.name}',
+                          icon: Icons.visibility_outlined,
                           onPressed: () async {
                             await openAdminCustomerDetail(context, customer.id);
                             if (mounted) widget.onDetailsClosed?.call();
                           },
-                          icon: P2Asset.node(
-                            '2026:9129',
-                            'imgContainer19',
-                            width: 20,
-                            height: 20,
-                          ),
                         ),
                         if (widget.onStatusChanged != null &&
                             customer.role == AdminCustomerRole.customer)
@@ -285,12 +270,12 @@ class _CustomersTableState extends State<CustomersTable> {
         : customerAsset(customer.avatarAlias!, 40, 40),
   );
   Widget _status(AdminCustomerStatus status) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+    padding: adminBadgePadding,
     decoration: BoxDecoration(
       color: status == AdminCustomerStatus.active
           ? const Color(0xFFDCFCE7)
           : const Color(0xFFF3F4F6),
-      borderRadius: BorderRadius.circular(99),
+      borderRadius: BorderRadius.circular(adminBadgeRadius),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -324,7 +309,7 @@ class _CustomersTableState extends State<CustomersTable> {
     ),
   );
   Widget _check({bool header = false}) => SizedBox(
-    height: header ? 64 : 72,
+    height: header ? 48 : 72,
     child: const UnavailableBulkCheckbox(),
   );
 }

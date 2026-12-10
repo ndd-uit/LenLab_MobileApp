@@ -10,7 +10,7 @@ class CustomersHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    padding: adminHeaderPadding,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: adminListBorder)),
@@ -81,7 +81,7 @@ class CustomersHeader extends StatelessWidget {
                 icon: customerAsset('imgContainer10', 12.852, 9.352),
                 label: const Text(
                   'Thêm người dùng',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                 ),
               ),
             ),

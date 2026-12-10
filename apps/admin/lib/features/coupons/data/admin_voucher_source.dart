@@ -61,7 +61,7 @@ class MockAdminVoucherSource extends AdminVoucherSource {
 
   static DateTime? date(String? text) {
     if (text == null) return null;
-    final m = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$').firstMatch(text);
+    final m = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(text.trim());
     if (m == null) return null;
     final d = int.parse(m[1]!), mo = int.parse(m[2]!), y = int.parse(m[3]!);
     final value = DateTime.utc(y, mo, d);
@@ -91,7 +91,7 @@ class MockAdminVoucherSource extends AdminVoucherSource {
               (percent.percentage == null ||
                   percent.maximumDiscount == null))) {
         throw ArgumentError(
-          'Phần trăm 1–100; mức giảm tối đa phải dương và tường minh khi publish.',
+          'Phần trăm từ 1 đến 100; nhập mức giảm tối đa lớn hơn 0.',
         );
       }
     } else {

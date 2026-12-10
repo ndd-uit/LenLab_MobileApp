@@ -45,22 +45,39 @@ AdminReviewsResult result([int index = 0]) => AdminReviewsResult(
   pendingCount: 2,
 );
 
+final pagingReviewFixtures = [
+  ...adminReviewFixtures,
+  for (var i = 9; i <= 23; i++)
+    AdminReview(
+      id: 'PAGE-$i',
+      customerName: 'Pagination $i',
+      productName: 'Paging sample',
+      rating: 3,
+      comment: 'Pagination sample',
+      timeLabel: 'Now',
+      status: AdminReviewStatus.approved,
+    ),
+];
+
 void main() {
   test(
     'Source combines search, stars, group before paging and clamps page',
     () async {
-      final source = MockAdminReviewsSource(latency: Duration.zero);
+      final source = MockAdminReviewsSource(
+        latency: Duration.zero,
+        reviews: pagingReviewFixtures,
+      );
       final first = await source.fetch(const AdminReviewsQuery());
       final last = await source.fetch(const AdminReviewsQuery(page: 100));
-      expect(first.total, 8);
+      expect(first.total, 23);
       expect(first.pendingCount, 2);
-      expect(first.items.length, 3);
+      expect(first.items.length, 10);
       expect(first.pages, 3);
       expect(first.start, 1);
-      expect(first.end, 3);
+      expect(first.end, 10);
       expect(last.page, 3);
-      expect(last.start, 7);
-      expect(last.end, 8);
+      expect(last.start, 21);
+      expect(last.end, 23);
       expect((await source.fetch(const AdminReviewsQuery(page: -2))).page, 1);
       final matching = await source.fetch(
         const AdminReviewsQuery(
@@ -97,15 +114,17 @@ void main() {
     tester,
   ) async {
     viewport(tester);
-    await tester.pumpWidget(host(MockAdminReviewsSource()));
+    await tester.pumpWidget(
+      host(MockAdminReviewsSource(reviews: pagingReviewFixtures)),
+    );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.byType(ReviewCard), findsNWidgets(3));
+    expect(find.byType(ReviewCard), findsNWidgets(10));
     expect(find.text('Chờ duyệt (2)'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Trang 2'));
     await tester.tap(find.byTooltip('Trang 2'));
     await tester.pumpAndSettle();
-    expect(find.text('Khách minh họa 4'), findsOneWidget);
+    expect(find.text('Pagination 11'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('reviews-search')),
       'merino',
@@ -120,13 +139,21 @@ void main() {
     expect(find.text('Không có đánh giá'), findsOneWidget);
     await tester.tap(find.text('Xóa bộ lọc').first);
     await tester.pumpAndSettle();
-    expect(find.byType(ReviewCard), findsNWidgets(3));
+    expect(find.byType(ReviewCard), findsNWidgets(10));
     await tester.tap(find.byKey(const ValueKey('reviews-filter-pending')));
     await tester.pumpAndSettle();
     expect(find.byType(ReviewCard), findsNWidgets(2));
     await tester.tap(find.byKey(const ValueKey('reviews-filter-withImages')));
     await tester.pumpAndSettle();
     expect(find.byType(ReviewCard), findsNWidgets(2));
+    final clear = tester.getRect(find.widgetWithText(TextButton, 'Xóa bộ lọc'));
+    for (final filter in ['all', 'pending', 'fiveStars', 'withImages']) {
+      final button = tester.getRect(
+        find.byKey(ValueKey('reviews-filter-$filter')),
+      );
+      expect((button.center.dy - clear.center.dy).abs(), lessThan(.1));
+      expect(button.height, clear.height);
+    }
     expect(tester.takeException(), isNull);
   });
   testWidgets('Empty source, failure and retry keep query and page', (
@@ -138,7 +165,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Danh sách đánh giá hiện đang trống.'), findsOneWidget);
-    final source = MockAdminReviewsSource(latency: Duration.zero);
+    final source = MockAdminReviewsSource(
+      latency: Duration.zero,
+      reviews: pagingReviewFixtures,
+    );
     await tester.pumpWidget(host(source));
     await tester.pumpAndSettle();
     source.failNext = true;
@@ -148,7 +178,7 @@ void main() {
     expect(find.text('Không thể tải đánh giá'), findsOneWidget);
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Hiển thị 4-6 trong số 8 đánh giá'), findsOneWidget);
+    expect(find.text('Hiển thị 11-20 trong số 23 đánh giá'), findsOneWidget);
     source.failNext = true;
     await tester.enterText(find.byKey(const ValueKey('reviews-search')), 'Bảo');
     await tester.pumpAndSettle();
@@ -217,7 +247,12 @@ void main() {
   ) async {
     viewport(tester);
     await tester.pumpWidget(
-      host(MockAdminReviewsSource(latency: Duration.zero)),
+      host(
+        MockAdminReviewsSource(
+          latency: Duration.zero,
+          reviews: pagingReviewFixtures,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     for (final button in tester.widgetList<TextButton>(
@@ -232,7 +267,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(ReviewCard), findsNWidgets(3));
+    expect(find.byType(ReviewCard), findsNWidgets(10));
     expect(find.byType(PopupMenuItem<int>), findsNothing);
   });
   testWidgets('Route guard, sidebar navigation and Back', (tester) async {

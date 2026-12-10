@@ -96,7 +96,10 @@ void main() {
       );
       if (target == AdminDestination.products) {
         expect(find.text('Danh sách sản phẩm'), findsOneWidget);
-        expect(find.text('MK-MEO-\n001'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('product-row-MK-MEO-001')),
+          findsOneWidget,
+        );
       } else if (target == AdminDestination.orders) {
         expect(find.text('Danh sách đơn hàng'), findsOneWidget);
         expect(
@@ -165,38 +168,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets(
-    'Header actions disclose pending functionality without accepting data',
-    (tester) async {
-      tester.view.physicalSize = const Size(1280, 1024);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(AdminApp(session: await createSession()));
-      await tester.pumpAndSettle();
-      final theme = Theme.of(tester.element(find.byType(AdminShell)))
-          .brightness;
-      for (final finder in [
-        find.text('Tìm kiếm toàn hệ thống chưa hỗ trợ'),
-        find.byTooltip('Thông báo chưa hỗ trợ'),
-        find.byTooltip('Đổi giao diện chưa hỗ trợ'),
-      ]) {
-        await tester.tap(finder);
-        await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsNothing);
-        expect(find.byType(TextField), findsNothing);
-        expect(
-          tester.widget<AdminShell>(find.byType(AdminShell)).destination,
-          AdminDestination.dashboard,
-        );
-      }
+  testWidgets('Header omits unavailable actions and retains dashboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1024);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(AdminApp(session: await createSession()));
+    await tester.pumpAndSettle();
+    final theme = Theme.of(tester.element(find.byType(AdminShell))).brightness;
+    for (final finder in [
+      find.text('Tìm kiếm toàn hệ thống chưa hỗ trợ'),
+      find.byTooltip('Thông báo chưa hỗ trợ'),
+      find.byTooltip('Đổi giao diện chưa hỗ trợ'),
+    ]) {
+      expect(finder, findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(TextField), findsNothing);
       expect(
-        Theme.of(tester.element(find.byType(AdminShell))).brightness,
-        theme,
+        tester.widget<AdminShell>(find.byType(AdminShell)).destination,
+        AdminDestination.dashboard,
       );
-      expect(tester.takeException(), isNull);
-    },
-  );
+    }
+    expect(Theme.of(tester.element(find.byType(AdminShell))).brightness, theme);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Direct route and unknown page retain the shell', (tester) async {
     await tester.pumpWidget(
       AdminApp(initialRoute: '/customers', session: await createSession()),

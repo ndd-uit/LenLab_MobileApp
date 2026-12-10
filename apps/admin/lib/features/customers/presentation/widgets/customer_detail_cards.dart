@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
@@ -48,12 +49,12 @@ class CustomerPersonalCard extends StatelessWidget {
     icon: customerDetailAsset('imgContainer12', 16.031, 16.031),
     trailing: Container(
       margin: const EdgeInsets.only(left: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: adminBadgePadding,
       decoration: BoxDecoration(
         color: detail.customer.status == AdminCustomerStatus.active
             ? const Color(0xFFDCFCE7)
             : const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(adminBadgeRadius),
       ),
       child: Text(
         detail.customer.status.label,
@@ -188,9 +189,7 @@ class CustomerPersonalCard extends StatelessWidget {
             },
           );
           return ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxWidth >= 580 ? 272 : 0,
-            ),
+            constraints: const BoxConstraints(minHeight: 0),
             child: constraints.maxWidth >= 580
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

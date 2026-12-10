@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../data/admin_customer.dart';
@@ -11,6 +13,9 @@ Future<bool?> confirmCustomerStatus(
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      titlePadding: adminDialogTitlePadding,
+      contentPadding: adminDialogContentPadding,
+      actionsPadding: adminDialogActionsPadding,
       title: Text('$action?'),
       content: Text(
         blocked

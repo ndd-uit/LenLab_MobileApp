@@ -1,3 +1,5 @@
+import '../../../../shared/widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
@@ -330,6 +332,9 @@ class _RevenuePeriodDialogState extends State<_RevenuePeriodDialog> {
     final selected = selection;
     final lastMonth = year == widget.today.year ? widget.today.month : 12;
     return AlertDialog(
+      titlePadding: adminDialogTitlePadding,
+      contentPadding: adminDialogContentPadding,
+      actionsPadding: adminDialogActionsPadding,
       title: const Text('Chọn thời gian'),
       scrollable: true,
       content: SizedBox(
@@ -356,7 +361,8 @@ class _RevenuePeriodDialogState extends State<_RevenuePeriodDialog> {
               dateButton('Đến ngày', end, isStart: false),
               if (selected == null) const Text('Chọn tối đa 366 ngày.'),
             ] else ...[
-              DropdownButtonFormField<int>(
+              styledDropdownFormField<int>(
+                admin: true,
                 initialValue: year,
                 decoration: const InputDecoration(labelText: 'Năm'),
                 items: [
@@ -380,7 +386,8 @@ class _RevenuePeriodDialogState extends State<_RevenuePeriodDialog> {
               ),
               if (period == _RevenuePeriod.month) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
+                styledDropdownFormField<int>(
+                  admin: true,
                   key: ValueKey(year),
                   initialValue: month,
                   decoration: const InputDecoration(labelText: 'Tháng'),

@@ -1,4 +1,5 @@
 import 'admin_customer.dart';
+import '../../../shared/admin_pagination.dart';
 import 'admin_customer_detail.dart';
 export 'admin_customer.dart';
 
@@ -9,7 +10,7 @@ class AdminCustomersQuery {
     this.status,
     this.page = 1,
   });
-  static const pageSize = 4;
+  static const pageSize = adminPageSize;
   final String search;
   final AdminCustomerRole? role;
   final AdminCustomerStatus? status;

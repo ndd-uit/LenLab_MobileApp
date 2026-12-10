@@ -49,19 +49,19 @@ class _OrdersTableState extends State<OrdersTable> {
           controller: _horizontal,
           scrollDirection: Axis.horizontal,
           child: SizedBox(
-            width: math.max(constraints.maxWidth, 904 * scale),
+            width: math.max(constraints.maxWidth, 960 * scale),
             child: Table(
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              columnWidths: const {
-                0: FixedColumnWidth(40),
-                1: FlexColumnWidth(108),
-                2: FlexColumnWidth(128),
-                3: FlexColumnWidth(108),
-                4: FlexColumnWidth(110),
-                5: FlexColumnWidth(70),
-                6: FlexColumnWidth(92),
-                7: FlexColumnWidth(142),
-                8: FixedColumnWidth(106),
+              columnWidths: {
+                0: const FixedColumnWidth(48),
+                1: FixedColumnWidth(136 * scale),
+                2: const FlexColumnWidth(148),
+                3: FixedColumnWidth(120 * scale),
+                4: FixedColumnWidth(136 * scale),
+                5: FixedColumnWidth(96 * scale),
+                6: FixedColumnWidth(120 * scale),
+                7: const FlexColumnWidth(104),
+                8: FixedColumnWidth(120 * scale),
               },
               border: const TableBorder(
                 horizontalInside: BorderSide(color: adminListBorder),
@@ -79,23 +79,9 @@ class _OrdersTableState extends State<OrdersTable> {
                       'THANH TOÁN',
                       'TRẠNG THÁI',
                       'GHI CHÚ',
-                      'CHI TIẾT',
+                      'THAO TÁC',
                     ])
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 16,
-                        ),
-                        child: Text(
-                          label,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            height: 16 / 12,
-                            fontWeight: FontWeight.bold,
-                            color: adminListMuted,
-                          ),
-                        ),
-                      ),
+                      adminTableHeading(label, centered: label == 'THAO TÁC'),
                   ],
                 ),
                 for (final order in widget.orders)
@@ -106,8 +92,8 @@ class _OrdersTableState extends State<OrdersTable> {
                       _idCell(order.displayCode),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 20,
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,8 +129,8 @@ class _OrdersTableState extends State<OrdersTable> {
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 20,
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,13 +173,13 @@ class _OrdersTableState extends State<OrdersTable> {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: _status(order.status),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 20,
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                         child: Tooltip(
                           message: order.note?.trim().isNotEmpty == true
@@ -203,7 +189,7 @@ class _OrdersTableState extends State<OrdersTable> {
                             order.note?.trim().isNotEmpty == true
                                 ? order.note!
                                 : 'Không có ghi chú',
-                            maxLines: 3,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: order.note?.trim().isNotEmpty == true
@@ -218,31 +204,14 @@ class _OrdersTableState extends State<OrdersTable> {
                           ),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 16,
-                        ),
-                        child: OutlinedButton(
+                      Center(
+                        child: adminTableAction(
                           key: ValueKey('order-detail-${order.id}'),
-                          onPressed: () =>
-                              openAdminOrderDetail(context, order.id),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF6B3510),
-                            side: const BorderSide(color: Color(0x4DE09F56)),
-                            padding: const EdgeInsets.symmetric(horizontal: 7),
-                            minimumSize: const Size(86, 36),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: const Text(
-                            'Chi tiết',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+                          tooltip: 'Xem chi tiết ${order.displayCode}',
+                          icon: Icons.visibility_outlined,
+                          onPressed: widget.selectionBusy
+                              ? null
+                              : () => openAdminOrderDetail(context, order.id),
                         ),
                       ),
                     ],
@@ -259,7 +228,7 @@ class _OrdersTableState extends State<OrdersTable> {
     final header = id == null;
     if (!widget.fromApi) {
       return SizedBox(
-        height: header ? 64 : 94,
+        height: header ? 48 : 72,
         child: const UnavailableBulkCheckbox(),
       );
     }
@@ -268,7 +237,7 @@ class _OrdersTableState extends State<OrdersTable> {
         widget.orders.every((order) => widget.selected.contains(order.id));
     final label = header ? 'Chọn tất cả đơn trên trang này' : 'Chọn đơn $id';
     return SizedBox(
-      height: header ? 64 : 94,
+      height: header ? 48 : 72,
       child: Center(
         child: Tooltip(
           message: label,
@@ -280,7 +249,9 @@ class _OrdersTableState extends State<OrdersTable> {
             value: header
                 ? (allSelected
                       ? true
-                      : widget.selected.isEmpty
+                      : !widget.orders.any(
+                          (order) => widget.selected.contains(order.id),
+                        )
                       ? false
                       : null)
                 : widget.selected.contains(id),
@@ -297,17 +268,21 @@ class _OrdersTableState extends State<OrdersTable> {
   }
 
   Widget _idCell(String id) {
-    final separator = id.lastIndexOf('-');
-    final displayed = separator < 0
-        ? '#$id'
-        : '#${id.substring(0, separator + 1)}\n${id.substring(separator + 1)}';
     return Semantics(
       key: ValueKey('order-id-$id'),
       label: '#$id',
       child: ExcludeSemantics(
         child: Tooltip(
           message: '#$id',
-          child: _cell(displayed, color: const Color(0xFF6B3510)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Text(
+              '#$id',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, color: Color(0xFF6B3510)),
+            ),
+          ),
         ),
       ),
     );
@@ -318,7 +293,7 @@ class _OrdersTableState extends State<OrdersTable> {
     Color color = adminListInk,
     FontWeight weight = FontWeight.w400,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Text(
       text,
       style: TextStyle(

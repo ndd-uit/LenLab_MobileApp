@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/admin_list_pagination.dart';
+import '../../../shared/widgets/admin_selection_bar.dart';
 import '../data/admin_orders_source.dart';
 import '../data/api_admin_orders_source.dart';
 import '../data/selected_orders_csv.dart';
@@ -19,26 +20,114 @@ class AdminOrdersContent extends StatefulWidget {
   State<AdminOrdersContent> createState() => _AdminOrdersContentState();
 }
 
-class _AdminOrdersContentState extends State<AdminOrdersContent> {
+class _AdminOrdersContentState extends State<AdminOrdersContent>
+    with WidgetsBindingObserver {
   final _search = TextEditingController();
   late AdminOrdersSource _source;
   AdminOrderStatus? _status;
   AdminOrderPayment? _payment;
   AdminOrdersResult? _result;
-  final _selectedOrders = <String>{};
+  final _selectedOrders = <String, AdminOrderSummary>{};
   bool _updatingSelection = false;
   bool _loading = true, _error = false;
   int _generation = 0, _requestedPage = 1;
   Timer? _debounce;
+  Timer? _refreshTimer;
+  Object? _backgroundRequest;
+  bool _foreground = true, _routeWasCurrent = true, _refreshError = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _source = widget.source ?? MockAdminOrdersSource();
     if (_source is Listenable) {
       (_source as Listenable).addListener(_changed);
     }
     _load();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _refreshTimer?.cancel();
+    _backgroundRequest = null;
+    if (_source is ApiAdminOrdersSource) {
+      _refreshTimer = Timer.periodic(
+        const Duration(seconds: 6),
+        (_) => unawaited(_refresh()),
+      );
+    }
+  }
+
+  bool get _mayRefresh =>
+      mounted &&
+      _foreground &&
+      _source is ApiAdminOrdersSource &&
+      !_loading &&
+      !_updatingSelection &&
+      _debounce?.isActive != true &&
+      ModalRoute.of(context)?.isCurrent != false;
+
+  Future<void> _refresh() async {
+    if (!_mayRefresh || _backgroundRequest != null) return;
+    final source = _source as ApiAdminOrdersSource;
+    final token = source.api.token;
+    if (token == null) return;
+    final generation = _generation;
+    final request = Object();
+    _backgroundRequest = request;
+    final query = AdminOrdersQuery(
+      search: _search.text,
+      status: _status,
+      payment: _payment,
+      page: _requestedPage,
+    );
+    bool current() =>
+        _mayRefresh &&
+        generation == _generation &&
+        identical(source, _source) &&
+        token == source.api.token;
+    try {
+      final result = await source.fetch(query);
+      if (!current()) return;
+      setState(() {
+        _result = result;
+        _requestedPage = result.page;
+        _error = false;
+        _refreshError = false;
+        for (final order in result.items) {
+          if (_selectedOrders.containsKey(order.id)) {
+            _selectedOrders[order.id] = order;
+          }
+        }
+      });
+    } catch (_) {
+      if (current() && _result != null) {
+        setState(() => _refreshError = true);
+      }
+    } finally {
+      if (identical(_backgroundRequest, request)) _backgroundRequest = null;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) unawaited(_refresh());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.of(context)?.isCurrent != false;
+    if (current && !_routeWasCurrent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_refresh());
+      });
+    }
+    _routeWasCurrent = current;
   }
 
   @override
@@ -53,6 +142,7 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
         (_source as Listenable).addListener(_changed);
       }
       _load();
+      _startPolling();
     }
   }
 
@@ -63,6 +153,8 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
     }
     _generation++;
     _debounce?.cancel();
+    _refreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _search.dispose();
     super.dispose();
   }
@@ -71,7 +163,17 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
     if (mounted) _load(page: _requestedPage);
   }
 
-  void _load({int page = 1, bool debounce = false}) {
+  void _changePage(int page) {
+    if (_loading || _updatingSelection) return;
+    _load(page: page, preserveSelection: true, keepRows: true);
+  }
+
+  void _load({
+    int page = 1,
+    bool debounce = false,
+    bool preserveSelection = false,
+    bool keepRows = false,
+  }) {
     _requestedPage = page;
     _debounce?.cancel();
     final generation = ++_generation;
@@ -85,8 +187,9 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
     setState(() {
       _loading = true;
       _error = false;
-      _result = null;
-      _selectedOrders.clear();
+      _refreshError = false;
+      if (!keepRows) _result = null;
+      if (!preserveSelection) _selectedOrders.clear();
     });
     Future<void> fetch() async {
       try {
@@ -95,6 +198,10 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
         setState(() {
           _result = result;
           _loading = false;
+          for (final order in result.items) {
+            if (_selectedOrders.containsKey(order.id))
+              _selectedOrders[order.id] = order;
+          }
         });
       } catch (_) {
         if (!mounted || generation != _generation) return;
@@ -120,10 +227,8 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
   }
 
   Future<void> _exportSelected() async {
-    final orders = _result?.items
-        .where((order) => _selectedOrders.contains(order.id))
-        .toList();
-    if (orders == null || orders.isEmpty) return;
+    final orders = _selectedOrders.values.toList(growable: false);
+    if (_loading || _updatingSelection || orders.isEmpty) return;
     const filename = 'lenlab-don-hang.csv';
     final file = XFile.fromData(
       selectedOrdersCsv(orders),
@@ -161,6 +266,9 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          titlePadding: adminDialogTitlePadding,
+          contentPadding: adminDialogContentPadding,
+          actionsPadding: adminDialogActionsPadding,
           title: Text('Chuyển ${orders.length} đơn sang ${next.label}?'),
           content: const Text(
             'Hệ thống sẽ kiểm tra và cập nhật từng đơn. '
@@ -199,11 +307,7 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
   @override
   Widget build(BuildContext context) {
     final source = _source;
-    final selected =
-        _result?.items
-            .where((order) => _selectedOrders.contains(order.id))
-            .toList() ??
-        [];
+    final selected = _selectedOrders.values.toList(growable: false);
     final next = selected.firstOrNull?.nextStatus;
     final canAdvance =
         next != null && selected.every((order) => order.nextStatus == next);
@@ -226,10 +330,37 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
           onClear: _clear,
         ),
         const SizedBox(height: 24),
+        if (_refreshError)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.sync_problem_outlined,
+                    size: 18,
+                    color: adminListMuted,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Chưa thể tự cập nhật. Đang giữ danh sách đã tải.',
+                      style: TextStyle(fontSize: 13, color: adminListMuted),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => unawaited(_refresh()),
+                    child: const Text('Thử lại'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         Container(
           decoration: adminListSurface(),
           clipBehavior: Clip.antiAlias,
-          child: _loading
+          child: _loading && _result == null
               ? const SizedBox(
                   height: 480,
                   child: Center(
@@ -243,7 +374,7 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
                   'Không thể tải danh sách đơn hàng',
                   'Vui lòng thử lại. Bộ lọc của bạn được giữ nguyên.',
                   'Thử lại',
-                  () => _load(page: _requestedPage),
+                  () => _load(page: _requestedPage, preserveSelection: true),
                 )
               : _result!.total == 0
               ? _message(
@@ -259,72 +390,69 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_loading)
+                      const LinearProgressIndicator(
+                        semanticsLabel: 'Đang tải trang đơn hàng',
+                      ),
                     if (_selectedOrders.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Wrap(
-                          spacing: 12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                'Đã chọn ${_selectedOrders.length} đơn',
-                              ),
-                            ),
-                            FilledButton.icon(
-                              onPressed: _updatingSelection
-                                  ? null
-                                  : _exportSelected,
-                              icon: const Icon(Icons.download_outlined),
-                              label: const Text('Xuất CSV'),
-                            ),
-                            if (source is ApiAdminOrdersSource && canAdvance)
-                              FilledButton(
-                                onPressed: _updatingSelection
-                                    ? null
-                                    : () => _advanceSelection(
-                                        source,
-                                        selected,
-                                        next,
-                                      ),
-                                child: Text(
-                                  _updatingSelection
-                                      ? 'Đang cập nhật…'
-                                      : 'Chuyển sang ${next.label}',
-                                ),
+                      AdminSelectionBar(
+                        summary: 'Đã chọn ${_selectedOrders.length} đơn',
+                        onClear: _updatingSelection || _loading
+                            ? null
+                            : () => setState(_selectedOrders.clear),
+                        hint: !canAdvance
+                            ? 'Nhóm đơn đã chọn chưa thể cập nhật trạng thái hàng loạt. Bạn vẫn có thể xuất CSV.'
+                            : _selectedOrders.keys.any(
+                                (id) => !_result!.items.any((o) => o.id == id),
                               )
-                            else
-                              const Text(
-                                'Chọn các đơn có cùng bước tiếp theo để cập nhật.',
-                              ),
-                            TextButton(
-                              onPressed: _updatingSelection
+                            ? 'Lựa chọn bao gồm đơn hàng ở các trang khác.'
+                            : null,
+                        actions: [
+                          OutlinedButton.icon(
+                            onPressed: _updatingSelection || _loading
+                                ? null
+                                : _exportSelected,
+                            icon: const Icon(Icons.download_outlined),
+                            label: const Text('Xuất CSV'),
+                          ),
+                          if (source is ApiAdminOrdersSource && canAdvance)
+                            FilledButton(
+                              onPressed: _updatingSelection || _loading
                                   ? null
-                                  : () => setState(_selectedOrders.clear),
-                              child: const Text('Bỏ chọn'),
+                                  : () => _advanceSelection(
+                                      source,
+                                      selected,
+                                      next,
+                                    ),
+                              child: Text(
+                                _updatingSelection
+                                    ? 'Đang cập nhật…'
+                                    : 'Chuyển sang ${next.label}',
+                              ),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
                     OrdersTable(
                       orders: _result!.items,
                       fromApi: _source is ApiAdminOrdersSource,
-                      selected: _selectedOrders,
-                      selectionBusy: _updatingSelection,
+                      selected: _selectedOrders.keys.toSet(),
+                      selectionBusy: _updatingSelection || _loading,
                       onOrderSelected: (id, selected) => setState(() {
                         if (selected) {
-                          _selectedOrders.add(id);
+                          _selectedOrders[id] = _result!.items.firstWhere(
+                            (o) => o.id == id,
+                          );
                         } else {
                           _selectedOrders.remove(id);
                         }
                       }),
                       onPageSelected: (selected) => setState(() {
-                        _selectedOrders.clear();
-                        if (selected) {
-                          _selectedOrders.addAll(
-                            _result!.items.map((o) => o.id),
-                          );
+                        for (final order in _result!.items) {
+                          if (selected) {
+                            _selectedOrders[order.id] = order;
+                          } else {
+                            _selectedOrders.remove(order.id);
+                          }
                         }
                       }),
                     ),
@@ -333,7 +461,8 @@ class _AdminOrdersContentState extends State<AdminOrdersContent> {
                           'Hiển thị ${_result!.start}-${_result!.end} trong số ${_result!.total} đơn hàng',
                       page: _result!.page,
                       pages: _result!.pages,
-                      onPage: (page) => _load(page: page),
+                      onPage: _changePage,
+                      enabled: !_loading && !_updatingSelection,
                       accent: orderAccent,
                       previousIcon: orderAsset('imgContainer14', 3.849, 6.508),
                       nextIcon: orderAsset('imgContainer15', 3.849, 6.508),

@@ -17,6 +17,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   final form = GlobalKey<FormState>();
   final email = TextEditingController(), password = TextEditingController();
   String? error;
+  bool hidePassword = true;
   @override
   void dispose() {
     email.dispose();
@@ -62,7 +63,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       ),
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 44, maxWidth: 49),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: const BorderSide(color: Color(0xFFE3E0DD)),
@@ -73,7 +74,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+      borderSide: const BorderSide(color: adminActive, width: 2),
     ),
     errorMaxLines: 3,
   );
@@ -241,14 +242,34 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                     key: const ValueKey('admin-password'),
                                     controller: password,
                                     enabled: !busy,
-                                    obscureText: true,
+                                    obscureText: hidePassword,
                                     autocorrect: false,
                                     enableSuggestions: false,
                                     textInputAction: TextInputAction.done,
-                                    decoration: decoration(
-                                      '••••••••',
-                                      'imgContainer1',
-                                    ),
+                                    decoration:
+                                        decoration(
+                                          '••••••••',
+                                          'imgContainer1',
+                                        ).copyWith(
+                                          suffixIcon: IconButton(
+                                            tooltip: hidePassword
+                                                ? 'Hiện mật khẩu'
+                                                : 'Ẩn mật khẩu',
+                                            onPressed: busy
+                                                ? null
+                                                : () => setState(
+                                                    () => hidePassword =
+                                                        !hidePassword,
+                                                  ),
+                                            icon: Icon(
+                                              hidePassword
+                                                  ? Icons
+                                                        .visibility_off_outlined
+                                                  : Icons.visibility_outlined,
+                                              color: adminText,
+                                            ),
+                                          ),
+                                        ),
                                     onFieldSubmitted: (_) => submit(),
                                     validator: (value) =>
                                         value == null || value.isEmpty
@@ -262,48 +283,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                         WrapCrossAlignment.center,
                                     spacing: 8,
                                     children: [
-                                      InkWell(
-                                        onTap: busy
-                                            ? null
-                                            : () => adminPendingNotice(
-                                                context,
-                                                'Ghi nhớ đăng nhập',
-                                                'Phiên mock chỉ được giữ khi ứng dụng đang mở. Chưa hỗ trợ ghi nhớ sau khi tải lại.',
-                                              ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 12,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 16,
-                                                height: 16,
-                                                decoration: BoxDecoration(
-                                                  border: Border.all(
-                                                    color: const Color(
-                                                      0xFFD1D5DB,
-                                                    ),
-                                                  ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              const Flexible(
-                                                child: Text(
-                                                  'Ghi nhớ đăng nhập',
-                                                  style: TextStyle(
-                                                    fontSize: 14,
-                                                    color: adminText,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
                                       TextButton(
                                         onPressed: busy
                                             ? null
@@ -346,11 +325,10 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                   ElevatedButton(
                                     onPressed: busy ? null : submit,
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
+                                      backgroundColor: adminActive,
                                       foregroundColor: Colors.white,
-                                      disabledBackgroundColor: const Color(
-                                        0xFF2563EB,
-                                      ).withValues(alpha: .6),
+                                      disabledBackgroundColor: adminActive
+                                          .withValues(alpha: .6),
                                       minimumSize: const Size.fromHeight(48),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 24,

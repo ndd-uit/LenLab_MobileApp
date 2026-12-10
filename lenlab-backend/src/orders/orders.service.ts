@@ -132,6 +132,26 @@ export class OrdersService {
     return { ...order, server_time: new Date().toISOString() };
   }
 
+  async cancelOrder(userId: string, orderId: string) {
+    if (this.demoMode.enabled) {
+      const order = this.demoStore.getOrders(userId).find(item => item.id === orderId);
+      if (!order || order.status !== 'pending' ||
+          !['cod', 'bankTransfer'].includes(order.payment_method) ||
+          !['pending', 'cod', 'failed'].includes(order.payment_status)) {
+        throw new BadRequestException('Chỉ có thể hủy đơn chờ xác nhận, chưa thanh toán.');
+      }
+      order.status = 'cancelled';
+      order.cancel_reason = 'Khách hàng yêu cầu hủy đơn';
+      return order;
+    }
+    const { data, error } = await this.supabase.client.rpc('cancel_customer_order', {
+      p_user: userId, p_order: orderId,
+    });
+    if (error?.code === 'P0001') throw new BadRequestException(error.message);
+    if (error || !data) throw new ServiceUnavailableException('Không thể hủy đơn hàng. Vui lòng tải lại để kiểm tra.');
+    return data;
+  }
+
   async reorder(userId: string, orderId: string) {
     const order = await this.getOrderById(userId, orderId);
     const items = order.order_items || [];

@@ -3,6 +3,18 @@ import 'package:flutter/foundation.dart';
 import '../../../data/admin_api.dart';
 import 'admin_products_source.dart';
 
+class AdminProductImage {
+  const AdminProductImage({
+    required this.id,
+    required this.url,
+    required this.primary,
+    required this.order,
+  });
+  final String id, url;
+  final bool primary;
+  final int order;
+}
+
 class AdminProductVariant {
   const AdminProductVariant({
     required this.id,
@@ -28,15 +40,73 @@ class ApiAdminProductsSource extends ChangeNotifier
   int _revision = 0;
   bool _disposed = false;
   bool _writing = false;
+  List<AdminProduct>? _snapshot;
+  String? _snapshotToken;
+  int _snapshotRevision = -1;
 
   @override
   int get revision => _revision;
+
+  Future<List<AdminProductImage>> loadImages(String productId) async {
+    final rows = await api.request(
+      '/admin/manage/products/${Uri.encodeComponent(productId)}/images',
+    ) as List;
+    return [
+      for (final row in rows)
+        AdminProductImage(
+          id: row['id'] as String,
+          url: row['url'] as String,
+          primary: row['is_primary'] == true,
+          order: (row['sort_order'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
+  Future<void> addImage(
+    String productId,
+    String url, {
+    required bool primary,
+    required int order,
+  }) => _write(
+    revision,
+    () => api.request(
+      '/admin/manage/images',
+      method: 'POST',
+      body: {
+        'product_id': productId,
+        'url': url,
+        'is_primary': primary,
+        'sort_order': order,
+      },
+    ),
+  );
+
+  Future<void> setPrimaryImage(AdminProductImage image) => _write(
+    revision,
+    () => api.request(
+      '/admin/manage/images/${Uri.encodeComponent(image.id)}',
+      method: 'PATCH',
+      body: {'is_primary': true},
+    ),
+  );
+
+  Future<void> deleteImage(AdminProductImage image) => _write(
+    revision,
+    () => api.request(
+      '/admin/manage/images/${Uri.encodeComponent(image.id)}',
+      method: 'DELETE',
+    ),
+  );
 
   Future<List<ProductCategory>> loadCategories() async {
     final rows = await api.all('categories');
     return _categories = List.unmodifiable([
       for (final row in rows)
-        ProductCategory(row['id'] as String, row['name'] as String),
+        ProductCategory(
+          row['id'] as String,
+          row['name'] as String,
+          icon: row['icon'] as String? ?? 'default',
+        ),
     ]);
   }
 
@@ -58,14 +128,18 @@ class ApiAdminProductsSource extends ChangeNotifier
     ];
   }
 
-  Future<void> saveCategory(String name, {ProductCategory? original}) => _write(
+  Future<void> saveCategory(
+    String name, {
+    ProductCategory? original,
+    String? icon,
+  }) => _write(
     revision,
     () => api.request(
       original == null
           ? '/admin/manage/categories'
           : '/admin/manage/categories/${Uri.encodeComponent(original.id)}',
       method: original == null ? 'POST' : 'PATCH',
-      body: {'name': name},
+      body: {'name': name, if (icon != null) 'icon': icon},
     ),
   );
 
@@ -130,9 +204,30 @@ class ApiAdminProductsSource extends ChangeNotifier
 
   @override
   Future<AdminProductsResult> fetch(AdminProductsQuery query) async {
+    final token = api.token;
+    final loadedRevision = revision;
     final rows = await api.all('products');
     await loadCategories();
-    return filterAdminProducts(rows.map(_product), query);
+    final products = List<AdminProduct>.unmodifiable(rows.map(_product));
+    if (!_disposed && token == api.token && loadedRevision == revision) {
+      _snapshot = products;
+      _snapshotToken = token;
+      _snapshotRevision = loadedRevision;
+    }
+    return filterAdminProducts(products, query);
+  }
+
+  /// The API already loads the complete catalog. A page change can reuse that
+  /// snapshot without downloading it again; normal fetches still refresh it.
+  AdminProductsResult? pageFromSnapshot(AdminProductsQuery query) {
+    final products = _snapshot;
+    if (_disposed ||
+        _writing ||
+        products == null ||
+        _snapshotToken != api.token ||
+        _snapshotRevision != revision)
+      return null;
+    return filterAdminProducts(products, query);
   }
 
   AdminProduct _product(dynamic row) {
@@ -155,8 +250,24 @@ class ApiAdminProductsSource extends ChangeNotifier
           categoryId ?? '',
           row['categories']?['name'] as String? ?? 'Chưa có danh mục',
         );
-    final images = (row['product_images'] as List? ?? const [])
-        .cast<Map<String, dynamic>>();
+    final images =
+        (row['product_images'] as List? ?? const [])
+            .cast<Map<String, dynamic>>()
+            .toList()
+          ..sort((a, b) {
+            final order = ((a['sort_order'] as num?) ?? 0).compareTo(
+              (b['sort_order'] as num?) ?? 0,
+            );
+            return order != 0
+                ? order
+                : '${a['id'] ?? ''}'.compareTo('${b['id'] ?? ''}');
+          });
+    final prices =
+        variants
+            .map((v) => (v['price'] as num?)?.toInt())
+            .whereType<int>()
+            .toList()
+          ..sort();
     final image =
         images.where((v) => v['is_primary'] == true).firstOrNull ??
         images.firstOrNull;
@@ -167,15 +278,20 @@ class ApiAdminProductsSource extends ChangeNotifier
       variant: variants.length > 1
           ? '${variants.length} biến thể'
           : sample?['name'] as String? ?? '',
-      price: (row['price'] as num).toInt(),
+      price: prices.isEmpty ? (row['price'] as num).toInt() : prices.first,
+      maximumPrice: prices.isEmpty ? null : prices.last,
+      variantCount: variants.length,
+      variantSkus: List.unmodifiable(
+        variants.map((v) => v['sku'] as String? ?? ''),
+      ),
       stock: stock,
       category: category,
       visible: row['status'] == 'active',
       canChangeVisibility:
           row['status'] == 'active' || row['status'] == 'hidden',
-      stockTone: stock == 0
-          ? ProductStockTone.empty
-          : ProductStockTone.available,
+      stockTone: productStockTone(stock),
+      description: row['description'] as String? ?? '',
+      detail: row['detail'] as String? ?? '',
       thumbnail: ProductThumbnail.pending,
       imageUrl: image?['url'] as String?,
       canEditStock: variants.length == 1 && standard != null,
@@ -192,6 +308,10 @@ class ApiAdminProductsSource extends ChangeNotifier
     final creating = product.id == null;
     final body = {
       if (creating || original?.name != product.name) 'name': product.name,
+      if (creating || original?.description != product.description)
+        'description': product.description,
+      if (creating || original?.detail != product.detail)
+        'detail': product.detail,
       if (creating || original?.category != product.category)
         'category_id': product.category.id,
       if (creating || original?.price != product.price) 'price': product.price,
@@ -243,6 +363,7 @@ class ApiAdminProductsSource extends ChangeNotifier
       throw StateError('Dữ liệu sản phẩm đã thay đổi. Vui lòng tải lại.');
     }
     _writing = true;
+    _snapshot = null;
     try {
       await request();
       if (!_disposed) {
@@ -257,6 +378,7 @@ class ApiAdminProductsSource extends ChangeNotifier
   @override
   void dispose() {
     _disposed = true;
+    _snapshot = null;
     super.dispose();
   }
 }

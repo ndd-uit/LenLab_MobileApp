@@ -7,9 +7,15 @@ import 'coupon_styles.dart';
 import 'coupon_readonly_field.dart';
 
 class CouponSections extends StatelessWidget {
-  const CouponSections({super.key, required this.example, this.controllers});
+  const CouponSections({
+    super.key,
+    required this.example,
+    this.controllers,
+    this.onPickDate,
+  });
   final AdminCouponFields example;
   final Map<String, TextEditingController>? controllers;
+  final ValueChanged<String>? onPickDate;
   bool get fixed => example is AdminFixedCoupon;
   Widget limited(Widget child) => Align(
     alignment: Alignment.centerLeft,
@@ -186,6 +192,7 @@ class CouponSections extends StatelessWidget {
           CouponReadonlyField(
             label: 'NGÀY BẮT ĐẦU',
             controller: controllers?['start'],
+            onPickDate: onPickDate == null ? null : () => onPickDate!('start'),
             value: example.startDateLabel,
             assetAlias: 'imgContainer15',
             uppercaseLabel: true,
@@ -193,6 +200,7 @@ class CouponSections extends StatelessWidget {
           CouponReadonlyField(
             label: 'NGÀY HẾT HẠN',
             controller: controllers?['end'],
+            onPickDate: onPickDate == null ? null : () => onPickDate!('end'),
             value: example.expiryDateLabel,
             placeholder: 'dd/mm/yyyy',
             assetAlias: 'imgContainer16',

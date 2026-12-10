@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/admin_scope.dart';
 import '../../data/admin_api.dart';
 import '../../widgets/admin_catalog_image.dart';
 import '../../widgets/admin_delete_confirmation.dart';
+import '../../shared/widgets/admin_list_styles.dart';
+import '../../shared/widgets/admin_form_error.dart';
 
 class AdminBannersContent extends StatefulWidget {
   const AdminBannersContent({super.key, required this.api});
@@ -17,12 +20,77 @@ class AdminBannersContent extends StatefulWidget {
 
 class _AdminBannersContentState extends State<AdminBannersContent> {
   late Future<List<dynamic>> request = widget.api.all('banners');
+  List<Map<String, dynamic>>? _orderedRows;
+  bool _savingOrder = false;
+  String? _orderError;
 
   void reload() => setState(() {
+    _orderedRows = null;
+    _orderError = null;
     request = widget.api.all('banners');
   });
 
+  Future<void> reorder(
+    List<Map<String, dynamic>> rows,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (_savingOrder || oldIndex == newIndex) return;
+    final session = AdminScope.of(context);
+    final generation = session.generation;
+    final api = widget.api;
+    final token = api.token;
+    if (!session.signedIn ||
+        token == null ||
+        ModalRoute.of(context)?.isCurrent != true)
+      return;
+    bool sameSession() =>
+        mounted &&
+        session.signedIn &&
+        session.generation == generation &&
+        identical(widget.api, api) &&
+        api.token == token;
+    final next = [...rows];
+    next.insert(newIndex, next.removeAt(oldIndex));
+    final ordered = [
+      for (var i = 0; i < next.length; i++) {...next[i], 'sort_order': i},
+    ];
+    setState(() {
+      _savingOrder = true;
+      _orderError = null;
+      _orderedRows = ordered;
+    });
+    try {
+      await api.request(
+        '/admin/manage/banners/reorder',
+        method: 'PATCH',
+        body: {
+          'ids': [for (final row in ordered) row['id']],
+          'expected': [
+            for (final row in rows)
+              {'id': row['id'], 'sort_order': row['sort_order'] ?? 0},
+          ],
+        },
+      );
+      if (sameSession() && ModalRoute.of(context)?.isCurrent == true) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Đã lưu thứ tự banner.')));
+      }
+    } catch (error) {
+      if (sameSession())
+        setState(() {
+          _orderedRows = null;
+          _orderError = adminFormError(error);
+          request = api.all('banners');
+        });
+    } finally {
+      if (mounted) setState(() => _savingOrder = false);
+    }
+  }
+
   Future<void> edit({Map<String, dynamic>? row, int nextOrder = 0}) async {
+    if (_savingOrder) return;
     final token = widget.api.token;
     final saved = await showDialog<bool>(
       context: context,
@@ -38,6 +106,7 @@ class _AdminBannersContentState extends State<AdminBannersContent> {
   }
 
   Future<void> deleteBanner(Map<String, dynamic> row) async {
+    if (_savingOrder) return;
     final api = widget.api;
     final token = api.token;
     final session = AdminScope.of(context);
@@ -71,20 +140,19 @@ class _AdminBannersContentState extends State<AdminBannersContent> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Wrap(
+        alignment: WrapAlignment.spaceBetween,
         spacing: 16,
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(
-            'Quản lý banner',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          Text('Quản lý banner', style: adminPageTitleStyle),
           FutureBuilder<List<dynamic>>(
             future: request,
             builder: (context, snapshot) => FilledButton(
               onPressed:
                   snapshot.connectionState == ConnectionState.done &&
-                      snapshot.hasData
+                      snapshot.hasData &&
+                      !_savingOrder
                   ? () {
                       var nextOrder = 0;
                       for (final row in snapshot.data!) {
@@ -101,9 +169,22 @@ class _AdminBannersContentState extends State<AdminBannersContent> {
       ),
       const SizedBox(height: 8),
       const Text(
-        'Banner đang bật có thứ tự nhỏ nhất làm ảnh đầu trang Customer. '
-        'Nên dùng ảnh dọc cho banner chính.',
+        'Kéo tay nắm để sắp xếp; thứ tự tự lưu khi thả. Banner đang bật đứng đầu là banner chính.',
       ),
+      if (_savingOrder) ...[
+        const SizedBox(height: 12),
+        const LinearProgressIndicator(semanticsLabel: 'Đang lưu thứ tự banner'),
+      ],
+      if (_orderError != null) ...[
+        const SizedBox(height: 12),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _orderError!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      ],
       const SizedBox(height: 16),
       FutureBuilder<List<dynamic>>(
         future: request,
@@ -119,58 +200,155 @@ class _AdminBannersContentState extends State<AdminBannersContent> {
               child: const Text('Tải lại banner'),
             );
           }
-          final rows = snapshot.data!.cast<Map<String, dynamic>>().toList()
-            ..sort((a, b) {
-              final order = ((a['sort_order'] as num?) ?? 0).compareTo(
-                (b['sort_order'] as num?) ?? 0,
-              );
-              return order != 0
-                  ? order
-                  : (a['id'] as String).compareTo(b['id'] as String);
-            });
+          final rows =
+              _orderedRows ??
+              (snapshot.data!.cast<Map<String, dynamic>>().toList()
+                ..sort((a, b) {
+                  final order = ((a['sort_order'] as num?) ?? 0).compareTo(
+                    (b['sort_order'] as num?) ?? 0,
+                  );
+                  return order != 0
+                      ? order
+                      : (a['id'] as String).compareTo(b['id'] as String);
+                }));
           if (rows.isEmpty) return const Text('Chưa có banner.');
           final main = rows
               .where((row) => row['is_active'] == true)
               .firstOrNull;
-          return Column(
-            children: [
-              for (final row in rows)
-                Card(
-                  child: ListTile(
-                    leading: SizedBox(
-                      width: 64,
-                      height: 44,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: AdminCatalogImage(row['image'] as String? ?? ''),
+          return ReorderableListView.builder(
+            shrinkWrap: true,
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: rows.length,
+            onReorderItem: (oldIndex, newIndex) =>
+                reorder(rows, oldIndex, newIndex),
+            proxyDecorator: (child, index, animation) => Material(
+              type: MaterialType.transparency,
+              elevation: 4,
+              borderRadius: BorderRadius.circular(16),
+              child: child,
+            ),
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              return Container(
+                key: ValueKey('banner-row-${row['id']}'),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: adminListSurface(),
+                child: Row(
+                  children: [
+                    Focus(
+                      onKeyEvent: (node, event) {
+                        if (!_savingOrder && event is KeyDownEvent) {
+                          final delta =
+                              event.logicalKey == LogicalKeyboardKey.arrowUp
+                              ? -1
+                              : event.logicalKey == LogicalKeyboardKey.arrowDown
+                              ? 1
+                              : 0;
+                          if (delta != 0 &&
+                              index + delta >= 0 &&
+                              index + delta < rows.length) {
+                            reorder(rows, index, index + delta);
+                            return KeyEventResult.handled;
+                          }
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: Builder(
+                        builder: (context) => Tooltip(
+                          message: 'Kéo để sắp xếp. Có thể dùng phím lên/xuống khi chọn tay nắm.',
+                          child: MouseRegion(
+                            cursor: _savingOrder
+                                ? SystemMouseCursors.basic
+                                : SystemMouseCursors.grab,
+                            child: ReorderableDragStartListener(
+                              key: ValueKey('banner-drag-${row['id']}'),
+                              index: index,
+                              enabled: !_savingOrder,
+                              child: Semantics(
+                                label: 'Sắp xếp banner ${index + 1}',
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  margin: const EdgeInsets.only(right: 12),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Focus.of(context).hasFocus
+                                          ? const Color(0xFF6B3510)
+                                          : Colors.transparent,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.drag_indicator,
+                                    color: _savingOrder
+                                        ? Colors.grey
+                                        : adminListMuted,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    title: Text(row['title'] as String),
-                    subtitle: Text(
-                      '${identical(row, main)
-                          ? 'Banner chính'
-                          : row['is_active'] == true
-                          ? 'Đang hiển thị'
-                          : 'Đang ẩn'}'
-                      ' · Thứ tự ${row['sort_order'] ?? 0}',
+                    SizedBox(
+                      width: 72,
+                      height: 96,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: AdminCatalogImage(
+                          row['image'] as String? ?? '',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
                     ),
-                    trailing: Row(
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            row['title'] as String,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${identical(row, main)
+                                ? 'Banner chính'
+                                : row['is_active'] == true
+                                ? 'Đang hiển thị'
+                                : 'Đang ẩn'}'
+                            ' · Vị trí ${index + 1}',
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        TextButton(
-                          onPressed: () => edit(row: row),
-                          child: const Text('Sửa'),
+                        adminTableAction(
+                          tooltip: 'Sửa banner ${row['sort_order'] ?? 0}',
+                          onPressed: _savingOrder ? null : () => edit(row: row),
+                          icon: Icons.edit_outlined,
                         ),
                         IconButton(
                           tooltip: 'Xóa banner ${row['title']}',
-                          onPressed: () => deleteBanner(row),
+                          color: adminDanger,
+                          onPressed: _savingOrder
+                              ? null
+                              : () => deleteBanner(row),
                           icon: const Icon(Icons.delete_outline),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-            ],
+              );
+            },
           );
         },
       ),
@@ -197,21 +375,12 @@ class _BannerEditor extends StatefulWidget {
 class _BannerEditorState extends State<_BannerEditor> {
   final form = GlobalKey<FormState>();
   late String imageUrl = widget.row?['image'] as String? ?? '';
-  late final sort = TextEditingController(
-    text: '${widget.row?['sort_order'] ?? widget.nextOrder}',
-  );
   late bool active = widget.row == null || widget.row?['is_active'] == true;
   bool busy = false;
   Uint8List? previewBytes;
   String? error;
   bool get sessionActive =>
       widget.token != null && widget.api.token == widget.token;
-
-  @override
-  void dispose() {
-    sort.dispose();
-    super.dispose();
-  }
 
   Future<void> run(Future<void> Function() action) async {
     if (busy || !sessionActive) return;
@@ -240,7 +409,7 @@ class _BannerEditorState extends State<_BannerEditor> {
           if (id == null || previewBytes != null) 'image': imageUrl,
           if (id == null) 'link': null,
           'is_active': active,
-          'sort_order': int.parse(sort.text),
+          if (id == null) 'sort_order': widget.nextOrder,
         },
       );
       if (mounted && sessionActive) Navigator.pop(context, true);
@@ -249,6 +418,9 @@ class _BannerEditorState extends State<_BannerEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    titlePadding: adminDialogTitlePadding,
+    contentPadding: adminDialogContentPadding,
+    actionsPadding: adminDialogActionsPadding,
     title: Text(widget.row == null ? 'Thêm banner' : 'Sửa banner'),
     content: SizedBox(
       width: 500,
@@ -302,17 +474,6 @@ class _BannerEditorState extends State<_BannerEditor> {
                 ),
               if (widget.row != null) ...[
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: sort,
-                  enabled: !busy,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Thứ tự hiển thị',
-                  ),
-                  validator: (value) => (int.tryParse(value ?? '') ?? -1) < 0
-                      ? 'Nhập số nguyên không âm.'
-                      : null,
-                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Hiển thị banner'),

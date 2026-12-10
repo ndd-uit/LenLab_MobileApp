@@ -20,7 +20,7 @@ class ProductsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    padding: adminHeaderPadding,
     decoration: const BoxDecoration(
       color: Colors.white,
       border: Border(bottom: BorderSide(color: productBorder)),
@@ -150,7 +150,7 @@ class ProductsHeader extends StatelessWidget {
       icon: productAsset(asset, width, height),
       label: Text(
         label,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
       ),
     ),
   );

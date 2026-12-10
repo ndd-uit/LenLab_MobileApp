@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../../shared/layout/admin_styles.dart';
+import '../../../../shared/widgets/admin_list_styles.dart';
 
-const couponCanvas = Color(0xFFF6F6F8);
+const couponCanvas = Color(0xFFF3F4F6);
 const couponInk = Color(0xFF0F172A);
 const couponLabelInk = Color(0xFF334155);
 const couponBlue = Color(0xFF244968);
 const couponBrown = Color(0xFF6B3510);
-const couponAccent = Color(0xFFE89F70);
-const couponBorder = Color(0xFFE2E8F0);
+const couponAccent = adminAccent;
+const couponBorder = Color(0xFFE5E7EB);
 
 Widget couponAsset(String alias, double width, double height) =>
     P2Asset.node('2026:5399', alias, width: width, height: height);
@@ -22,7 +23,7 @@ Widget couponCard(Widget child) => Container(
   decoration: BoxDecoration(
     color: Colors.white,
     borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: const Color(0x0D0F172A)),
+    border: Border.all(color: couponBorder),
     boxShadow: const [
       BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1)),
     ],
@@ -34,11 +35,8 @@ ButtonStyle couponButtonStyle({bool create = false}) => FilledButton.styleFrom(
   foregroundColor: couponBrown,
   disabledBackgroundColor: adminDisabledBackground,
   disabledForegroundColor: adminDisabledForeground,
-  minimumSize: Size(0, create ? 48 : 36),
-  padding: EdgeInsets.symmetric(
-    horizontal: create ? 24 : 16,
-    vertical: create ? 14 : 8,
-  ),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  minimumSize: const Size(0, 44),
+  padding: EdgeInsets.symmetric(horizontal: create ? 24 : 16, vertical: 12),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );

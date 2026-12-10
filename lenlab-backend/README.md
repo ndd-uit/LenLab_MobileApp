@@ -2,6 +2,12 @@
 
 Bản build backend chạy bằng `npm run start:prod` sau `npm run build`. Migration [007_erp.sql](database/007_erp.sql) bổ sung ghi chú CSKH, nhật ký kho và bảo vệ đánh giá đã mua hàng.
 
+Phân trang Admin dùng **10 bản ghi/trang**. Sau các migration 001–019, áp dụng [admin_page_size_10](database/20261210030921_admin_page_size_10.sql) để đồng bộ các RPC danh sách đơn hàng, khách hàng và hội thoại với cấu hình `apps/admin/lib/shared/admin_pagination.dart`.
+
+Kéo thả banner dùng migration [banner_drag_order](database/20261210093518_banner_drag_order.sql) và `PATCH /api/admin/manage/banners/reorder`. Thứ tự được lưu trong một giao dịch; nếu danh sách hoặc thứ tự đã thay đổi, API trả 409 để Admin tải lại.
+
+Voucher mới và voucher cũ chưa đặt giới hạn dùng migration [voucher_default_customer_limit](database/20261211004500_voucher_default_customer_limit.sql): mỗi khách dùng tối đa một lần. Migration đặt mặc định `1`, bổ sung `NOT NULL` và tăng phiên bản các voucher được sửa để Admin tải lại trước khi cập nhật.
+
 Hệ thống Backend REST API phục vụ cho ứng dụng Mobile Thương mại điện tử sản phẩm len handmade **LENLAB** (FE Flutter).
 
 ---

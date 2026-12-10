@@ -1,3 +1,5 @@
+
+import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/admin_products_source.dart';
@@ -26,7 +28,7 @@ class ProductsFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: productSurface(),
     child: LayoutBuilder(
       builder: (context, constraints) {
@@ -34,20 +36,20 @@ class ProductsFilters extends StatelessWidget {
           key: const ValueKey('products-search'),
           controller: search,
           onChanged: onSearch,
-          style: const TextStyle(fontSize: 16, color: productInk),
+          style: const TextStyle(fontSize: 14, color: productInk),
           decoration: InputDecoration(
             isDense: true,
             prefixIconConstraints: const BoxConstraints(
-              minWidth: 40,
-              minHeight: 40,
+              minWidth: 44,
+              minHeight: 44,
             ),
             hintText: 'Tìm kiếm theo tên, SKU...',
-            hintStyle: const TextStyle(fontSize: 16, color: productMuted),
+            hintStyle: const TextStyle(fontSize: 14, color: productMuted),
             filled: true,
             fillColor: const Color(0xFFF9FAFB),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
-              vertical: 11,
+              vertical: 10,
             ),
             prefixIcon: Center(
               widthFactor: 1,
@@ -65,11 +67,11 @@ class ProductsFilters extends StatelessWidget {
                     icon: const Icon(Icons.close, size: 18),
                   ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
             ),
           ),
@@ -107,6 +109,9 @@ class ProductsFilters extends StatelessWidget {
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
+                  titlePadding: adminDialogTitlePadding,
+                  contentPadding: adminDialogContentPadding,
+                  actionsPadding: adminDialogActionsPadding,
                   title: const Text('Bộ lọc đang áp dụng'),
                   content: Text(
                     'Tìm kiếm: ${search.text.trim().isEmpty ? 'Tất cả' : search.text.trim()}\nDanh mục: ${category?.label ?? 'Tất cả'}\nTrạng thái: ${switch (visibility) {
@@ -132,7 +137,7 @@ class ProductsFilters extends StatelessWidget {
               ),
               style: IconButton.styleFrom(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 side: const BorderSide(color: Color(0xFFD1D5DB)),
               ),
@@ -174,14 +179,16 @@ class ProductsFilters extends StatelessWidget {
     label: label,
     child: Container(
       width: label == 'Danh mục' ? 166 : 120,
+      constraints: const BoxConstraints(minHeight: adminControlSize),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFFD1D5DB)),
       ),
       child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
+        child: styledDropdown<T>(
+          admin: true,
           key: key,
           isExpanded: true,
           isDense: true,

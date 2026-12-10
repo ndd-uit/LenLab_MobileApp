@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'dropdown_styles.dart';
+
 abstract final class P2 {
   static const cream = Color(0xFFF7F1E8);
   static const rose = Color(0xFFD9B8A7);
@@ -39,9 +41,53 @@ abstract final class P2 {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      dialogTheme: admin
+          ? DialogThemeData(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              titleTextStyle: const TextStyle(
+                fontFamily: 'packages/lenlab_shared/Inter',
+                fontSize: 20,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF111827),
+              ),
+              contentTextStyle: const TextStyle(
+                fontFamily: 'packages/lenlab_shared/Inter',
+                fontSize: 14,
+                height: 1.5,
+                color: Color(0xFF374151),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            )
+          : null,
+      datePickerTheme: admin
+          ? const DatePickerThemeData(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              headerBackgroundColor: Colors.white,
+              rangePickerBackgroundColor: Colors.white,
+              rangePickerSurfaceTintColor: Colors.transparent,
+              rangePickerHeaderBackgroundColor: Colors.white,
+            )
+          : null,
+      bottomSheetTheme: admin
+          ? const BottomSheetThemeData(
+              backgroundColor: Colors.white,
+              modalBackgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+            )
+          : null,
+      popupMenuTheme: admin ? DropdownAppearance.popupTheme(admin: true) : null,
+      focusColor: admin ? DropdownAppearance.hover : null,
       fontFamily: 'packages/lenlab_shared/${admin ? 'Inter' : 'BeVietnamPro'}',
       scaffoldBackgroundColor: admin ? P2.admin : cream,
       textTheme: TextTheme(
+        bodyLarge: admin
+            ? const TextStyle(fontSize: 14, height: 20 / 14)
+            : null,
         bodyMedium: TextStyle(
           color: admin ? const Color(0xFF374151) : brown,
           fontSize: 14,
@@ -61,21 +107,29 @@ abstract final class P2 {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        constraints: admin ? const BoxConstraints(minHeight: 44) : null,
+        isDense: admin,
         filled: true,
         fillColor: admin ? const Color(0xFFF9FAFB) : rose,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 15,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: admin ? 12 : 16,
+          vertical: admin ? 10 : 15,
         ),
+        prefixIconConstraints: admin
+            ? const BoxConstraints.tightFor(width: 44, height: 44)
+            : null,
+        suffixIconConstraints: admin
+            ? const BoxConstraints.tightFor(width: 44, height: 44)
+            : null,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(admin ? 9 : 10),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(
             color: admin ? border : brown,
             width: admin ? 1 : 2,
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(admin ? 9 : 10),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(
             color: admin ? border : brown,
             width: admin ? 1 : 2,
@@ -96,7 +150,7 @@ abstract final class P2 {
           backgroundColor: admin ? tan : orange,
           foregroundColor: admin ? const Color(0xFF4D2B1A) : brown,
           elevation: 0,
-          minimumSize: const Size(44, 48),
+          minimumSize: Size(44, admin ? 44 : 48),
           textStyle: TextStyle(
             fontFamily:
                 'packages/lenlab_shared/${admin ? 'Inter' : 'BeVietnamPro'}',
@@ -110,13 +164,50 @@ abstract final class P2 {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: brown,
-          minimumSize: const Size(44, 48),
+          minimumSize: Size(44, admin ? 44 : 48),
           side: const BorderSide(color: brown),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(admin ? 10 : 99),
           ),
         ),
       ),
+      filledButtonTheme: admin
+          ? FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: tan,
+                foregroundColor: const Color(0xFF4D2B1A),
+                minimumSize: const Size(44, 44),
+                textStyle: const TextStyle(
+                  fontFamily: 'packages/lenlab_shared/Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            )
+          : null,
+      textButtonTheme: admin
+          ? TextButtonThemeData(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                textStyle: const TextStyle(
+                  fontFamily: 'packages/lenlab_shared/Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            )
+          : null,
+      iconButtonTheme: admin
+          ? IconButtonThemeData(
+              style: IconButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                iconSize: 20,
+              ),
+            )
+          : null,
     );
   }
 }

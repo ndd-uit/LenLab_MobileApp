@@ -105,7 +105,9 @@ class OrderCustomerCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              detail.summary.note ?? 'Không có ghi chú',
+              detail.summary.note?.trim().isNotEmpty == true
+                  ? detail.summary.note!.trim()
+                  : 'Không có ghi chú',
               style: const TextStyle(
                 fontSize: 14,
                 fontStyle: FontStyle.italic,
@@ -211,8 +213,9 @@ class _OrderHistoryCardState extends State<OrderHistoryCard> {
               children: [
                 const Text('Không tải được lịch sử đơn hàng.'),
                 TextButton(
-                  onPressed: () =>
-                      setState(() => request = widget.load?.call()),
+                  onPressed: () => setState(() {
+                    request = widget.load?.call();
+                  }),
                   child: const Text('Thử lại lịch sử'),
                 ),
               ],

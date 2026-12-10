@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../shared/admin_pagination.dart';
+
 class ProductCategory {
-  const ProductCategory(this.id, this.label);
+  const ProductCategory(this.id, this.label, {this.icon = 'default'});
   static const toys = ProductCategory('toys', 'Thú bông len');
   static const fashion = ProductCategory('fashion', 'Thời trang & Phụ kiện');
   static const values = [toys, fashion];
   final String id, label;
+  final String icon;
 
   @override
   bool operator ==(Object other) => other is ProductCategory && id == other.id;
@@ -18,6 +21,12 @@ class ProductCategory {
 enum ProductVisibility { all, visible, hidden }
 
 enum ProductStockTone { available, warning, empty }
+
+ProductStockTone productStockTone(int stock) => stock <= 0
+    ? ProductStockTone.empty
+    : stock < 5
+    ? ProductStockTone.warning
+    : ProductStockTone.available;
 
 enum ProductThumbnail { image, camera, pending }
 
@@ -37,12 +46,21 @@ class AdminProduct {
     this.canEditStock = true,
     this.coverChanged = false,
     this.canChangeVisibility = true,
+    this.maximumPrice,
+    this.variantCount = 1,
+    this.variantSkus = const [],
+    this.description = '',
+    this.detail = '',
   });
   final String sku, name, variant;
+  final String description, detail;
   final int price, stock;
+  final int? maximumPrice;
+  final int variantCount;
+  final List<String> variantSkus;
   final ProductCategory category;
   final bool visible, canChangeVisibility;
-  // Explicit fixture tone; no unapproved low-stock threshold is inferred.
+  // Live stock uses the same threshold of five as the dashboard.
   final ProductStockTone stockTone;
   final ProductThumbnail thumbnail;
   final String? id, imageUrl;
@@ -57,7 +75,7 @@ class AdminProductsQuery {
     this.visibility = ProductVisibility.all,
     this.page = 1,
   });
-  static const pageSize = 5;
+  static const pageSize = adminPageSize;
   final String search;
   final ProductCategory? category;
   final ProductVisibility visibility;
@@ -194,7 +212,10 @@ AdminProductsResult filterAdminProducts(
         (p) =>
             (search.isEmpty ||
                 p.name.toLowerCase().contains(search) ||
-                p.sku.toLowerCase().contains(search)) &&
+                p.sku.toLowerCase().contains(search) ||
+                p.variantSkus.any(
+                  (sku) => sku.toLowerCase().contains(search),
+                )) &&
             (query.category == null || p.category == query.category) &&
             (query.visibility == ProductVisibility.all ||
                 p.visible == (query.visibility == ProductVisibility.visible)),

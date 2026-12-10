@@ -7,6 +7,7 @@ import '../data/api_admin_conversations_source.dart';
 import 'widgets/conversation_styles.dart';
 import 'widgets/conversations_list.dart';
 import 'widgets/selected_conversation.dart';
+import '../../../shared/widgets/admin_list_styles.dart';
 
 class AdminConversationsPage extends StatefulWidget {
   const AdminConversationsPage({super.key, this.source, this.onMenu});
@@ -153,7 +154,7 @@ class _AdminConversationsPageState extends State<AdminConversationsPage> {
         : null;
     return SizedBox.expand(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: adminPagePadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -168,12 +169,7 @@ class _AdminConversationsPageState extends State<AdminConversationsPage> {
                 const Expanded(
                   child: Text(
                     'Hội thoại khách hàng',
-                    style: TextStyle(
-                      fontSize: 24,
-                      height: 1.5,
-                      fontWeight: FontWeight.bold,
-                      color: conversationInk,
-                    ),
+                    style: adminPageTitleStyle,
                   ),
                 ),
                 if (live != null &&

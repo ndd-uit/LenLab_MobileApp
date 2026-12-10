@@ -8,7 +8,7 @@ import 'support/admin_test_session.dart';
 
 void main() {
   testWidgets(
-    'product edit is visible on narrow screen and action menu is named',
+    'product actions share the final column and remain reachable on narrow screens',
     (t) async {
       t.view.physicalSize = const Size(390, 1200);
       t.view.devicePixelRatio = 1;
@@ -20,13 +20,19 @@ void main() {
       final edit = find.byKey(
         ValueKey('product-edit-${session.products.products.first.sku}'),
       );
-      expect(t.getRect(edit).right, lessThanOrEqualTo(390));
-      expect(find.text('Thao tác'), findsNWidgets(AdminProductsQuery.pageSize));
+      expect(find.text('THAO TÁC'), findsOneWidget);
+      expect(
+        find.byIcon(Icons.edit_outlined),
+        findsNWidgets(AdminProductsQuery.pageSize),
+      );
       expect(
         find.textContaining('Chưa hỗ trợ chọn/xóa hàng loạt'),
         findsOneWidget,
       );
       await t.ensureVisible(edit);
+      await t.pumpAndSettle();
+      expect(t.getRect(edit).right, lessThanOrEqualTo(390));
+      expect(edit.hitTestable(), findsOneWidget);
       await t.tap(edit);
       await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);

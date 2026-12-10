@@ -1,7 +1,11 @@
+import '../widgets/admin_list_styles.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
-const adminCanvas = Color(0xFFF9F6F3);
+const adminSidebarWidth = 232.0;
+
+const adminCanvas = Color(0xFFF3F4F6);
 const adminText = Color(0xFF523A30);
 const adminHeading = Color(0xFF4A403A);
 const adminActive = Color(0xFF7A2929);
@@ -25,6 +29,9 @@ Future<void> adminPendingNotice(
 ) => showDialog<void>(
   context: context,
   builder: (dialogContext) => AlertDialog(
+    titlePadding: adminDialogTitlePadding,
+    contentPadding: adminDialogContentPadding,
+    actionsPadding: adminDialogActionsPadding,
     title: Text(title),
     content: Text(message),
     actions: [

@@ -15,6 +15,7 @@ class CouponReadonlyField extends StatelessWidget {
     this.valueColor = couponBlue,
     this.horizontalPadding = 12,
     this.controller,
+    this.onPickDate,
   });
   final String label;
   final String? value, placeholder, unit, assetAlias;
@@ -23,6 +24,7 @@ class CouponReadonlyField extends StatelessWidget {
   final Color valueColor;
   final double horizontalPadding;
   final TextEditingController? controller;
+  final VoidCallback? onPickDate;
   @override
   Widget build(BuildContext context) {
     if (controller != null) {
@@ -44,6 +46,7 @@ class CouponReadonlyField extends StatelessWidget {
             label: label,
             child: TextFormField(
               controller: controller,
+              onTap: onPickDate,
               key: ValueKey('coupon-field-$label'),
               style: TextStyle(
                 fontSize: valueSize,
@@ -53,10 +56,19 @@ class CouponReadonlyField extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: placeholder,
                 suffixText: unit,
-                prefixIcon: assetAlias == null
+                prefixIcon: onPickDate != null
+                    ? IconButton(
+                        tooltip: 'Chọn ${label.toLowerCase()}',
+                        onPressed: onPickDate,
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 20,
+                        ),
+                      )
+                    : assetAlias == null
                     ? null
                     : Padding(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(10),
                         child: couponAsset(assetAlias!, 17, 17),
                       ),
                 filled: true,
@@ -67,7 +79,7 @@ class CouponReadonlyField extends StatelessWidget {
                 ),
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: horizontalPadding,
-                  vertical: 14,
+                  vertical: 10,
                 ),
               ),
             ),
@@ -95,10 +107,10 @@ class CouponReadonlyField extends StatelessWidget {
           readOnly: true,
           child: ExcludeSemantics(
             child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 44),
               padding: EdgeInsets.symmetric(
                 horizontal: horizontalPadding,
-                vertical: 14,
+                vertical: 10,
               ),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFC),

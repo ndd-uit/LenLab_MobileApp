@@ -13,7 +13,6 @@ class ProductsTable extends StatefulWidget {
     super.key,
     required this.products,
     this.onEdit,
-    this.onVariants,
     this.onDelete,
     this.selected = const {},
     this.onSelect,
@@ -21,7 +20,6 @@ class ProductsTable extends StatefulWidget {
   });
   final List<AdminProduct> products;
   final ValueChanged<AdminProduct>? onEdit, onDelete;
-  final ValueChanged<AdminProduct>? onVariants;
   final Set<String> selected;
   final void Function(AdminProduct, bool)? onSelect;
   final ValueChanged<bool>? onSelectPage;
@@ -53,15 +51,14 @@ class _ProductsTableState extends State<ProductsTable> {
             width: math.max(constraints.maxWidth, 960 * scale),
             child: Table(
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              columnWidths: const {
-                0: FixedColumnWidth(64),
-                1: FlexColumnWidth(2.3),
-                2: FlexColumnWidth(1.15),
-                3: FlexColumnWidth(1.15),
-                4: FlexColumnWidth(1),
-                5: FlexColumnWidth(1.5),
-                6: FlexColumnWidth(1.1),
-                7: FixedColumnWidth(104),
+              columnWidths: {
+                0: const FixedColumnWidth(56),
+                1: const FlexColumnWidth(3.1),
+                2: const FlexColumnWidth(1.7),
+                3: const FlexColumnWidth(1.1),
+                4: const FlexColumnWidth(1.5),
+                5: const FlexColumnWidth(1.4),
+                6: FixedColumnWidth(120 * scale),
               },
               border: const TableBorder(
                 horizontalInside: BorderSide(color: productBorder),
@@ -71,29 +68,17 @@ class _ProductsTableState extends State<ProductsTable> {
                   decoration: const BoxDecoration(color: Color(0xFFF9FAFB)),
                   children: [
                     _pageCheck(),
-                    for (final label in [
+                    for (final (index, label) in [
                       'SẢN PHẨM',
-                      'MÃ SKU',
                       'GIÁ BÁN',
                       'TỒN KHO',
                       'DANH MỤC',
                       'TRẠNG THÁI',
-                      'HÀNH ĐỘNG',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 20,
-                        ),
-                        child: Text(
-                          label,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            height: 16 / 12,
-                            fontWeight: FontWeight.bold,
-                            color: productMuted,
-                          ),
-                        ),
+                      'THAO TÁC',
+                    ].indexed)
+                      adminTableHeading(
+                        label,
+                        centered: index == 2 || index == 5,
                       ),
                   ],
                 ),
@@ -104,8 +89,8 @@ class _ProductsTableState extends State<ProductsTable> {
                       _rowCheck(product),
                       Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 20,
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                         child: Row(
                           children: [
@@ -117,6 +102,7 @@ class _ProductsTableState extends State<ProductsTable> {
                                 children: [
                                   Text(
                                     product.name,
+                                    key: ValueKey('product-row-${product.key}'),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       height: 20 / 14,
@@ -126,29 +112,17 @@ class _ProductsTableState extends State<ProductsTable> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    product.variant,
+                                    product.id == null
+                                        ? product.variant
+                                        : product.variantCount > 1
+                                        ? '${product.variantCount} phân loại'
+                                        : 'Sản phẩm đơn giản',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       height: 16 / 12,
                                       color: productMuted,
                                     ),
                                   ),
-                                  if (widget.onEdit != null)
-                                    TextButton(
-                                      key: ValueKey(
-                                        'product-edit-${product.key}',
-                                      ),
-                                      onPressed: () => widget.onEdit!(product),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: productInk,
-                                        minimumSize: const Size(44, 44),
-                                        padding: EdgeInsets.zero,
-                                      ),
-                                      child: const Text(
-                                        'Sửa sản phẩm',
-                                        style: TextStyle(fontSize: 12),
-                                      ),
-                                    ),
                                 ],
                               ),
                             ),
@@ -156,13 +130,12 @@ class _ProductsTableState extends State<ProductsTable> {
                         ),
                       ),
                       _cell(
-                        product.sku.replaceFirst(RegExp(r'-(?=[^-]+$)'), '-\n'),
-                        semanticsLabel: product.sku,
-                        color: const Color(0xFF4B5563),
-                        horizontalPadding: 12,
-                      ),
-                      _cell(
-                        productMoney(product.price),
+                        product.maximumPrice != null &&
+                                product.maximumPrice != product.price
+                            ? productMoney(product.price) +
+                                  ' - ' +
+                                  productMoney(product.maximumPrice!)
+                            : productMoney(product.price),
                         weight: FontWeight.w500,
                       ),
                       Center(
@@ -213,7 +186,7 @@ class _ProductsTableState extends State<ProductsTable> {
                             ? 'Trạng thái hiển thị'
                             : 'Chọn Sửa sản phẩm để thay đổi trạng thái.',
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: Text(
                             product.visible ? 'Hiển thị' : 'Đang ẩn',
                             style: TextStyle(
@@ -225,73 +198,44 @@ class _ProductsTableState extends State<ProductsTable> {
                           ),
                         ),
                       ),
-                      if (widget.onEdit != null ||
-                          widget.onDelete != null ||
-                          widget.onVariants != null)
-                        PopupMenuButton<String>(
-                          tooltip: 'Thao tác ${product.name}',
-                          onSelected: (v) {
-                            if (v == 'edit') {
-                              widget.onEdit?.call(product);
-                            } else if (v == 'variants') {
-                              widget.onVariants?.call(product);
-                            } else if (v == 'delete') {
-                              widget.onDelete?.call(product);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            if (widget.onVariants != null && product.id != null)
-                              const PopupMenuItem(
-                                value: 'variants',
-                                child: Text('Biến thể và tồn kho'),
-                              ),
-                            if (widget.onEdit != null)
-                              const PopupMenuItem(
-                                value: 'edit',
-                                child: Text('Sửa sản phẩm'),
-                              ),
-                            if (widget.onDelete != null)
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text(
-                                  product.id != null
-                                      ? 'Ẩn sản phẩm'
-                                      : 'Xóa sản phẩm',
-                                ),
-                              ),
-                          ],
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 14),
-                            child: Center(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      'Thao tác',
-                                      style: TextStyle(
-                                        color: productInk,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  Icon(Icons.arrow_drop_down, size: 16),
-                                ],
-                              ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            key: ValueKey('product-edit-${product.key}'),
+                            tooltip: 'Chỉnh sửa ${product.name}',
+                            onPressed: widget.onEdit == null
+                                ? null
+                                : () => widget.onEdit!(product),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 44,
+                              height: 44,
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: product.id == null
+                                ? 'Xóa ${product.name}'
+                                : 'Ẩn ${product.name}',
+                            onPressed:
+                                widget.onDelete == null ||
+                                    (product.id != null && !product.visible)
+                                ? null
+                                : () => widget.onDelete!(product),
+                            icon: Icon(
+                              product.id == null
+                                  ? Icons.delete_outline
+                                  : Icons.visibility_off_outlined,
+                              size: 20,
+                            ),
+                            constraints: const BoxConstraints.tightFor(
+                              width: 44,
+                              height: 44,
                             ),
                           ),
-                        )
-                      else
-                        const Tooltip(
-                          message: 'Thêm/sửa/xóa chưa triển khai',
-                          child: Center(
-                            child: Text(
-                              '—',
-                              style: TextStyle(color: productMuted),
-                            ),
-                          ),
-                        ),
+                        ],
+                      ),
                     ],
                   ),
               ],
@@ -344,10 +288,10 @@ class _ProductsTableState extends State<ProductsTable> {
     String text, {
     Color color = productInk,
     FontWeight weight = FontWeight.w400,
-    double horizontalPadding = 20,
+    double horizontalPadding = 16,
     String? semanticsLabel,
   }) => Padding(
-    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 20),
+    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
     child: Text(
       text,
       semanticsLabel: semanticsLabel,

@@ -88,7 +88,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sửa'));
+      await tester.tap(find.byTooltip(RegExp(r'^Sửa banner ')));
       await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       expect(
@@ -100,14 +100,11 @@ void main() {
         BoxFit.contain,
       );
       expect(find.text('Đổi ảnh'), findsOneWidget);
-      final order = find.descendant(
-        of: dialog,
-        matching: find.byType(TextFormField),
-      );
-      await tester.enterText(order, '2');
+      expect(find.text('Thứ tự hiển thị'), findsNothing);
+      await tester.tap(find.byType(SwitchListTile));
       await tester.tap(find.text('Lưu banner'));
       await tester.pumpAndSettle();
-      expect(saved, {'sort_order': 2, 'is_active': true});
+      expect(saved, {'is_active': false});
     },
   );
   testWidgets(
@@ -317,7 +314,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Quản lý banner'), findsOneWidget);
-      expect(find.text('Banner chính · Thứ tự 0'), findsOneWidget);
+      expect(find.text('Banner chính · Vị trí 1'), findsOneWidget);
       await tester.tap(find.byTooltip('Xóa banner Len'));
       await tester.pumpAndSettle();
       final confirm = find.widgetWithText(FilledButton, 'Xóa');
@@ -351,8 +348,12 @@ void main() {
         return http.Response('{}', 200);
       });
       final current = (await source.loadVariants('p1')).single;
-      await source.saveCategory('Mũ và khăn');
-      await source.saveCategory('Mũ len', original: ProductCategory.toys);
+      await source.saveCategory('Mũ và khăn', icon: 'fashion');
+      await source.saveCategory(
+        'Mũ len',
+        original: ProductCategory.toys,
+        icon: 'materials',
+      );
       await source.saveVariant(
         'p1',
         name: 'L',
@@ -372,12 +373,12 @@ void main() {
         [
           'POST',
           '/api/admin/manage/categories',
-          {'name': 'Mũ và khăn'},
+          {'name': 'Mũ và khăn', 'icon': 'fashion'},
         ],
         [
           'PATCH',
           '/api/admin/manage/categories/toys',
-          {'name': 'Mũ len'},
+          {'name': 'Mũ len', 'icon': 'materials'},
         ],
         [
           'POST',

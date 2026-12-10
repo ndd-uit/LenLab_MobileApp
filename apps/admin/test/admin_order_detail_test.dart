@@ -151,7 +151,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(AdminOrderDetailPage), findsOneWidget);
-      await tester.tap(find.byTooltip('Về danh sách đơn hàng'));
+      await tester.tap(find.byKey(const ValueKey('orders-parent-breadcrumb')));
       await tester.pumpAndSettle();
       expect(find.text('Danh sách đơn hàng'), findsOneWidget);
       active.signOut();

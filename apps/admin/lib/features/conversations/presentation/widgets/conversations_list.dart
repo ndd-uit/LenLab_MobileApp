@@ -30,20 +30,29 @@ class ConversationsList extends StatelessWidget {
           controller: search,
           onChanged: onSearch,
           style: const TextStyle(
-            fontSize: 13,
-            height: 20 / 13,
+            fontSize: 14,
+            height: 20 / 14,
             color: conversationInk,
           ),
           decoration: InputDecoration(
-            filled: false,
+            filled: true,
+            fillColor: const Color(0xFFF9FAFB),
+            prefixIcon: const Icon(Icons.search, size: 18),
             hintText: 'Tìm tên, email, mã yêu cầu…',
-            hintStyle: const TextStyle(color: conversationInk),
+            hintStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 13),
             isDense: true,
-            contentPadding: EdgeInsets.zero,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: conversationInk),
+            constraints: const BoxConstraints(minHeight: 44),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
             ),
             suffixIcon: search.text.isEmpty
                 ? null

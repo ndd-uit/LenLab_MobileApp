@@ -51,11 +51,11 @@ void main() {
     final second = await source.fetch(const AdminOrdersQuery(page: 2));
     expect(first.total, 12);
     expect(first.start, 1);
-    expect(first.end, 5);
-    expect(first.pages, 3);
+    expect(first.end, 10);
+    expect(first.pages, 2);
     expect(first.items.first.placedAt, DateTime(2023, 10, 20));
-    expect(second.start, 6);
-    expect(second.end, 10);
+    expect(second.start, 11);
+    expect(second.end, 12);
     expect(
       first.items
           .map((o) => o.id)
@@ -64,7 +64,7 @@ void main() {
       isEmpty,
     );
     final last = await source.fetch(const AdminOrdersQuery(page: 100));
-    expect(last.page, 3);
+    expect(last.page, 2);
     expect(last.end, 12);
     final named = await source.fetch(
       const AdminOrdersQuery(
@@ -98,10 +98,10 @@ void main() {
       await tester.pumpWidget(host(MockAdminOrdersSource()));
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 1-5 trong số 12 đơn hàng'), findsOneWidget);
+      expect(find.text('Hiển thị 1-10 trong số 12 đơn hàng'), findsOneWidget);
       await tester.tap(find.byTooltip('Trang 2'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 6-10 trong số 12 đơn hàng'), findsOneWidget);
+      expect(find.text('Hiển thị 11-12 trong số 12 đơn hàng'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('orders-search')),
         'ORD-2025',
@@ -110,22 +110,43 @@ void main() {
       expect(find.text('Hiển thị 1-5 trong số 5 đơn hàng'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('orders-status')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đang giao').last);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text('Đang giao'),
+            )
+            .last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('orders-payment')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CK').last);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text('CK'),
+            )
+            .last,
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('order-id-ORD-202502')), findsOneWidget);
       expect(find.byKey(const ValueKey('order-id-ORD-202501')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('orders-payment')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('COD').last);
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text('COD'),
+            )
+            .last,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Không có đơn hàng'), findsOneWidget);
       await tester.tap(find.text('Xóa bộ lọc'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 1-5 trong số 12 đơn hàng'), findsOneWidget);
+      expect(find.text('Hiển thị 1-10 trong số 12 đơn hàng'), findsOneWidget);
     },
   );
 
@@ -143,10 +164,8 @@ void main() {
     expect(find.byType(OrdersTable), findsNothing);
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Hiển thị 6-10 trong số 12 đơn hàng'), findsOneWidget);
+    expect(find.text('Hiển thị 11-12 trong số 12 đơn hàng'), findsOneWidget);
     expect(find.text('Chưa có ngày đặt'), findsWidgets);
-    await tester.tap(find.byTooltip('Trang sau'));
-    await tester.pumpAndSettle();
     expect(find.text('Hiển thị 11-12 trong số 12 đơn hàng'), findsOneWidget);
     final next = find.descendant(
       of: find.byTooltip('Trang sau'),
@@ -237,7 +256,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('#ORD-202504'), findsOneWidget);
       expect(find.text('Đã hủy'), findsOneWidget);
-      await tester.tap(find.byTooltip('Về danh sách đơn hàng'));
+      await tester.tap(find.byKey(const ValueKey('orders-parent-breadcrumb')));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byKey(const ValueKey('order-id-ORD-202504')), findsOneWidget);
@@ -245,7 +264,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xóa bộ lọc'));
       await tester.pumpAndSettle();
-      expect(find.text('Hiển thị 1-5 trong số 12 đơn hàng'), findsOneWidget);
+      expect(find.text('Hiển thị 1-10 trong số 12 đơn hàng'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

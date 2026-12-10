@@ -436,6 +436,7 @@ class _SelectedConversationState extends State<SelectedConversation> {
           decoration: const InputDecoration(
             hintText: 'Nhập phản hồi cho khách hàng…',
             counterText: '',
+            constraints: BoxConstraints.tightFor(height: 44),
             border: OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() {}),
@@ -447,7 +448,8 @@ class _SelectedConversationState extends State<SelectedConversation> {
         child: FilledButton(
           key: const ValueKey('conversation-send'),
           style: FilledButton.styleFrom(
-            minimumSize: const Size(48, 48),
+            minimumSize: const Size(44, 44),
+            maximumSize: const Size(44, 44),
             padding: EdgeInsets.zero,
           ),
           onPressed:
