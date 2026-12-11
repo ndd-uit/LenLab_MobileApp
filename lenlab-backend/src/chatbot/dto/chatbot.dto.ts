@@ -5,6 +5,7 @@ import {
   IsString,
   MaxLength,
   Matches,
+  IsUUID,
 } from 'class-validator';
 
 export class ChatMessageDto {
@@ -26,24 +27,12 @@ export class ChatMessageDto {
   @IsOptional()
   @IsString()
   sessionId?: string;
-}
-
-export class MaterialEstimateDto {
-  @ApiProperty({
-    example: 'Khăn len ống',
-    description: 'Loại sản phẩm cần móc',
-  })
-  @IsNotEmpty()
-  @IsString()
-  @MaxLength(200)
-  productType!: string;
 
   @ApiProperty({
-    example: 'Dài 1.5m rộng 25cm',
-    description: 'Kích thước dự kiến',
+    required: false,
+    description: 'UUID của một lần gửi; giữ nguyên khi thử lại cùng tin nhắn.',
   })
-  @IsNotEmpty()
-  @IsString()
-  @MaxLength(200)
-  size!: string;
+  @IsOptional()
+  @IsUUID('4')
+  requestId?: string;
 }

@@ -9,6 +9,8 @@ import {
   productCard,
   saleable,
   type ChatTurn,
+  type ChatResponse,
+  type ChatProductCard,
 } from './chatbot-context.js';
 
 export interface HistoryCursor {
@@ -22,6 +24,9 @@ export interface ChatMessageRow extends HistoryCursor {
 }
 const messageFields = 'id,sender_type,content,product_ids,created_at';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type ChatClaim =
+  | { status: 'claimed' | 'pending' | 'conflict' }
+  | { status: 'completed'; response: ChatResponse };
 
 export function decodeCursor(raw?: string): HistoryCursor | undefined {
   if (!raw) return undefined;
@@ -46,6 +51,77 @@ export function decodeCursor(raw?: string): HistoryCursor | undefined {
 @Injectable()
 export class ChatRepository {
   constructor(private readonly supabase: SupabaseService) {}
+
+  async claimRequest(
+    userId: string,
+    requestId: string,
+    message: string,
+    ownerId: string,
+    signal = AbortSignal.timeout(8000),
+  ): Promise<ChatClaim> {
+    const { data, error } = await this.supabase.client
+      .rpc('claim_chatbot_request', {
+        p_user_id: userId,
+        p_request_id: requestId,
+        p_message: message,
+        p_owner_id: ownerId,
+      })
+      .abortSignal(signal);
+    if (
+      error ||
+      !data ||
+      !['claimed', 'pending', 'conflict', 'completed'].includes(data.status)
+    )
+      throw new ServiceUnavailableException(
+        'Không thể kiểm tra lần gửi. Vui lòng thử lại.',
+      );
+    return data as ChatClaim;
+  }
+
+  async releaseRequest(userId: string, requestId: string, ownerId: string) {
+    const { error } = await this.supabase.client
+      .rpc('release_chatbot_request', {
+        p_user_id: userId,
+        p_request_id: requestId,
+        p_owner_id: ownerId,
+      })
+      .abortSignal(AbortSignal.timeout(5000));
+    if (error)
+      throw new ServiceUnavailableException('Không thể giải phóng lần gửi.');
+  }
+
+  async completeRequest(
+    userId: string,
+    requestId: string,
+    ownerId: string,
+    reply: string,
+    ids: string[],
+    products: ChatProductCard[],
+    source: 'faq' | 'gemini',
+    signal = AbortSignal.timeout(8000),
+  ): Promise<ChatResponse> {
+    const { data, error } = await this.supabase.client
+      .rpc('complete_chatbot_request', {
+        p_user_id: userId,
+        p_request_id: requestId,
+        p_owner_id: ownerId,
+        p_reply: reply,
+        p_product_ids: ids,
+        p_products: products,
+        p_source: source,
+      })
+      .abortSignal(signal);
+    if (
+      error ||
+      !data ||
+      typeof data.reply !== 'string' ||
+      data.messages?.length !== 2
+    )
+      throw new ServiceUnavailableException(
+        'Không lưu được hội thoại. Vui lòng thử lại.',
+      );
+    return data as ChatResponse;
+  }
 
   async faq(signal = AbortSignal.timeout(8000)) {
     const { data, error } = await this.supabase.client

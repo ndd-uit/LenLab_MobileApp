@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
@@ -33,6 +34,8 @@ class _ChatPageState extends State<ChatPage> {
   String? nextCursor;
   String? error;
   _ChatFailure? failedAction;
+  String? pendingText, pendingRequestId;
+  CustomerSessionStamp? pendingActor;
   Timer? timer;
   String get historyPath =>
       widget.support ? '/support' : '/chatbot/history?page=true';
@@ -49,8 +52,9 @@ class _ChatPageState extends State<ChatPage> {
 
   bool get nearBottom => scroll.hasClients && scroll.position.extentAfter < 80;
   void scrolled() {
-    if (hasNewMessages && nearBottom && mounted)
+    if (hasNewMessages && nearBottom && mounted) {
       setState(() => hasNewMessages = false);
+    }
   }
 
   void showLatest({bool animate = true}) {
@@ -63,8 +67,9 @@ class _ChatPageState extends State<ChatPage> {
         if (!mounted ||
             request != scrollGeneration ||
             revision != loadGeneration ||
-            !scroll.hasClients)
+            !scroll.hasClients) {
           return;
+        }
         final last = latestMessage.currentContext;
         if (last != null) {
           if (hasNewMessages) setState(() => hasNewMessages = false);
@@ -96,11 +101,13 @@ class _ChatPageState extends State<ChatPage> {
     if (api != null) return;
     api = widget.api ?? CustomerApi(CustomerScope.of(context));
     load();
-    if (widget.support)
+    if (widget.support) {
       timer = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (!busy && !loading && ModalRoute.of(context)?.isCurrent == true)
+        if (!busy && !loading && ModalRoute.of(context)?.isCurrent == true) {
           load(silent: true);
+        }
       });
+    }
   }
 
   Future<void> load({bool silent = false, bool forceBottom = false}) async {
@@ -157,8 +164,9 @@ class _ChatPageState extends State<ChatPage> {
       ) as Map;
       if (!mounted ||
           revision != loadGeneration ||
-          !store.isCurrentSession(actor))
+          !store.isCurrentSession(actor)) {
         return;
+      }
       final ids = messages.map((row) => row['id']).toSet();
       final older = (data['messages'] as List)
           .where((row) => !ids.contains(row['id']))
@@ -190,6 +198,21 @@ class _ChatPageState extends State<ChatPage> {
     final actor = store.captureSession();
     loadGeneration++;
     final text = input.text.trim();
+    if (!widget.support &&
+        (pendingText != text ||
+            pendingActor == null ||
+            !store.isCurrentSession(pendingActor!) ||
+            pendingRequestId == null)) {
+      final random = Random.secure();
+      final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      final hex = bytes.map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+      pendingRequestId =
+          '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+      pendingText = text;
+      pendingActor = actor;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -199,13 +222,25 @@ class _ChatPageState extends State<ChatPage> {
       final response = await api!.request(
         widget.support ? '/support' : '/chatbot/conversation',
         method: 'POST',
-        body: {'message': text},
+        body: {
+          'message': text,
+          if (!widget.support) 'requestId': pendingRequestId,
+        },
       );
       if (!mounted || !store.isCurrentSession(actor)) return;
+      pendingRequestId = null;
+      pendingText = null;
+      pendingActor = null;
       if (input.text.trim() == text) input.clear();
       if (!widget.support && response is Map && response['messages'] is List) {
         setState(() {
-          messages = [...messages, ...response['messages'] as List];
+          final ids = messages.map((row) => row['id']).toSet();
+          messages = [
+            ...messages,
+            ...(response['messages'] as List).where(
+              (row) => row['id'] == null || ids.add(row['id']),
+            ),
+          ];
           hasHistory = true;
         });
         showLatest();
@@ -214,11 +249,12 @@ class _ChatPageState extends State<ChatPage> {
         await load(silent: true, forceBottom: true);
       }
     } catch (e) {
-      if (mounted && store.isCurrentSession(actor))
+      if (mounted && store.isCurrentSession(actor)) {
         setState(() {
           error = e.toString();
           failedAction = _ChatFailure.send;
         });
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -334,21 +370,44 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
         if (error != null)
-          MaterialBanner(
-            content: Text(error!),
-            actions: [
-              TextButton(
-                onPressed:
-                    busy ||
-                        loading ||
-                        loadingOlder ||
-                        (failedAction == _ChatFailure.send &&
-                            input.text.trim().isEmpty)
-                    ? null
-                    : retryError,
-                child: const Text('Thử lại'),
+          Semantics(
+            liveRegion: true,
+            child: MaterialBanner(
+              backgroundColor: Theme.of(context).colorScheme.errorContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              leadingPadding: const EdgeInsets.only(right: 10),
+              leading: Icon(
+                Icons.error_outline_rounded,
+                color: Theme.of(context).colorScheme.onErrorContainer,
+                size: 22,
               ),
-            ],
+              content: Text(chatErrorMessage(error!)),
+              contentTextStyle: TextStyle(
+                color: Theme.of(context).colorScheme.onErrorContainer,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+              ),
+              actions: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context)
+                        .colorScheme
+                        .onErrorContainer,
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed:
+                      busy ||
+                          loading ||
+                          loadingOlder ||
+                          (failedAction == _ChatFailure.send &&
+                              input.text.trim().isEmpty)
+                      ? null
+                      : retryError,
+                  child: const Text('Thử lại'),
+                ),
+              ],
+            ),
           ),
         if (loading && hasHistory) const LinearProgressIndicator(minHeight: 2),
         Expanded(
@@ -491,6 +550,12 @@ class _ChatPageState extends State<ChatPage> {
   );
 }
 
+// Older deployed APIs may still expose their provider name in errors.
+String chatErrorMessage(String message) =>
+    message.toLowerCase().contains('gemini')
+    ? 'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.'
+    : message;
+
 String? chatMessageTime(Object? raw) {
   if (raw is! String) return null;
   final date = DateTime.tryParse(raw);
@@ -498,112 +563,4 @@ String? chatMessageTime(Object? raw) {
   final vn = date.toUtc().add(const Duration(hours: 7));
   String two(int value) => value.toString().padLeft(2, '0');
   return '${two(vn.hour)}:${two(vn.minute)} · ${two(vn.day)}/${two(vn.month)}/${vn.year}';
-}
-
-class MaterialEstimatePage extends StatefulWidget {
-  const MaterialEstimatePage({super.key});
-  @override
-  State<MaterialEstimatePage> createState() => _MaterialEstimatePageState();
-}
-
-class _MaterialEstimatePageState extends State<MaterialEstimatePage> {
-  final type = TextEditingController(), size = TextEditingController();
-  Map? result;
-  String? error;
-  bool busy = false;
-  @override
-  void dispose() {
-    type.dispose();
-    size.dispose();
-    super.dispose();
-  }
-
-  Future<void> estimate() async {
-    if (busy) return;
-    if (type.text.trim().isEmpty || size.text.trim().isEmpty) {
-      setState(() => error = 'Nhập loại sản phẩm và kích thước cần làm.');
-      return;
-    }
-    setState(() {
-      busy = true;
-      error = null;
-      result = null;
-    });
-    try {
-      final data = await CustomerApi(CustomerScope.of(context)).request(
-        '/chatbot/material-estimate',
-        method: 'POST',
-        body: {'productType': type.text.trim(), 'size': size.text.trim()},
-        authenticated: false,
-      );
-      if (mounted) setState(() => result = data as Map);
-    } catch (e) {
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tính nguyên liệu')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        TextField(
-          controller: type,
-          maxLength: 200,
-          decoration: const InputDecoration(
-            labelText: 'Loại sản phẩm',
-            hintText: 'Ví dụ: áo cardigan người lớn',
-          ),
-        ),
-        TextField(
-          controller: size,
-          maxLength: 200,
-          decoration: const InputDecoration(
-            labelText: 'Kích thước',
-            hintText: 'Ví dụ: size M, vòng ngực 90 cm',
-          ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: busy ? null : estimate,
-          child: Text(busy ? 'Đang ước tính…' : 'Ước tính nguyên liệu'),
-        ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(error!, style: const TextStyle(color: Colors.red)),
-          ),
-        if (result != null)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Len: ${result!['yarnType']}'),
-                  Text('Số cuộn dự kiến: ${result!['recommendedRolls']}'),
-                  Text('Kim: ${result!['hookSize']}'),
-                  Text(
-                    'Thời gian dự kiến: ${result!['estimatedTimeHours']} giờ',
-                  ),
-                  const SizedBox(height: 12),
-                  Text('${result!['advice']}'),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Kết quả là ước tính; hãy đối chiếu mẫu và mật độ đan trước khi mua.',
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pushNamed(context, '/products'),
-                    child: const Text('Xem nguyên liệu'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
 }

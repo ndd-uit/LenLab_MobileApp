@@ -27,7 +27,6 @@ describe('chatbot HTTP boundaries', () => {
       .overrideProvider(ChatbotService)
       .useValue({
         processMessage,
-        estimateMaterial: vi.fn().mockResolvedValue({}),
         getChatHistory: vi.fn().mockResolvedValue({
           messages: [{ id: 'latest' }],
           nextCursor: 'next',
@@ -51,19 +50,23 @@ describe('chatbot HTTP boundaries', () => {
     await app?.close();
     vi.clearAllMocks();
   });
-  it('shares the anonymous allowance across public AI routes and returns a readable 429', async () => {
+  it('limits anonymous AI requests and returns a readable 429', async () => {
     const http = await start();
     for (let i = 0; i < 6; i++)
       await http.post('/chatbot/message').send({ message: 'hi' }).expect(201);
     const blocked = await http
-      .post('/chatbot/material-estimate')
-      .send({ productType: 'hat', size: 'M' })
+      .post('/chatbot/message')
+      .send({ message: 'hi' })
       .expect(429);
     expect(blocked.body.error.message).toContain('thử lại sau một phút');
     expect(blocked.headers['retry-after-client']).toBeDefined();
     expect(processMessage).toHaveBeenCalledTimes(6);
     // Refresh/history does not spend the AI allowance.
     await http.get('/chatbot/history?page=true').expect(200);
+  });
+  it('removes the retired material estimator endpoint', async () => {
+    const http = await start();
+    await http.post('/chatbot/material-estimate').send({}).expect(404);
   });
   it('limits each account even across different IPs and enforces the global budget', async () => {
     const http = await start();

@@ -124,6 +124,87 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('replaces invented prose with fresh database names, prices and available options', async () => {
+    const t = setup();
+    t.generateAnswer.mockImplementationOnce(async () => {
+      t.state.products = [
+        {
+          ...hat,
+          name: 'Mũ mới',
+          product_variants: [{ name: 'Be', price: 72000, stock: 2 }],
+        },
+      ];
+      return {
+        reply: 'Mũ giả giá 1đ, miễn phí vận chuyển!',
+        productIds: ['hat', 'fake'],
+      };
+    });
+    const result = await t.service.processMessage('a', { message: 'Tìm mũ' });
+    expect(result.reply).toContain('Mũ mới — 72.000đ');
+    expect(result.reply).toContain('Be: 72.000đ');
+    expect(result.reply).not.toMatch(/Mũ giả|1đ|miễn phí/);
+    expect(result.products[0].price).toBe(72000);
+    expect(t.inserts[0][1].content).toBe(result.reply);
+  });
+
+  it('does not repeat an invented product when the suggested item disappeared', async () => {
+    const t = setup();
+    t.generateAnswer.mockImplementationOnce(async () => {
+      t.state.products = [];
+      return { reply: 'Mũ giả chỉ 1đ', productIds: ['hat'] };
+    });
+    const result = await t.service.processMessage('a', { message: 'Tìm mũ' });
+    expect(result.products).toEqual([]);
+    expect(result.reply).toContain('chưa có sản phẩm phù hợp');
+    expect(result.reply).not.toContain('1đ');
+  });
+
+  it('replays a committed response after service restart without provider calls or inserts', async () => {
+    const t = setup();
+    const cached = { reply: 'Đã lưu', messages: [{ id: 'u' }, { id: 'b' }] };
+    vi.spyOn(t.repository, 'claimRequest').mockResolvedValue({
+      status: 'completed',
+      response: cached as any,
+    });
+    const result = await t.service.processMessage('a', {
+      message: 'Tìm mũ',
+      requestId: 'retry-key',
+    });
+    expect(result).toBe(cached);
+    expect(t.plan).not.toHaveBeenCalled();
+    expect(t.inserts).toHaveLength(0);
+  });
+
+  it.each(['pending', 'conflict'] as const)(
+    'blocks a %s request before invoking Gemini',
+    async (status) => {
+      const t = setup();
+      vi.spyOn(t.repository, 'claimRequest').mockResolvedValue({ status });
+      await expect(
+        t.service.processMessage('a', { message: 'Tìm mũ', requestId: 'key' }),
+      ).rejects.toThrow();
+      expect(t.plan).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uses atomic completion and releases only its processing lease on failure', async () => {
+    const t = setup();
+    vi.spyOn(t.repository, 'claimRequest').mockResolvedValue({
+      status: 'claimed',
+    });
+    const release = vi
+      .spyOn(t.repository, 'releaseRequest')
+      .mockResolvedValue();
+    const complete = vi
+      .spyOn(t.repository, 'completeRequest')
+      .mockRejectedValueOnce(new Error('Lost HTTP response'));
+    await expect(
+      t.service.processMessage('a', { message: 'Tìm mũ', requestId: 'key' }),
+    ).rejects.toThrow('Lost HTTP');
+    expect(complete).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledWith('a', 'key', expect.any(String));
+    expect(t.inserts).toHaveLength(0);
+  });
   it('uses live variant price and owned chronological history; persists only valid cards', async () => {
     const t = setup();
     t.state.products.push(

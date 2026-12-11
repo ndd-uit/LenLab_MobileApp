@@ -21,7 +21,7 @@ describe('Gemini adapter', () => {
   it('rejects an empty key before contacting provider', async () => {
     await expect(
       service({ GEMINI_API_KEY: ' ' }).generateAnswer('hello'),
-    ).rejects.toThrow('chưa được cấu hình');
+    ).rejects.toThrow('Trợ lý LENLAB tạm thời chưa thể trả lời');
     expect(generateContent).not.toHaveBeenCalled();
   });
   it('uses configured model, system rules and native history with validated cards', async () => {
@@ -70,7 +70,7 @@ describe('Gemini adapter', () => {
     async (raw) => {
       generateContent.mockResolvedValue({ text: raw });
       await expect(service().generateAnswer('hello')).rejects.toThrow(
-        'Gemini chưa trả lời được',
+        'Trợ lý LENLAB tạm thời chưa thể trả lời',
       );
     },
   );
@@ -79,14 +79,14 @@ describe('Gemini adapter', () => {
       Object.assign(new Error('secret provider details'), { status: 429 }),
     );
     await expect(service().generateAnswer('hello')).rejects.toThrow(
-      'đạt giới hạn sử dụng',
+      'Trợ lý LENLAB đang bận',
     );
     expect(generateContent.mock.calls[0][0].model).toBe(
       'gemini-3.1-flash-lite',
     );
     generateContent.mockRejectedValueOnce(new Error('secret provider details'));
     await expect(service().generateAnswer('hello')).rejects.toThrow(
-      'Gemini chưa trả lời được',
+      'Trợ lý LENLAB tạm thời chưa thể trả lời',
     );
   });
   it('allows only a bounded plan of registered read-only tools', async () => {

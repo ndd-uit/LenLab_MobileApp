@@ -38,6 +38,9 @@ class ChatbotApi extends CustomerApi {
   bool fail = false;
   bool olderAvailable = false;
   bool failOlder = false;
+  bool loseResponse = false;
+  final requestIds = <String>[];
+  final cachedReplies = <String, dynamic>{};
   @override
   Future<dynamic> request(
     String path, {
@@ -75,12 +78,23 @@ class ChatbotApi extends CustomerApi {
     }
     expect(path, '/chatbot/conversation');
     sends++;
+    final requestId = (body as Map)['requestId'] as String;
+    expect(
+      requestId,
+      matches(
+        RegExp(
+          r'^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$',
+        ),
+      ),
+    );
+    requestIds.add(requestId);
+    if (cachedReplies.containsKey(requestId)) return cachedReplies[requestId];
     if (wait != null) await wait!.future;
     if (fail) throw const RepositoryException('Gemini chưa trả lời được');
     rows.add({
       'id': 'user-$sends',
       'sender_type': 'user',
-      'content': (body as Map)['message'],
+      'content': body['message'],
     });
     rows.add({
       'id': 'bot-$sends',
@@ -88,7 +102,13 @@ class ChatbotApi extends CustomerApi {
       'content': 'Mũ xanh còn hàng.',
       'products': [suggestion],
     });
-    return {'messages': rows.sublist(rows.length - 2)};
+    final response = {'messages': rows.sublist(rows.length - 2)};
+    cachedReplies[requestId] = response;
+    if (loseResponse) {
+      loseResponse = false;
+      throw const RepositoryException('Mất phản hồi sau khi đã lưu');
+    }
+    return response;
   }
 }
 
@@ -120,6 +140,60 @@ Widget host(
 );
 
 void main() {
+  testWidgets(
+    'replayed response already present in reloaded history is deduplicated',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = LenlabStore()..signedIn = true;
+      addTearDown(store.dispose);
+      final api = ChatbotApi(store)..loseResponse = true;
+      await tester.pumpWidget(host(store, api));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Màu nào?');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Gửi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tải lại'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Gửi'));
+      await tester.pumpAndSettle();
+      expect(api.requestIds[0], api.requestIds[1]);
+      expect(api.rows.length, 4);
+      expect(find.text('Mũ xanh còn hàng.'), findsOneWidget);
+      expect(find.text('Màu nào?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'lost response retry reuses request id and does not append duplicate messages',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = LenlabStore()..signedIn = true;
+      addTearDown(store.dispose);
+      final api = ChatbotApi(store)..loseResponse = true;
+      await tester.pumpWidget(host(store, api));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Màu nào?');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Gửi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mất phản hồi sau khi đã lưu'), findsOneWidget);
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(api.requestIds[0], api.requestIds[1]);
+      expect(api.rows.length, 4);
+      expect(find.text('Mũ xanh còn hàng.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Thêm lựa chọn khác');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Gửi'));
+      await tester.pumpAndSettle();
+      expect(api.requestIds.last, isNot(api.requestIds.first));
+      expect(api.rows.length, 6);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'older pages keep the same visible message position with variable heights and in-flight scrolling',
     (tester) async {
@@ -304,6 +378,8 @@ void main() {
   testWidgets(
     'Enter sends once, retains draft on AI error and retries without losing history',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = LenlabStore()..signedIn = true;
       addTearDown(store.dispose);
       final api = ChatbotApi(store)
@@ -322,7 +398,19 @@ void main() {
       api.wait!.complete();
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(input).controller!.text, 'Màu nào?');
-      expect(find.text('Gemini chưa trả lời được'), findsOneWidget);
+      expect(
+        find.text(
+          'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Gemini'), findsNothing);
+      final banner = tester.widget<MaterialBanner>(find.byType(MaterialBanner));
+      final contrast =
+          (banner.backgroundColor!.computeLuminance() + .05) /
+          (banner.contentTextStyle!.color!.computeLuminance() + .05);
+      expect(contrast, greaterThanOrEqualTo(4.5));
+      expect(tester.takeException(), isNull);
       expect(find.text('Mũ len xanh'), findsOneWidget);
       api.fail = false;
       api.wait = Completer<void>();

@@ -1,24 +1,29 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { ChatMessageDto, MaterialEstimateDto } from './dto/chatbot.dto.js';
+import { randomUUID } from 'node:crypto';
+import { ChatMessageDto } from './dto/chatbot.dto.js';
 import { GeminiService } from './gemini.service.js';
 import {
   faqMatch,
   normalized,
   parseAnswer,
   type ChatAnswer,
+  type ChatResponse,
 } from './chatbot-context.js';
 import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
+import { presentProductAnswer } from './chat.presenter.js';
 
 /** Coordinates read-only tools, the provider and owned history. No database queries here. */
 @Injectable()
 export class ChatbotService {
   private readonly pending = new Set<string>();
   private active = 0;
+  private readonly logger = new Logger(ChatbotService.name);
   constructor(
     private readonly repository: ChatRepository,
     private readonly gemini: GeminiService,
@@ -43,18 +48,61 @@ export class ChatbotService {
       this.active--;
     }
   }
-  processMessage(
+  async processMessage(
     userId: string | null,
     dto: ChatMessageDto,
     guestKey = 'guest',
   ) {
-    return this.withinCapacity(userId ? `user:${userId}` : guestKey, () =>
-      this.answer(userId, dto.message.trim()),
-    );
-  }
-  private async answer(userId: string | null, message: string) {
     const deadline = Date.now() + 22000;
     const signal = AbortSignal.timeout(25000);
+    const message = dto.message.trim();
+    if (userId && dto.requestId) {
+      const ownerId = randomUUID();
+      const claim = await this.repository.claimRequest(
+        userId,
+        dto.requestId,
+        message,
+        ownerId,
+        signal,
+      );
+      if (claim.status === 'completed') return claim.response;
+      if (claim.status === 'pending')
+        throw new ConflictException(
+          'Tin nhắn này đang được xử lý. Vui lòng chờ một chút rồi thử lại.',
+        );
+      if (claim.status === 'conflict')
+        throw new ConflictException(
+          'Mã lần gửi đã dùng cho nội dung khác. Vui lòng gửi lại tin nhắn mới.',
+        );
+      try {
+        return await this.withinCapacity(`user:${userId}`, () =>
+          this.answer(userId, message, deadline, signal, {
+            requestId: dto.requestId!,
+            ownerId,
+          }),
+        );
+      } catch (error) {
+        // Completed receipts survive release, including commits whose HTTP response was lost.
+        try {
+          await this.repository.releaseRequest(userId, dto.requestId, ownerId);
+        } catch {
+          this.logger.warn('chatbot_request_release_failed');
+        }
+        throw error;
+      }
+    }
+    // Compatibility for old app builds; new authenticated clients always send requestId.
+    return this.withinCapacity(userId ? `user:${userId}` : guestKey, () =>
+      this.answer(userId, message, deadline, signal),
+    );
+  }
+  private async answer(
+    userId: string | null,
+    message: string,
+    deadline: number,
+    signal: AbortSignal,
+    receipt?: { requestId: string; ownerId: string },
+  ): Promise<ChatResponse> {
     const faq = await this.repository.faq(signal);
     const buying =
       /\b(tim|mua|muon|goi y|tu van|chon|ngan sach|duoi|gia|bao nhieu|phan loai|mau|size|san pham nao|xem)\b/.test(
@@ -88,8 +136,30 @@ export class ChatbotService {
       );
       answer = parseAnswer(JSON.stringify(generated), ids);
       products = await this.repository.cards(answer.productIds, signal);
-      answer.productIds = products.map((product) => product.id);
+      answer = presentProductAnswer(
+        answer,
+        products,
+        calls.some(
+          (call) =>
+            call.name === 'searchProducts' || call.name === 'getProductOptions',
+        ),
+        results.flatMap((result) =>
+          'faq' in result ? (result.faq ?? []) : [],
+        ),
+      );
     }
+    const source = match ? 'faq' : 'gemini';
+    if (userId && receipt)
+      return this.repository.completeRequest(
+        userId,
+        receipt.requestId,
+        receipt.ownerId,
+        answer.reply,
+        answer.productIds,
+        products,
+        source,
+        signal,
+      );
     const messages = userId
       ? await this.repository.savePair(
           userId,
@@ -103,18 +173,13 @@ export class ChatbotService {
       reply: answer.reply,
       products,
       sender: 'bot',
-      source: match ? 'faq' : 'gemini',
+      source,
       timestamp: new Date().toISOString(),
       messages: messages.map((row) => ({
         ...row,
         products: row.sender_type === 'bot' ? products : [],
       })),
     };
-  }
-  estimateMaterial(dto: MaterialEstimateDto) {
-    return this.withinCapacity('material-estimate', () =>
-      this.gemini.estimateMaterial(dto.productType, dto.size),
-    );
   }
   getChatHistory(userId: string, before?: string) {
     return this.repository.history(userId, before);

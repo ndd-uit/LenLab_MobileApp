@@ -10,6 +10,7 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 - Cấu hình `GEMINI_API_KEY`, tùy chọn `GEMINI_MODEL` trong môi trường backend. Mặc định là `gemini-3.1-flash-lite`, đã thử với catalog thật. Khởi động lại backend sau khi đổi môi trường; Render cần Save/redeploy. Bản backend cũ cần đặt `GEMINI_MODEL=gemini-3.1-flash-lite` rõ ràng để tránh model cũ phản hồi quá thời hạn 20 giây.
 - Chạy migration [chatbot_product_cards](supabase/migrations/20261211032555_chatbot_product_cards.sql) trước khi chạy backend mới. Migration thêm `chat_messages.product_ids` với tối đa 3 ID mỗi tin nhắn và index lịch sử; giữ nguyên RLS và quyền truy cập hiện có.
 - Áp migration này một lần; không chạy lại cùng nội dung bằng cả SQL Editor và công cụ migration.
+- Chạy thêm [chatbot_request_idempotency](supabase/migrations/20261211100703_chatbot_request_idempotency.sql) trước backend mới. Bảng receipt và ba RPC chỉ cho phép `service_role`, RLS chặn truy cập trực tiếp từ client. Migration bổ sung tương thích backend cũ.
 - Dùng `USE_MOCK_DATA=false` khi kiểm tra với dữ liệu dự án. Không có khóa/hết quota/lỗi provider thì API báo lỗi, không tự tạo câu trả lời mẫu.
 
 ## Luồng dữ liệu
@@ -17,8 +18,8 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 1. `POST /api/chatbot/conversation` nhận câu hỏi; JWT xác định tài khoản. `sessionId` từ client không được dùng để chọn người sở hữu lịch sử.
 2. FAQ đang bật được ưu tiên khi khớp rõ câu hỏi/cụm từ khóa. Câu hỏi kết hợp tìm mua và chính sách đi qua bước tra cứu, không bị mất ý định tìm sản phẩm.
 3. Dùng tối đa 12 tin nhắn gần nhất của tài khoản để hiểu câu hỏi tiếp nối. Gemini chọn tối đa 3 lời gọi hàm chỉ đọc: `searchProducts`, `getProductOptions`, `lookupFaq`. Backend kiểm tra tham số rồi truy vấn sản phẩm đang bán theo tên, ngân sách và phân loại còn hàng. Mỗi lần tìm trả tối đa 8 sản phẩm; không còn cắt 60 sản phẩm đầu theo tên rồi gửi cả catalog. Không gửi thông tin đơn hàng, mật khẩu hoặc ghi chú quản trị đến Gemini.
-4. Gemini trả JSON `reply` và `productIds`. Backend chỉ chấp nhận tối đa 3 ID trong catalog đã cung cấp, rồi đọc lại sản phẩm trước khi trả card và lưu hội thoại.
-5. Hai dòng hỏi/đáp được ghi trong cùng một lần insert; lỗi Gemini hoặc ghi DB không tạo câu trả lời giả. Trong một tiến trình backend, chỉ xử lý một câu hỏi đang chờ trên mỗi tài khoản; lỗi luôn giải phóng khóa này.
+4. Gemini trả JSON `reply` và `productIds`. Backend chỉ chấp nhận tối đa 3 ID trong catalog đã cung cấp, rồi đọc lại sản phẩm. Với tra cứu sản phẩm, `chat.presenter.ts` dựng lại tên, giá và phân loại từ lần đọc mới này; không sao chép giá/tên trong văn bản model. Câu hỏi kết hợp chính sách chỉ nối nội dung FAQ đã tra được.
+5. Customer gửi `requestId` UUID v4; thử lại cùng nội dung trong màn chat giữ nguyên ID, đổi nội dung hoặc gửi thành công thì tạo ID mới. Backend claim receipt theo tài khoản + ID, lease 60 giây, không giữ transaction khi chờ Gemini. RPC hoàn tất lưu cặp hỏi/đáp và toàn bộ kết quả trong cùng transaction. Nếu mất HTTP response, gửi lại nhận đúng kết quả đã lưu, kể cả sau khi backend khởi động lại; không gọi Gemini hoặc insert thêm. ID cũ với nội dung khác trả 409. Hai yêu cầu cùng ID chỉ một yêu cầu được xử lý. Customer loại bỏ dòng trùng ID nếu đã tải chúng từ lịch sử. App cũ không gửi `requestId` vẫn hoạt động nhưng chưa có bảo đảm chống gửi trùng này. ID chờ chỉ giữ trong bộ nhớ màn chat; đóng/mở lại màn rồi tự gõ lại được coi là lần gửi mới.
 6. `GET /api/chatbot/history?page=true` trả `{messages,nextCursor}`: 30 tin mới nhất, hiển thị theo thứ tự thời gian. Tải tin cũ bằng `&before=<nextCursor>`; cursor dùng thời điểm và ID nên tin mới không làm dịch trang. JWT luôn xác định chủ hội thoại, không lấy user ID từ cursor. Không có `page=true` vẫn trả danh sách tương thích app cũ, giới hạn 30 tin mới nhất.
 7. Card lấy lại tên, ảnh, giá/tồn hiện tại; sản phẩm đã ẩn/hết hàng không còn card. Flutter dùng `CatalogProductCard.featured`, bấm mở `/product` theo ID. Có nút Xem tin cũ; sau POST thành công nối trực tiếp cặp hỏi/đáp đã lưu, không tải toàn bộ lịch sử. Luồng nhắn nhân viên giữ endpoint/polling riêng.
 
@@ -29,7 +30,7 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 - `chat.tools.ts`: danh sách hàm chỉ đọc và kiểm tra tham số; không nhận SQL, URL tùy ý hoặc thao tác ghi từ model.
 - `chat.repository.ts`: truy vấn Supabase, lịch sử riêng theo tài khoản, cursor và ghi cặp tin.
 - `chatbot-context.ts`: định dạng dữ liệu công khai, giá theo phân loại và kiểm tra JSON/ID.
-- Nest Throttler: tối đa 12 yêu cầu/phút/tài khoản, 6/phút/IP khách vãng lai; chia sẻ hạn mức giữa các POST chatbot, gồm cả endpoint nguyên liệu cũ. Ngân sách chung 30 yêu cầu/phút, tương đương tối đa 60 lượt gọi Gemini; tối đa 4 yêu cầu AI đồng thời. HTTP 429 có thông báo tiếng Việt và header Retry-After theo tên throttler.
+- Nest Throttler: tối đa 12 yêu cầu/phút/tài khoản, 6/phút/IP khách vãng lai; chia sẻ hạn mức giữa các POST chatbot. Ngân sách chung 30 yêu cầu/phút, tương đương tối đa 60 lượt gọi Gemini; tối đa 4 yêu cầu AI đồng thời. HTTP 429 có thông báo tiếng Việt và header Retry-After theo tên throttler. Endpoint tính nguyên liệu cũ đã gỡ (404).
 - Các vòng Gemini chia sẻ deadline 22 giây; truy vấn DB của lượt trả lời dùng hạn chót 25 giây. Không lưu cặp tin nếu provider trả lỗi. Lỗi API lồng `error.message` được Customer hiển thị đúng, draft được giữ để thử lại.
 - Render tự tin cậy một proxy khi `RENDER=true`; không đọc trực tiếp header X-Forwarded-For do client tùy ý gửi.
 
@@ -37,7 +38,7 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 
 ## Giới hạn và kiểm tra
 
-- Đây là chatbot tư vấn, không phải cơ chế bảo đảm mọi câu chữ AI đều chính xác. Giá và đường dẫn trên card được lấy từ backend, không lấy từ văn bản AI.
+- Phần tư vấn sản phẩm dùng mẫu câu backend dựng từ dữ liệu thật. Hội thoại chung vẫn do Gemini tạo, chưa có bảo đảm mọi câu chữ AI đều chính xác. Giá trên câu trả lời là ảnh chụp tại thời điểm gửi; tải lại card/lịch sử lấy giá hiện tại. Replay request đã hoàn tất trả nguyên kết quả gốc, không cập nhật lại giá của receipt.
 - Tra cứu tên dùng từ khóa tiếng Việt do model chọn, chưa phải tìm kiếm ngữ nghĩa/vector và chưa bao phủ mọi cách gọi sản phẩm.
 - Hạn mức/khóa ở RAM phù hợp một instance Render. Trước khi tăng replica cần storage hạn mức và khóa dùng chung; khởi động lại sẽ đặt lại bộ đếm. Đây là giới hạn lượt gọi/token, không phải giới hạn hóa đơn cứng của nhà cung cấp.
 - FAQ quản lý qua API/SQL hiện có; chưa bổ sung màn quản lý FAQ Admin trong đợt này.

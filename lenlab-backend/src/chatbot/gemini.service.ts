@@ -37,7 +37,7 @@ export class GeminiService {
     const key = this.config.get<string>('GEMINI_API_KEY');
     if (!key?.trim())
       throw new ServiceUnavailableException(
-        'Trợ lý AI chưa được cấu hình. Bạn có thể liên hệ nhân viên hỗ trợ.',
+        'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.',
       );
     try {
       const remaining = Math.min(20000, deadline - Date.now());
@@ -72,8 +72,8 @@ export class GeminiService {
       );
       throw new ServiceUnavailableException(
         status === 429
-          ? 'Trợ lý AI đang đạt giới hạn sử dụng. Vui lòng thử lại sau hoặc nhắn nhân viên.'
-          : 'Gemini chưa trả lời được. Vui lòng thử lại hoặc nhắn nhân viên.',
+          ? 'Trợ lý LENLAB đang bận. Bạn thử lại sau ít phút hoặc chọn Trung tâm hỗ trợ nhé.'
+          : 'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.',
       );
     }
   }
@@ -157,42 +157,7 @@ export class GeminiService {
       return parseAnswer(response.text ?? '', allowedIds);
     } catch {
       throw new ServiceUnavailableException(
-        'Gemini chưa trả lời được. Vui lòng thử lại hoặc nhắn nhân viên.',
-      );
-    }
-  }
-
-  async estimateMaterial(productType: string, size: string) {
-    const response = await this.request(
-      this.contents(
-        `Ước tính nguyên liệu cho ${JSON.stringify(productType)}, kích thước ${JSON.stringify(size)}. Trả JSON productType,size,yarnType,recommendedRolls,hookSize,estimatedTimeHours,advice. Ghi rõ đây là ước tính.`,
-        [],
-      ),
-      {
-        systemInstruction:
-          'Bạn ước tính nguyên liệu đan móc, không bảo đảm định lượng chính xác.',
-        responseMimeType: 'application/json',
-        maxOutputTokens: 800,
-      },
-      Date.now() + 20000,
-    );
-    try {
-      const data = JSON.parse(response.text ?? '');
-      if (
-        !Number.isInteger(data.recommendedRolls) ||
-        data.recommendedRolls < 1 ||
-        data.recommendedRolls > 1000 ||
-        typeof data.yarnType !== 'string' ||
-        typeof data.hookSize !== 'string' ||
-        typeof data.advice !== 'string' ||
-        !Number.isFinite(data.estimatedTimeHours) ||
-        data.estimatedTimeHours <= 0
-      )
-        throw new Error();
-      return { ...data, source: 'gemini' };
-    } catch {
-      throw new ServiceUnavailableException(
-        'Không thể ước tính nguyên liệu lúc này.',
+        'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.',
       );
     }
   }

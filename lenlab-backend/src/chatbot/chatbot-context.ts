@@ -8,6 +8,23 @@ export interface ChatAnswer {
   productIds: string[];
 }
 
+export type ChatProductCard = ReturnType<typeof productCard>;
+export interface ChatResponse {
+  reply: string;
+  products: ChatProductCard[];
+  sender: 'bot';
+  source: 'faq' | 'gemini';
+  timestamp: string;
+  messages: Array<{
+    id: string;
+    sender_type: 'user' | 'bot';
+    content: string;
+    product_ids: string[];
+    created_at: string;
+    products: ChatProductCard[];
+  }>;
+}
+
 export const chatProductFields =
   'id,name,description,status,type,categories(name),product_variants(name,price,stock),product_images(id,url,is_primary,sort_order)';
 
