@@ -7,6 +7,8 @@ import '../../../app/customer_scope.dart';
 import '../../../shared/data/customer_api.dart';
 import 'chat_product_cards.dart';
 
+enum _ChatFailure { history, older, send }
+
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key, this.support = false, this.api});
   final bool support;
@@ -19,6 +21,7 @@ class _ChatPageState extends State<ChatPage> {
   final input = TextEditingController();
   final scroll = ScrollController();
   final latestMessage = GlobalKey();
+  final historyCenter = const ValueKey('chat-history-center');
   int scrollGeneration = 0;
   bool hasHistory = false, hasNewMessages = false;
   int loadGeneration = 0;
@@ -26,8 +29,10 @@ class _ChatPageState extends State<ChatPage> {
   List<dynamic> messages = [];
   bool loading = true, busy = false;
   bool loadingOlder = false;
+  int olderCount = 0;
   String? nextCursor;
   String? error;
+  _ChatFailure? failedAction;
   Timer? timer;
   String get historyPath =>
       widget.support ? '/support' : '/chatbot/history?page=true';
@@ -117,15 +122,24 @@ class _ChatPageState extends State<ChatPage> {
                 rows.last.toString() != messages.lastOrNull.toString());
         setState(() {
           messages = rows;
+          olderCount = 0;
           nextCursor = data is Map ? data['nextCursor'] as String? : null;
           hasHistory = true;
           if (changed && !follow) hasNewMessages = true;
-          error = null;
+          if (!silent || failedAction == _ChatFailure.history) {
+            error = null;
+            failedAction = null;
+          }
         });
         if (follow) showLatest(animate: !first);
       }
     } catch (e) {
-      if (current()) setState(() => error = e.toString());
+      if (current() && (!silent || error == null)) {
+        setState(() {
+          error = e.toString();
+          failedAction = _ChatFailure.history;
+        });
+      }
     } finally {
       if (current()) setState(() => loading = false);
     }
@@ -136,8 +150,6 @@ class _ChatPageState extends State<ChatPage> {
     final store = CustomerScope.of(context);
     final actor = store.captureSession();
     final revision = ++loadGeneration;
-    final oldExtent = scroll.hasClients ? scroll.position.maxScrollExtent : 0.0;
-    final oldOffset = scroll.hasClients ? scroll.offset : 0.0;
     setState(() => loadingOlder = true);
     try {
       final data = await api!.request(
@@ -148,31 +160,24 @@ class _ChatPageState extends State<ChatPage> {
           !store.isCurrentSession(actor))
         return;
       final ids = messages.map((row) => row['id']).toSet();
+      final older = (data['messages'] as List)
+          .where((row) => !ids.contains(row['id']))
+          .toList();
       setState(() {
-        messages = [
-          ...(data['messages'] as List).where(
-            (row) => !ids.contains(row['id']),
-          ),
-          ...messages,
-        ];
+        messages = [...older, ...messages];
+        olderCount += older.length;
         nextCursor = data['nextCursor'] as String?;
         error = null;
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && revision == loadGeneration && scroll.hasClients) {
-          scroll.jumpTo(
-            (oldOffset + scroll.position.maxScrollExtent - oldExtent).clamp(
-              0.0,
-              scroll.position.maxScrollExtent,
-            ),
-          );
-        }
+        failedAction = null;
       });
     } catch (e) {
       if (mounted &&
           revision == loadGeneration &&
           store.isCurrentSession(actor)) {
-        setState(() => error = e.toString());
+        setState(() {
+          error = e.toString();
+          failedAction = _ChatFailure.older;
+        });
       }
     } finally {
       if (mounted) setState(() => loadingOlder = false);
@@ -188,6 +193,7 @@ class _ChatPageState extends State<ChatPage> {
     setState(() {
       busy = true;
       error = null;
+      failedAction = null;
     });
     try {
       final response = await api!.request(
@@ -209,10 +215,69 @@ class _ChatPageState extends State<ChatPage> {
       }
     } catch (e) {
       if (mounted && store.isCurrentSession(actor))
-        setState(() => error = e.toString());
+        setState(() {
+          error = e.toString();
+          failedAction = _ChatFailure.send;
+        });
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> retryError() => switch (failedAction) {
+    _ChatFailure.send => send(),
+    _ChatFailure.older => loadOlder(),
+    _ => load(),
+  };
+
+  Widget messageRow(BuildContext context, int i) {
+    final m = messages[i] as Map;
+    final mine = m['sender_type'] == 'user';
+    return Align(
+      key: i == messages.length - 1
+          ? latestMessage
+          : ValueKey('chat-message-${m['id'] ?? i}'),
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .82,
+        ),
+        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: mine ? P2.rose : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              mine
+                  ? 'Bạn'
+                  : m['sender_type'] == 'admin'
+                  ? 'Nhân viên LENLAB'
+                  : 'Trợ lý LENLAB',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 5),
+            SelectableText((m['message'] ?? m['content'] ?? '').toString()),
+            if (!widget.support && !mine && m['products'] is List)
+              ChatProductCards(rows: m['products'] as List),
+            if (chatMessageTime(m['created_at']) case final String time) ...[
+              const SizedBox(height: 6),
+              Text(
+                time,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: P2.brown,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -273,7 +338,14 @@ class _ChatPageState extends State<ChatPage> {
             content: Text(error!),
             actions: [
               TextButton(
-                onPressed: busy ? null : () => load(),
+                onPressed:
+                    busy ||
+                        loading ||
+                        loadingOlder ||
+                        (failedAction == _ChatFailure.send &&
+                            input.text.trim().isEmpty)
+                    ? null
+                    : retryError,
                 child: const Text('Thử lại'),
               ),
             ],
@@ -293,16 +365,14 @@ class _ChatPageState extends State<ChatPage> {
                               : 'Hỏi về đan móc, sản phẩm hoặc cách mua hàng tại LENLAB.',
                         ),
                       )
-                    : ListView.builder(
+                    : CustomScrollView(
                         key: const ValueKey('customer-chat-messages'),
                         controller: scroll,
-                        padding: const EdgeInsets.all(16),
-                        itemCount:
-                            messages.length + (nextCursor != null ? 1 : 0),
-                        itemBuilder: (context, i) {
-                          if (nextCursor != null) {
-                            if (i == 0)
-                              return Center(
+                        center: historyCenter,
+                        slivers: [
+                          if (nextCursor != null)
+                            SliverToBoxAdapter(
+                              child: Center(
                                 child: TextButton.icon(
                                   onPressed: loadingOlder || busy
                                       ? null
@@ -318,70 +388,31 @@ class _ChatPageState extends State<ChatPage> {
                                       : const Icon(Icons.history, size: 18),
                                   label: const Text('Xem tin cũ'),
                                 ),
-                              );
-                            i--;
-                          }
-                          final m = messages[i] as Map;
-                          final mine = m['sender_type'] == 'user';
-                          return Align(
-                            key: i == messages.length - 1
-                                ? latestMessage
-                                : ValueKey(m['id'] ?? i),
-                            alignment: mine
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.sizeOf(context).width * .82,
-                              ),
-                              padding: const EdgeInsets.all(14),
-                              margin: const EdgeInsets.only(bottom: 10),
-                              decoration: BoxDecoration(
-                                color: mine ? P2.rose : Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    mine
-                                        ? 'Bạn'
-                                        : m['sender_type'] == 'admin'
-                                        ? 'Nhân viên LENLAB'
-                                        : 'Trợ lý LENLAB',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  SelectableText(
-                                    (m['message'] ?? m['content'] ?? '')
-                                        .toString(),
-                                  ),
-                                  if (!widget.support &&
-                                      !mine &&
-                                      m['products'] is List)
-                                    ChatProductCards(
-                                      rows: m['products'] as List,
-                                    ),
-                                  if (chatMessageTime(m['created_at'])
-                                      case final String time) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      time,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        height: 1.4,
-                                        color: P2.brown,
-                                      ),
-                                    ),
-                                  ],
-                                ],
                               ),
                             ),
-                          );
-                        },
+                          // Earlier rows grow upwards from a stable center, without estimated-extent corrections.
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, i) =>
+                                    messageRow(context, olderCount - i - 1),
+                                childCount: olderCount,
+                              ),
+                            ),
+                          ),
+                          SliverPadding(
+                            key: historyCenter,
+                            padding: const EdgeInsets.all(16),
+                            sliver: SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, i) =>
+                                    messageRow(context, olderCount + i),
+                                childCount: messages.length - olderCount,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
               ),
               if (hasNewMessages)

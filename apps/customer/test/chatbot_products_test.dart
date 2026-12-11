@@ -31,8 +31,10 @@ class ChatbotApi extends CustomerApi {
       'products': [suggestion],
     },
   ];
-  int reads = 0, sends = 0;
+  int reads = 0, sends = 0, olderReads = 0;
   Completer<void>? wait;
+  Completer<void>? olderWait;
+  List<Map<String, dynamic>>? olderRows;
   bool fail = false;
   bool olderAvailable = false;
   bool failOlder = false;
@@ -46,17 +48,21 @@ class ChatbotApi extends CustomerApi {
     expect(authenticated, isTrue);
     if (method == 'GET') {
       if (path.contains('&before=')) {
+        olderReads++;
+        if (olderWait != null) await olderWait!.future;
         if (failOlder) throw const RepositoryException('Không thể tải tin cũ');
         olderAvailable = false;
         return {
-          'messages': [
-            {
-              'id': 'older',
-              'sender_type': 'user',
-              'content': 'Tin nhắn từ trước',
-            },
-            rows.first,
-          ],
+          'messages':
+              olderRows ??
+              [
+                {
+                  'id': 'older',
+                  'sender_type': 'user',
+                  'content': 'Tin nhắn từ trước',
+                },
+                rows.first,
+              ],
           'nextCursor': null,
         };
       }
@@ -115,6 +121,93 @@ Widget host(
 
 void main() {
   testWidgets(
+    'older pages keep the same visible message position with variable heights and in-flight scrolling',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = LenlabStore()..signedIn = true;
+      addTearDown(store.dispose);
+      final api = ChatbotApi(store)
+        ..olderAvailable = true
+        ..olderWait = Completer<void>()
+        ..olderRows = [
+          for (var i = 0; i < 11; i++)
+            {
+              'id': 'earlier-$i',
+              'sender_type': i.isEven ? 'bot' : 'user',
+              'content':
+                  'Tin cũ $i: ${'Nội dung dài cần xuống dòng. ' * (i % 5 + 1)}',
+              if (i == 6) 'products': [suggestion],
+            },
+        ];
+      api.rows
+        ..clear()
+        ..addAll([
+          for (var i = 0; i < 30; i++)
+            {
+              'id': 'recent-$i',
+              'sender_type': i.isEven ? 'bot' : 'user',
+              'content':
+                  'Tin hiện có $i: ${'Chiều cao khác nhau. ' * (i % 4 + 1)}',
+              if (i == 0 || i == 15) 'products': [suggestion],
+            },
+        ]);
+      await tester.pumpWidget(host(store, api));
+      await tester.pumpAndSettle();
+      final list = find.byKey(const ValueKey('customer-chat-messages'));
+      final scrollable = find
+          .descendant(of: list, matching: find.byType(Scrollable))
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Xem tin cũ'),
+        -450,
+        scrollable: scrollable,
+        maxScrolls: 50,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem tin cũ'));
+      await tester.pump();
+      // A response must not restore the position from before this user's scroll.
+      await tester.timedDrag(
+        list,
+        const Offset(0, -70),
+        const Duration(milliseconds: 700),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      final visible =
+          [
+            for (var i = 0; i < 30; i++)
+              find.byKey(ValueKey('chat-message-recent-$i')),
+          ].where((finder) => finder.evaluate().isNotEmpty).where((finder) {
+            final y = tester.getTopLeft(finder).dy;
+            return y >= 100 && y < 650;
+          }).toList();
+      expect(visible, isNotEmpty);
+      final anchor = visible.first;
+      final y = tester.getTopLeft(anchor).dy;
+      final offset = tester.widget<CustomScrollView>(list).controller!.offset;
+      api.olderWait!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(anchor).dy, closeTo(y, .5));
+      expect(
+        tester.widget<CustomScrollView>(list).controller!.offset,
+        closeTo(offset, .5),
+      );
+      expect(api.olderReads, 1);
+      expect(find.text('Xem tin cũ'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.textContaining('Tin cũ 0:'),
+        -300,
+        scrollable: scrollable,
+        maxScrolls: 50,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tin cũ 0:'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'older history preserves new replies, deduplicates and retries errors',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 1000));
@@ -126,13 +219,27 @@ void main() {
         ..failOlder = true;
       await tester.pumpWidget(host(store, api));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Xem tin cũ'),
+        -100,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('customer-chat-messages')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Xem tin cũ'));
       await tester.pumpAndSettle();
       expect(find.text('Không thể tải tin cũ'), findsOneWidget);
       expect(find.text('Bạn có thể xem mũ xanh.'), findsOneWidget);
       api.failOlder = false;
-      await tester.tap(find.text('Xem tin cũ'));
+      await tester.tap(find.text('Thử lại'));
       await tester.pumpAndSettle();
+      expect(api.olderReads, 2);
+      expect(api.reads, 1);
+      expect(api.sends, 0);
       expect(find.text('Tin nhắn từ trước'), findsOneWidget);
       expect(find.text('Tìm mũ len'), findsOneWidget);
       expect(find.text('Xem tin cũ'), findsNothing);
@@ -218,8 +325,12 @@ void main() {
       expect(find.text('Gemini chưa trả lời được'), findsOneWidget);
       expect(find.text('Mũ len xanh'), findsOneWidget);
       api.fail = false;
-      api.wait = null;
-      await tester.tap(find.byTooltip('Gửi'));
+      api.wait = Completer<void>();
+      await tester.tap(find.text('Thử lại'));
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      expect(api.sends, 2);
+      api.wait!.complete();
       await tester.pumpAndSettle();
       expect(api.sends, 2);
       expect(api.reads, 1);
