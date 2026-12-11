@@ -8,6 +8,9 @@ import { configureMediaBodyParser } from './common/media-body-parser.js';
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
+  // Render terminates HTTP at its reverse proxy; never read arbitrary X-Forwarded-For directly.
+  if (process.env.RENDER === 'true')
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
   configureMediaBodyParser(app);
 
   // 1. Cấu hình CORS cho Flutter App & Web Admin

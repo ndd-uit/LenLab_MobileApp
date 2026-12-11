@@ -1,0 +1,47 @@
+# Chatbot LENLAB
+
+Flutter gọi NestJS; chỉ backend giữ `GEMINI_API_KEY` và truy cập Supabase.
+Chatbot hiện hỗ trợ tư vấn sản phẩm đang bán, FAQ và hội thoại tiếp nối.
+Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính nguyên liệu.
+
+## Cấu hình và migration
+
+- Tạo khóa Gemini Developer API tại [Google AI Studio](https://aistudio.google.com/apikey).
+- Cấu hình `GEMINI_API_KEY`, tùy chọn `GEMINI_MODEL` trong môi trường backend. Mặc định là `gemini-3.1-flash-lite`, đã thử với catalog thật. Khởi động lại backend sau khi đổi môi trường; Render cần Save/redeploy. Bản backend cũ cần đặt `GEMINI_MODEL=gemini-3.1-flash-lite` rõ ràng để tránh model cũ phản hồi quá thời hạn 20 giây.
+- Chạy migration [chatbot_product_cards](supabase/migrations/20261211032555_chatbot_product_cards.sql) trước khi chạy backend mới. Migration thêm `chat_messages.product_ids` với tối đa 3 ID mỗi tin nhắn và index lịch sử; giữ nguyên RLS và quyền truy cập hiện có.
+- Áp migration này một lần; không chạy lại cùng nội dung bằng cả SQL Editor và công cụ migration.
+- Dùng `USE_MOCK_DATA=false` khi kiểm tra với dữ liệu dự án. Không có khóa/hết quota/lỗi provider thì API báo lỗi, không tự tạo câu trả lời mẫu.
+
+## Luồng dữ liệu
+
+1. `POST /api/chatbot/conversation` nhận câu hỏi; JWT xác định tài khoản. `sessionId` từ client không được dùng để chọn người sở hữu lịch sử.
+2. FAQ đang bật được ưu tiên khi khớp rõ câu hỏi/cụm từ khóa. Câu hỏi kết hợp tìm mua và chính sách đi qua bước tra cứu, không bị mất ý định tìm sản phẩm.
+3. Dùng tối đa 12 tin nhắn gần nhất của tài khoản để hiểu câu hỏi tiếp nối. Gemini chọn tối đa 3 lời gọi hàm chỉ đọc: `searchProducts`, `getProductOptions`, `lookupFaq`. Backend kiểm tra tham số rồi truy vấn sản phẩm đang bán theo tên, ngân sách và phân loại còn hàng. Mỗi lần tìm trả tối đa 8 sản phẩm; không còn cắt 60 sản phẩm đầu theo tên rồi gửi cả catalog. Không gửi thông tin đơn hàng, mật khẩu hoặc ghi chú quản trị đến Gemini.
+4. Gemini trả JSON `reply` và `productIds`. Backend chỉ chấp nhận tối đa 3 ID trong catalog đã cung cấp, rồi đọc lại sản phẩm trước khi trả card và lưu hội thoại.
+5. Hai dòng hỏi/đáp được ghi trong cùng một lần insert; lỗi Gemini hoặc ghi DB không tạo câu trả lời giả. Trong một tiến trình backend, chỉ xử lý một câu hỏi đang chờ trên mỗi tài khoản; lỗi luôn giải phóng khóa này.
+6. `GET /api/chatbot/history?page=true` trả `{messages,nextCursor}`: 30 tin mới nhất, hiển thị theo thứ tự thời gian. Tải tin cũ bằng `&before=<nextCursor>`; cursor dùng thời điểm và ID nên tin mới không làm dịch trang. JWT luôn xác định chủ hội thoại, không lấy user ID từ cursor. Không có `page=true` vẫn trả danh sách tương thích app cũ, giới hạn 30 tin mới nhất.
+7. Card lấy lại tên, ảnh, giá/tồn hiện tại; sản phẩm đã ẩn/hết hàng không còn card. Flutter dùng `CatalogProductCard.featured`, bấm mở `/product` theo ID. Có nút Xem tin cũ; sau POST thành công nối trực tiếp cặp hỏi/đáp đã lưu, không tải toàn bộ lịch sử. Luồng nhắn nhân viên giữ endpoint/polling riêng.
+
+## Tổ chức mã và giới hạn gọi
+
+- `chatbot.service.ts`: điều phối FAQ → chọn hàm → đọc dữ liệu → trả lời → lưu cặp tin.
+- `gemini.service.ts`: adapter Google GenAI SDK (`@google/genai`), mặc định `gemini-3.1-flash-lite`, thinking minimal. Một vòng chọn hàm và một vòng tạo câu trả lời; không chạy agent loop hay tự retry làm tăng quota. FAQ khớp rõ không gọi Gemini.
+- `chat.tools.ts`: danh sách hàm chỉ đọc và kiểm tra tham số; không nhận SQL, URL tùy ý hoặc thao tác ghi từ model.
+- `chat.repository.ts`: truy vấn Supabase, lịch sử riêng theo tài khoản, cursor và ghi cặp tin.
+- `chatbot-context.ts`: định dạng dữ liệu công khai, giá theo phân loại và kiểm tra JSON/ID.
+- Nest Throttler: tối đa 12 yêu cầu/phút/tài khoản, 6/phút/IP khách vãng lai; chia sẻ hạn mức giữa các POST chatbot, gồm cả endpoint nguyên liệu cũ. Ngân sách chung 30 yêu cầu/phút, tương đương tối đa 60 lượt gọi Gemini; tối đa 4 yêu cầu AI đồng thời. HTTP 429 có thông báo tiếng Việt và header Retry-After theo tên throttler.
+- Các vòng Gemini chia sẻ deadline 22 giây; truy vấn DB của lượt trả lời dùng hạn chót 25 giây. Không lưu cặp tin nếu provider trả lỗi. Lỗi API lồng `error.message` được Customer hiển thị đúng, draft được giữ để thử lại.
+- Render tự tin cậy một proxy khi `RENDER=true`; không đọc trực tiếp header X-Forwarded-For do client tùy ý gửi.
+
+`POST /api/chatbot/message` vẫn là hỏi đáp công khai không lưu lịch sử; không đọc lịch sử của tài khoản khác.
+
+## Giới hạn và kiểm tra
+
+- Đây là chatbot tư vấn, không phải cơ chế bảo đảm mọi câu chữ AI đều chính xác. Giá và đường dẫn trên card được lấy từ backend, không lấy từ văn bản AI.
+- Tra cứu tên dùng từ khóa tiếng Việt do model chọn, chưa phải tìm kiếm ngữ nghĩa/vector và chưa bao phủ mọi cách gọi sản phẩm.
+- Hạn mức/khóa ở RAM phù hợp một instance Render. Trước khi tăng replica cần storage hạn mức và khóa dùng chung; khởi động lại sẽ đặt lại bộ đếm. Đây là giới hạn lượt gọi/token, không phải giới hạn hóa đơn cứng của nhà cung cấp.
+- FAQ quản lý qua API/SQL hiện có; chưa bổ sung màn quản lý FAQ Admin trong đợt này.
+- Test backend kiểm tra ngữ cảnh riêng tư, giá phân loại, dữ liệu ẩn/hết hàng, ID bịa, lỗi Gemini/DB, cursor, hạn mức HTTP và gửi đồng thời. Widget test kiểm tra card/điều hướng, chữ lớn, Enter/gửi trùng, giữ draft, tải tin cũ không lặp và nối phản hồi không GET lại.
+- Kiểm thử Gemini thật cần khóa hợp lệ và model có quota. Kết quả với provider thay thế trong test không được ghi là đã thử Gemini thật.
+
+Trong lượt kiểm tra DB trước migration, advisor đã có cảnh báo `rls_auto_enable()` cho phép gọi bởi `anon`/`authenticated`; migration chatbot không tạo hoặc thay đổi hàm này. Xem [hướng xử lý cảnh báo hàm SECURITY DEFINER](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable). Các bảng RLS không có policy là mô hình hiện tại chỉ truy cập qua backend service role.

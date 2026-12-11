@@ -30,20 +30,22 @@ void main() {
     await store.signIn(identity: 'test', password: 'test');
   });
   tearDown(() => store.dispose());
-  test('guests can read a public feed without an authorization header', () async {
-    store.logout();
-    final api = CustomerApi(
-      store,
-      client: MockClient((request) async {
-        expect(request.headers['authorization'], isNull);
-        return http.Response('[{"id":"banner"}]', 200);
-      }),
-    );
-    expect(
-      await api.request('/content/banners', authenticated: false),
-      [{'id': 'banner'}],
-    );
-  });
+  test(
+    'guests can read a public feed without an authorization header',
+    () async {
+      store.logout();
+      final api = CustomerApi(
+        store,
+        client: MockClient((request) async {
+          expect(request.headers['authorization'], isNull);
+          return http.Response('[{"id":"banner"}]', 200);
+        }),
+      );
+      expect(await api.request('/content/banners', authenticated: false), [
+        {'id': 'banner'},
+      ]);
+    },
+  );
   test('authenticated API propagates server validation messages', () async {
     final api = CustomerApi(
       store,
@@ -70,6 +72,42 @@ void main() {
       ),
     );
   });
+  test(
+    'API preserves nested Nest validation, quota and rate limit errors',
+    () async {
+      for (final entry in {
+        400: ['Câu hỏi không hợp lệ'],
+        429: 'Bạn gửi quá nhanh. Vui lòng thử lại sau một phút.',
+        503: 'Trợ lý AI đang đạt giới hạn sử dụng.',
+      }.entries) {
+        final api = CustomerApi(
+          store,
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'statusCode': entry.key,
+                'error': {'message': entry.value},
+              }),
+              entry.key,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            ),
+          ),
+        );
+        await expectLater(
+          api.request('/chatbot/conversation', method: 'POST'),
+          throwsA(
+            isA<RepositoryException>().having(
+              (e) => e.message,
+              'message',
+              entry.value is List
+                  ? (entry.value as List).join('\n')
+                  : entry.value,
+            ),
+          ),
+        );
+      }
+    },
+  );
   test('a late response cannot populate a different session', () async {
     final response = Completer<http.Response>();
     final started = Completer<void>();

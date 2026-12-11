@@ -1,0 +1,357 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ChatbotService } from './chatbot.service.js';
+import { catalogContext, faqMatch } from './chatbot-context.js';
+import { ChatRepository, decodeCursor } from './chat.repository.js';
+import { ChatTools } from './chat.tools.js';
+
+const hat = {
+  id: 'hat',
+  name: 'Mũ xanh',
+  status: 'active',
+  type: 'physical',
+  price: 999999,
+  categories: { name: 'Mũ len' },
+  product_images: [{ url: 'https://images.test/hat.webp', is_primary: true }],
+  product_variants: [
+    { name: 'Xanh', price: 66000, stock: 4 },
+    { name: 'Đen', price: 80000, stock: 0 },
+  ],
+};
+
+function setup() {
+  const reads: any[] = [];
+  const inserts: any[] = [];
+  const state = {
+    faq: [] as any[],
+    products: [hat] as any[],
+    history: [] as any[],
+    catalogError: false,
+    historyError: false,
+    insertError: false,
+  };
+  const from = vi.fn((table: string) => {
+    const read: any = { table, filters: [], orders: [] };
+    reads.push(read);
+    const query: any = {
+      select: (fields: string) => {
+        read.fields = fields;
+        return query;
+      },
+      eq: (key: string, value: any) => {
+        read.filters.push([key, value]);
+        return query;
+      },
+      in: (key: string, value: any) => {
+        read.filters.push([key, value]);
+        return query;
+      },
+      gt: () => query,
+      abortSignal: () => query,
+      gte: () => query,
+      lte: () => query,
+      ilike: (key: string, value: string) => {
+        read.filters.push([key, value]);
+        return query;
+      },
+      or: (value: string) => {
+        read.or = value;
+        return query;
+      },
+      order: (key: string, opts: any) => {
+        read.orders.push([key, opts]);
+        return query;
+      },
+      limit: (limit: number) => {
+        read.limit = limit;
+        return query;
+      },
+      insert: (rows: any) => {
+        inserts.push(rows);
+        return {
+          select: () => ({
+            abortSignal: async () => ({
+              data: rows.map((row: any, i: number) => ({
+                ...row,
+                id: 'new-' + i,
+              })),
+              error: state.insertError ? {} : null,
+            }),
+          }),
+        };
+      },
+      then: (resolve: any, reject: any) => {
+        const data =
+          table === 'faq_items'
+            ? state.faq
+            : table === 'products'
+              ? state.products
+              : state.history;
+        const error =
+          table === 'products'
+            ? state.catalogError
+            : table === 'chat_messages'
+              ? state.historyError
+              : false;
+        return Promise.resolve({
+          data: read.limit ? data.slice(0, read.limit) : data,
+          error: error ? {} : null,
+        }).then(resolve, reject);
+      },
+    };
+    return query;
+  });
+  const generateAnswer = vi.fn().mockResolvedValue({
+    reply: 'Mũ xanh giá 66.000đ.',
+    productIds: ['hat', 'fake'],
+  });
+  const plan = vi
+    .fn()
+    .mockResolvedValue([{ name: 'searchProducts', args: { query: 'mũ' } }]);
+  const repository = new ChatRepository({ client: { from } } as any);
+  return {
+    service: new ChatbotService(
+      repository,
+      { generateAnswer, plan } as any,
+      new ChatTools(repository),
+    ),
+    repository,
+    plan,
+    state,
+    reads,
+    inserts,
+    generateAnswer,
+  };
+}
+
+describe('grounded chatbot', () => {
+  it('uses live variant price and owned chronological history; persists only valid cards', async () => {
+    const t = setup();
+    t.state.products.push(
+      { ...hat, id: 'hidden', status: 'inactive' },
+      {
+        ...hat,
+        id: 'empty',
+        product_variants: [{ name: 'X', price: 1, stock: 0 }],
+      },
+    );
+    t.state.history = [
+      { sender_type: 'bot', content: 'Mũ xanh', product_ids: ['hat'] },
+      { sender_type: 'user', content: 'Tìm mũ len' },
+      { sender_type: 'bot', content: 'Old reply outside bounded pair' },
+    ];
+    const result = await t.service.processMessage('customer-a', {
+      message: 'Màu nào?',
+    });
+    const [message, context, history, ids] = t.generateAnswer.mock.calls[0];
+    expect(message).toBe('Màu nào?');
+    expect(JSON.parse(context).toolResults[0].products).toHaveLength(1);
+    expect(JSON.parse(context).toolResults[0].products[0]).toMatchObject({
+      minPriceVnd: 66000,
+      maxPriceVnd: 66000,
+    });
+    expect(context).not.toContain('999999');
+    expect(history).toEqual([
+      { role: 'user', text: 'Tìm mũ len' },
+      { role: 'model', text: 'Mũ xanh\nID sản phẩm đã gợi ý: hat' },
+    ]);
+    expect(ids).toEqual(['hat']);
+    expect(
+      t.reads.find((r) => r.table === 'chat_messages').filters,
+    ).toContainEqual(['user_id', 'customer-a']);
+    expect(t.reads.find((r) => r.table === 'chat_messages').limit).toBe(12);
+    expect(result.products).toHaveLength(1);
+    expect(result.products[0]).toMatchObject({ id: 'hat', price: 66000 });
+    expect(t.inserts[0][1]).toMatchObject({
+      user_id: 'customer-a',
+      product_ids: ['hat'],
+    });
+    expect(t.inserts[0][0].product_ids).toEqual([]);
+    expect(t.inserts[0][0].created_at < t.inserts[0][1].created_at).toBe(true);
+  });
+
+  it('answers an approved FAQ without requiring catalog or Gemini', async () => {
+    const t = setup();
+    t.state.faq = [
+      {
+        question: 'Giặt len thế nào?',
+        answer: 'Giặt tay nhẹ.',
+        keywords: ['giặt len'],
+      },
+    ];
+    const result = await t.service.processMessage('a', {
+      message: 'Cách giặt len?',
+    });
+    expect(result).toMatchObject({
+      source: 'faq',
+      reply: 'Giặt tay nhẹ.',
+      products: [],
+    });
+    expect(t.generateAnswer).not.toHaveBeenCalled();
+    expect(t.reads.some((r) => r.table === 'products')).toBe(false);
+    expect(
+      faqMatch('giao hàng thế nào', [{ question: 'Giá?', keywords: ['giá'] }]),
+    ).toBeUndefined();
+  });
+
+  it('public chat never reads or persists private history', async () => {
+    const t = setup();
+    await t.service.processMessage(null, { message: 'Tìm mũ' });
+    expect(t.reads.some((r) => r.table === 'chat_messages')).toBe(false);
+    expect(t.inserts).toHaveLength(0);
+    expect(t.generateAnswer.mock.calls[0][2]).toEqual([]);
+  });
+
+  it('refreshes cards on history reload and removes unavailable products', async () => {
+    const t = setup();
+    t.state.history = [
+      {
+        id: 'm',
+        sender_type: 'bot',
+        content: 'Mũ xanh',
+        product_ids: ['hat', 'hidden', 'empty'],
+      },
+    ];
+    t.state.products = [
+      { ...hat, product_variants: [{ name: 'Xanh', price: 70000, stock: 1 }] },
+      { ...hat, id: 'hidden', status: 'inactive' },
+      { ...hat, id: 'empty', product_variants: [] },
+    ];
+    const page = await t.service.getChatHistory('a');
+    expect(page.messages[0].products).toHaveLength(1);
+    expect(page.messages[0].products[0].price).toBe(70000);
+    expect(t.reads[0].filters).toContainEqual(['user_id', 'a']);
+  });
+
+  it.each(['catalogError', 'historyError'] as const)(
+    'does not hallucinate or write after %s',
+    async (key) => {
+      const t = setup();
+      t.state[key] = true;
+      await expect(
+        t.service.processMessage('a', { message: 'Tìm mũ' }),
+      ).rejects.toThrow();
+      expect(t.generateAnswer).not.toHaveBeenCalled();
+      expect(t.inserts).toHaveLength(0);
+    },
+  );
+
+  it('releases the account lock after errors and blocks overlapping sends', async () => {
+    const t = setup();
+    let finish!: (value: unknown) => void;
+    t.generateAnswer.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const first = t.service.processMessage('a', { message: 'Tìm mũ' });
+    await vi.waitFor(() => expect(t.generateAnswer).toHaveBeenCalledOnce());
+    await expect(
+      t.service.processMessage('a', { message: 'Again' }),
+    ).rejects.toThrow('đang trả lời');
+    finish({ reply: 'Mũ xanh', productIds: [] });
+    await first;
+    t.state.insertError = true;
+    await expect(
+      t.service.processMessage('a', { message: 'Again' }),
+    ).rejects.toThrow('Không lưu');
+    t.state.insertError = false;
+    await expect(
+      t.service.processMessage('a', { message: 'Again' }),
+    ).resolves.toMatchObject({ sender: 'bot' });
+  });
+
+  it('never exposes internal fields and excludes hidden/digital/unstocked variants', () => {
+    expect(
+      catalogContext([
+        { ...hat, password: 'private', sku: 'internal' },
+        { ...hat, type: 'digital' },
+        { ...hat, status: 'draft' },
+      ]),
+    ).toEqual([
+      expect.objectContaining({
+        id: 'hat',
+        options: [{ name: 'Xanh', priceVnd: 66000, stock: 4 }],
+      }),
+    ]);
+    expect(
+      JSON.stringify(catalogContext([{ ...hat, password: 'private' }])),
+    ).not.toContain('private');
+  });
+
+  it('loads latest 30 messages and uses a stable owned keyset cursor', async () => {
+    const t = setup();
+    t.state.history = Array.from({ length: 31 }, (_, i) => ({
+      id: '00000000-0000-4000-8000-' + String(100 - i).padStart(12, '0'),
+      created_at: new Date(Date.UTC(2026, 11, 11, 0, 0, 100 - i)).toISOString(),
+      sender_type: 'user',
+      content: 'message-' + i,
+      product_ids: [],
+    }));
+    const page = await t.service.getChatHistory('owner');
+    expect(page.messages).toHaveLength(30);
+    expect(page.messages.at(-1)?.content).toBe('message-0');
+    const cursor = decodeCursor(page.nextCursor!);
+    expect(cursor?.id).toBe(t.state.history[29].id);
+    await t.service.getChatHistory('owner', page.nextCursor!);
+    const read = t.reads.filter((r) => r.table === 'chat_messages').at(-1);
+    expect(read.filters).toContainEqual(['user_id', 'owner']);
+    expect(read.limit).toBe(31);
+    expect(read.or).toContain('id.lt.' + cursor?.id);
+    expect(() => decodeCursor('bad,filter')).toThrow('không hợp lệ');
+    const hostile = Buffer.from(
+      JSON.stringify({
+        id: cursor?.id,
+        created_at: '2026-01-01),user_id.neq.x',
+      }),
+    ).toString('base64url');
+    expect(() => decodeCursor(hostile)).toThrow('không hợp lệ');
+  });
+
+  it('keeps product intent when FAQ keywords also match and rejects unknown/write tools', async () => {
+    const t = setup();
+    t.state.faq = [
+      { question: 'Giặt len?', answer: 'Giặt tay.', keywords: ['giặt len'] },
+    ];
+    await t.service.processMessage('a', { message: 'Tìm mũ và cách giặt len' });
+    expect(t.plan).toHaveBeenCalledOnce();
+    await t.service.processMessage('a', {
+      message: 'Mua một chiếc mũ và cách giặt len',
+    });
+    expect(t.plan).toHaveBeenCalledTimes(2);
+    t.plan.mockResolvedValueOnce([
+      { name: 'cancelOrder', args: { id: 'order' } },
+    ]);
+    await expect(
+      t.service.processMessage('a', { message: 'Hủy đơn' }),
+    ).rejects.toThrow('hỏi rõ hơn');
+    expect(t.inserts).toHaveLength(2);
+    t.plan.mockResolvedValueOnce([
+      { name: 'searchProducts', args: { query: 'mũ', maxPrice: -1 } },
+    ]);
+    await expect(
+      t.service.processMessage('a', { message: 'Tìm mũ' }),
+    ).rejects.toThrow();
+  });
+
+  it('caps concurrency across users and guests and releases slots after failures', async () => {
+    const t = setup();
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      finish = resolve;
+    });
+    t.generateAnswer.mockImplementation(() => pending);
+    const running = ['a', 'b', 'c', 'd'].map((id) =>
+      t.service.processMessage(id, { message: 'Tìm mũ' }),
+    );
+    await vi.waitFor(() => expect(t.generateAnswer).toHaveBeenCalledTimes(4));
+    await expect(
+      t.service.processMessage(null, { message: 'Tìm mũ' }, 'guest:1'),
+    ).rejects.toThrow('đang bận');
+    finish({ reply: 'Mũ xanh', productIds: [] });
+    await Promise.all(running);
+    await expect(
+      t.service.processMessage(null, { message: 'Tìm mũ' }, 'guest:1'),
+    ).resolves.toMatchObject({ sender: 'bot' });
+  });
+});

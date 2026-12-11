@@ -50,7 +50,10 @@ class CustomerApi {
           ? null
           : jsonDecode(utf8.decode(response.bodyBytes));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = result is Map ? result['message'] : null;
+        final nested = result is Map ? result['error'] : null;
+        final message = result is Map
+            ? (nested is Map ? nested['message'] : null) ?? result['message']
+            : null;
         throw RepositoryException(
           message is String
               ? message

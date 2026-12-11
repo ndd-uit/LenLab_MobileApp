@@ -5,6 +5,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../../app/customer_scope.dart';
 import '../../../shared/data/customer_api.dart';
+import 'chat_product_cards.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key, this.support = false, this.api});
@@ -24,9 +25,12 @@ class _ChatPageState extends State<ChatPage> {
   CustomerApi? api;
   List<dynamic> messages = [];
   bool loading = true, busy = false;
+  bool loadingOlder = false;
+  String? nextCursor;
   String? error;
   Timer? timer;
-  String get historyPath => widget.support ? '/support' : '/chatbot/history';
+  String get historyPath =>
+      widget.support ? '/support' : '/chatbot/history?page=true';
   @override
   void initState() {
     super.initState();
@@ -102,7 +106,8 @@ class _ChatPageState extends State<ChatPage> {
         mounted && revision == loadGeneration && store.isCurrentSession(actor);
     if (!silent) setState(() => loading = true);
     try {
-      final rows = await api!.request(historyPath) as List;
+      final data = await api!.request(historyPath);
+      final rows = data is Map ? data['messages'] as List : data as List;
       if (current()) {
         final first = !hasHistory;
         final follow = first || forceBottom || messages.isEmpty || nearBottom;
@@ -112,6 +117,7 @@ class _ChatPageState extends State<ChatPage> {
                 rows.last.toString() != messages.lastOrNull.toString());
         setState(() {
           messages = rows;
+          nextCursor = data is Map ? data['nextCursor'] as String? : null;
           hasHistory = true;
           if (changed && !follow) hasNewMessages = true;
           error = null;
@@ -125,8 +131,56 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  Future<void> loadOlder() async {
+    if (loadingOlder || loading || busy || nextCursor == null) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final revision = ++loadGeneration;
+    final oldExtent = scroll.hasClients ? scroll.position.maxScrollExtent : 0.0;
+    final oldOffset = scroll.hasClients ? scroll.offset : 0.0;
+    setState(() => loadingOlder = true);
+    try {
+      final data = await api!.request(
+        '$historyPath&before=${Uri.encodeQueryComponent(nextCursor!)}',
+      ) as Map;
+      if (!mounted ||
+          revision != loadGeneration ||
+          !store.isCurrentSession(actor))
+        return;
+      final ids = messages.map((row) => row['id']).toSet();
+      setState(() {
+        messages = [
+          ...(data['messages'] as List).where(
+            (row) => !ids.contains(row['id']),
+          ),
+          ...messages,
+        ];
+        nextCursor = data['nextCursor'] as String?;
+        error = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && revision == loadGeneration && scroll.hasClients) {
+          scroll.jumpTo(
+            (oldOffset + scroll.position.maxScrollExtent - oldExtent).clamp(
+              0.0,
+              scroll.position.maxScrollExtent,
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      if (mounted &&
+          revision == loadGeneration &&
+          store.isCurrentSession(actor)) {
+        setState(() => error = e.toString());
+      }
+    } finally {
+      if (mounted) setState(() => loadingOlder = false);
+    }
+  }
+
   Future<void> send() async {
-    if (busy || loading || input.text.trim().isEmpty) return;
+    if (busy || loading || loadingOlder || input.text.trim().isEmpty) return;
     final store = CustomerScope.of(context);
     final actor = store.captureSession();
     loadGeneration++;
@@ -136,14 +190,23 @@ class _ChatPageState extends State<ChatPage> {
       error = null;
     });
     try {
-      await api!.request(
+      final response = await api!.request(
         widget.support ? '/support' : '/chatbot/conversation',
         method: 'POST',
         body: {'message': text},
       );
       if (!mounted || !store.isCurrentSession(actor)) return;
       if (input.text.trim() == text) input.clear();
-      await load(silent: true, forceBottom: true);
+      if (!widget.support && response is Map && response['messages'] is List) {
+        setState(() {
+          messages = [...messages, ...response['messages'] as List];
+          hasHistory = true;
+        });
+        showLatest();
+      } else {
+        // Compatibility with older deployed backends and the separate staff inbox.
+        await load(silent: true, forceBottom: true);
+      }
     } catch (e) {
       if (mounted && store.isCurrentSession(actor))
         setState(() => error = e.toString());
@@ -183,7 +246,7 @@ class _ChatPageState extends State<ChatPage> {
           : const Text('Trợ lý LENLAB'),
       actions: [
         IconButton(
-          onPressed: loading || busy ? null : () => load(),
+          onPressed: loading || loadingOlder || busy ? null : () => load(),
           tooltip: 'Tải lại',
           icon: const Icon(Icons.refresh),
         ),
@@ -234,8 +297,30 @@ class _ChatPageState extends State<ChatPage> {
                         key: const ValueKey('customer-chat-messages'),
                         controller: scroll,
                         padding: const EdgeInsets.all(16),
-                        itemCount: messages.length,
+                        itemCount:
+                            messages.length + (nextCursor != null ? 1 : 0),
                         itemBuilder: (context, i) {
+                          if (nextCursor != null) {
+                            if (i == 0)
+                              return Center(
+                                child: TextButton.icon(
+                                  onPressed: loadingOlder || busy
+                                      ? null
+                                      : loadOlder,
+                                  icon: loadingOlder
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.history, size: 18),
+                                  label: const Text('Xem tin cũ'),
+                                ),
+                              );
+                            i--;
+                          }
                           final m = messages[i] as Map;
                           final mine = m['sender_type'] == 'user';
                           return Align(
@@ -274,6 +359,12 @@ class _ChatPageState extends State<ChatPage> {
                                     (m['message'] ?? m['content'] ?? '')
                                         .toString(),
                                   ),
+                                  if (!widget.support &&
+                                      !mine &&
+                                      m['products'] is List)
+                                    ChatProductCards(
+                                      rows: m['products'] as List,
+                                    ),
                                   if (chatMessageTime(m['created_at'])
                                       case final String time) ...[
                                     const SizedBox(height: 6),
@@ -306,6 +397,17 @@ class _ChatPageState extends State<ChatPage> {
             ],
           ),
         ),
+        if (busy && !widget.support)
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 4),
+            child: Semantics(
+              liveRegion: true,
+              child: const Text(
+                'Trợ lý đang trả lời…',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
         SafeArea(
           top: false,
           child: Padding(
@@ -333,7 +435,11 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: busy || loading || input.text.trim().isEmpty
+                  onPressed:
+                      busy ||
+                          loading ||
+                          loadingOlder ||
+                          input.text.trim().isEmpty
                       ? null
                       : send,
                   tooltip: 'Gửi',

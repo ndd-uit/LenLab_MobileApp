@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -18,13 +28,14 @@ export class ChatbotController {
 
   @Public()
   @Post('message')
+  @UseGuards(ThrottlerGuard)
   @ApiOperation({ summary: 'Trò chuyện hỏi đáp với Chatbot AI Gemini' })
   @ApiResponse({ status: 200, description: 'Phản hồi từ AI' })
-  sendMessage(@Body() dto: ChatMessageDto) {
-    return this.chatbotService.processMessage(null, dto);
+  sendMessage(@Body() dto: ChatMessageDto, @Req() request: Request) {
+    return this.chatbotService.processMessage(null, dto, `guest:${request.ip}`);
   }
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
   @Post('conversation')
   conversation(@CurrentUser('id') id: string, @Body() dto: ChatMessageDto) {
     return this.chatbotService.processMessage(id, dto);
@@ -32,6 +43,7 @@ export class ChatbotController {
 
   @Public()
   @Post('material-estimate')
+  @UseGuards(ThrottlerGuard)
   @ApiOperation({
     summary: 'Tính nguyên liệu thông minh (ước tính số cuộn len cần dùng)',
   })
@@ -43,7 +55,13 @@ export class ChatbotController {
   @UseGuards(JwtAuthGuard)
   @Get('history')
   @ApiOperation({ summary: 'Lấy lịch sử trò chuyện của tài khoản' })
-  getChatHistory(@CurrentUser('id') userId: string) {
-    return this.chatbotService.getChatHistory(userId);
+  async getChatHistory(
+    @CurrentUser('id') userId: string,
+    @Query('page') page?: string,
+    @Query('before') before?: string,
+  ) {
+    const result = await this.chatbotService.getChatHistory(userId, before);
+    // Older app versions still accept a list, now bounded to the latest 30 messages.
+    return page === 'true' ? result : result.messages;
   }
 }
