@@ -7,7 +7,8 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 ## Cấu hình và migration
 
 - Tạo khóa Gemini Developer API tại [Google AI Studio](https://aistudio.google.com/apikey).
-- Cấu hình `GEMINI_API_KEY`, tùy chọn `GEMINI_MODEL` trong môi trường backend. Mặc định là `gemini-3.1-flash-lite`, đã thử với catalog thật. Khởi động lại backend sau khi đổi môi trường; Render cần Save/redeploy. Bản backend cũ cần đặt `GEMINI_MODEL=gemini-3.1-flash-lite` rõ ràng để tránh model cũ phản hồi quá thời hạn 20 giây.
+- Cấu hình `GEMINI_API_KEY`, tùy chọn `GEMINI_MODEL` trong môi trường backend. Model chính mặc định là `gemini-3.1-flash-lite`. Khởi động lại backend sau khi đổi môi trường; Render cần Save/redeploy.
+- `GEMINI_FALLBACK_MODELS` mặc định `gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash`: tối đa ba dự phòng theo thứ tự, chỉ chuyển khi model trước quá tải, timeout, lỗi server hoặc hết quota. Đặt `off` để tắt; biến cũ `GEMINI_FALLBACK_MODEL` vẫn được nhận nếu chưa đặt biến mới. Không tự bật billing hoặc thay tài khoản/khóa để tăng quota.
 - Chạy migration [chatbot_product_cards](supabase/migrations/20261211032555_chatbot_product_cards.sql) trước khi chạy backend mới. Migration thêm `chat_messages.product_ids` với tối đa 3 ID mỗi tin nhắn và index lịch sử; giữ nguyên RLS và quyền truy cập hiện có.
 - Áp migration này một lần; không chạy lại cùng nội dung bằng cả SQL Editor và công cụ migration.
 - Chạy thêm [chatbot_request_idempotency](supabase/migrations/20261211100703_chatbot_request_idempotency.sql) trước backend mới. Bảng receipt và ba RPC chỉ cho phép `service_role`, RLS chặn truy cập trực tiếp từ client. Migration bổ sung tương thích backend cũ.
@@ -26,11 +27,13 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 ## Tổ chức mã và giới hạn gọi
 
 - `chatbot.service.ts`: điều phối FAQ → chọn hàm → đọc dữ liệu → trả lời → lưu cặp tin.
-- `gemini.service.ts`: adapter Google GenAI SDK (`@google/genai`), mặc định `gemini-3.1-flash-lite`, thinking minimal. Một vòng chọn hàm và một vòng tạo câu trả lời; không chạy agent loop hay tự retry làm tăng quota. FAQ khớp rõ không gọi Gemini.
+- `gemini.service.ts`: adapter Google GenAI SDK (`@google/genai`). Thinking minimal, riêng `gemini-3.8-flash` dùng low vì không hỗ trợ minimal. Một vòng chọn hàm và một vòng tạo câu trả lời; FAQ khớp rõ không gọi Gemini.
+- `gemini-recovery.ts`: chuyển model, cooldown và ngân sách lời gọi. Model trả lời thành công ở vòng chọn hàm tiếp tục được dùng ở vòng trả lời. Cả hai vòng chia sẻ tối đa 6 lời gọi thực tế và deadline 22 giây. Chỉ có một lượt retry ngắn 400–600 ms cho lỗi server; không retry ngay 429 hoặc timeout. SDK retry bị tắt để không nhân số lượt gọi ngầm. Lỗi 400/401/403/404 dừng để xử lý cấu hình, không thử lần lượt toàn bộ model.
+- Sau lỗi tạm thời hoặc quota, tạm nghỉ model đó 60 giây; quota theo ngày được nhận diện sẽ nghỉ đến nửa đêm giờ Pacific theo quy tắc Google. Lượt chat sau bỏ qua model đang nghỉ. Khi hết thời gian, thử lại từ model chính. Không lưu câu trả lời giả nếu cả chuỗi thất bại. Log chỉ ghi model/stage/status/nhóm nguyên nhân, không ghi khóa, prompt hoặc phản hồi gốc.
 - `chat.tools.ts`: danh sách hàm chỉ đọc và kiểm tra tham số; không nhận SQL, URL tùy ý hoặc thao tác ghi từ model.
 - `chat.repository.ts`: truy vấn Supabase, lịch sử riêng theo tài khoản, cursor và ghi cặp tin.
 - `chatbot-context.ts`: định dạng dữ liệu công khai, giá theo phân loại và kiểm tra JSON/ID.
-- Nest Throttler: tối đa 12 yêu cầu/phút/tài khoản, 6/phút/IP khách vãng lai; chia sẻ hạn mức giữa các POST chatbot. Ngân sách chung 30 yêu cầu/phút, tương đương tối đa 60 lượt gọi Gemini; tối đa 4 yêu cầu AI đồng thời. HTTP 429 có thông báo tiếng Việt và header Retry-After theo tên throttler. Endpoint tính nguyên liệu cũ đã gỡ (404).
+- Nest Throttler: tối đa 12 yêu cầu/phút/tài khoản, 6/phút/IP khách vãng lai; ngân sách chung 30 yêu cầu HTTP/phút, tối đa 4 yêu cầu AI đồng thời. Đây là hạn mức HTTP, khác số lượt gọi Google. `GeminiRecovery` còn giữ cửa sổ trượt 60 giây cho từng model, tính cả lỗi và retry: Lite tối đa 12 lượt, Flash tối đa 4 lượt; chừa khoảng trống dưới hạn mức dự án hiện tại 15/5 RPM. Hết chỗ ở một model thì chuyển model tiếp theo; hết cả chuỗi báo bận. HTTP 429 có thông báo tiếng Việt và header Retry-After theo tên throttler. Endpoint tính nguyên liệu cũ đã gỡ (404).
 - Các vòng Gemini chia sẻ deadline 22 giây; truy vấn DB của lượt trả lời dùng hạn chót 25 giây. Không lưu cặp tin nếu provider trả lỗi. Lỗi API lồng `error.message` được Customer hiển thị đúng, draft được giữ để thử lại.
 - Render tự tin cậy một proxy khi `RENDER=true`; không đọc trực tiếp header X-Forwarded-For do client tùy ý gửi.
 
@@ -41,6 +44,7 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 - Phần tư vấn sản phẩm dùng mẫu câu backend dựng từ dữ liệu thật. Hội thoại chung vẫn do Gemini tạo, chưa có bảo đảm mọi câu chữ AI đều chính xác. Giá trên câu trả lời là ảnh chụp tại thời điểm gửi; tải lại card/lịch sử lấy giá hiện tại. Replay request đã hoàn tất trả nguyên kết quả gốc, không cập nhật lại giá của receipt.
 - Tra cứu tên dùng từ khóa tiếng Việt do model chọn, chưa phải tìm kiếm ngữ nghĩa/vector và chưa bao phủ mọi cách gọi sản phẩm.
 - Hạn mức/khóa ở RAM phù hợp một instance Render. Trước khi tăng replica cần storage hạn mức và khóa dùng chung; khởi động lại sẽ đặt lại bộ đếm. Đây là giới hạn lượt gọi/token, không phải giới hạn hóa đơn cứng của nhà cung cấp.
+- Quota Google tính theo dự án, nên lượt gọi từ AI Studio, máy local hoặc ứng dụng khác vẫn có thể làm API trả 429 dù bộ đếm của instance Render chưa đầy. Kiểm tra [hạn mức hiện tại](https://aistudio.google.com/rate-limit) thay vì coi thông số mặc định là cố định. Ảnh thống kê 28 ngày hiển thị mức đỉnh trong kỳ, không phải số lượt ngay lúc xem.
 - FAQ quản lý qua API/SQL hiện có; chưa bổ sung màn quản lý FAQ Admin trong đợt này.
 - Test backend kiểm tra ngữ cảnh riêng tư, giá phân loại, dữ liệu ẩn/hết hàng, ID bịa, lỗi Gemini/DB, cursor, hạn mức HTTP và gửi đồng thời. Widget test kiểm tra card/điều hướng, chữ lớn, Enter/gửi trùng, giữ draft, tải tin cũ không lặp và nối phản hồi không GET lại.
 - Kiểm thử Gemini thật cần khóa hợp lệ và model có quota. Kết quả với provider thay thế trong test không được ghi là đã thử Gemini thật.

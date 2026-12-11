@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ChatMessageDto } from './dto/chatbot.dto.js';
-import { GeminiService } from './gemini.service.js';
+import { GeminiService, type GeminiTurn } from './gemini.service.js';
 import {
   faqMatch,
   normalized,
@@ -117,7 +117,8 @@ export class ChatbotService {
       const history = userId
         ? await this.repository.recentHistory(userId, signal)
         : [];
-      const calls = await this.gemini.plan(message, history, deadline);
+      const turn: GeminiTurn = { remainingCalls: 6, retried: false };
+      const calls = await this.gemini.plan(message, history, deadline, turn);
       // One plan, at most 3 read-only operations, one final answer. No agent loop.
       const results = await Promise.all(
         calls.map((call) => this.tools.execute(call, faq, signal)),
@@ -133,6 +134,7 @@ export class ChatbotService {
         history,
         ids,
         deadline,
+        turn,
       );
       answer = parseAnswer(JSON.stringify(generated), ids);
       products = await this.repository.cards(answer.productIds, signal);

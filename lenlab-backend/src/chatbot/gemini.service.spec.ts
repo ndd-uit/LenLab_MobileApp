@@ -13,7 +13,11 @@ vi.mock('@google/genai', async (original) => {
 });
 const service = (config = {}) =>
   new GeminiService(
-    new ConfigService({ GEMINI_API_KEY: 'test-only', ...config }),
+    new ConfigService({
+      GEMINI_API_KEY: 'test-only',
+      GEMINI_FALLBACK_MODELS: 'off',
+      ...config,
+    }),
   );
 
 describe('Gemini adapter', () => {
@@ -115,14 +119,28 @@ describe('Gemini adapter', () => {
       ).rejects.toThrow('chưa xác định');
     }
   });
+  it('uses a supported thinking level for the 3.8 backup', async () => {
+    generateContent.mockResolvedValue({
+      text: '{"reply":"Xin chào","productIds":[]}',
+    });
+    await service({ GEMINI_MODEL: 'gemini-3.8-flash' }).generateAnswer(
+      'Chào bạn',
+    );
+    expect(
+      generateContent.mock.calls[0][0].config.thinkingConfig.thinkingLevel,
+    ).toBe('LOW');
+  });
   it('shares the total deadline rather than starting a fresh timeout for each round', async () => {
     generateContent.mockResolvedValue({
       text: '{"reply":"ok","productIds":[]}',
     });
     await service().generateAnswer('hi', '{}', [], [], Date.now() + 1000);
-    expect(
-      generateContent.mock.calls[0][0].config.httpOptions.timeout,
-    ).toBeLessThanOrEqual(1000);
+    expect(generateContent.mock.calls[0][0].config.httpOptions.timeout).toBe(
+      10000,
+    );
+    expect(generateContent.mock.calls[0][0].config.abortSignal).toBeInstanceOf(
+      AbortSignal,
+    );
     generateContent.mockClear();
     await expect(
       service().generateAnswer('hi', '{}', [], [], Date.now() - 1),
