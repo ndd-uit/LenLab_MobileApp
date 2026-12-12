@@ -259,6 +259,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          fixedSize: const Size.fromHeight(48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.standard,
+                          shape: const StadiumBorder(),
+                          alignment: Alignment.center,
+                        ),
                         onPressed: choosingVariant || p.stock <= 0
                             ? null
                             : () => pick(),
@@ -269,6 +276,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     Expanded(
                       child: FilledButton(
                         style: FilledButton.styleFrom(
+                          fixedSize: const Size.fromHeight(48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.standard,
+                          shape: const StadiumBorder(),
+                          alignment: Alignment.center,
                           backgroundColor: P2.brown,
                         ),
                         onPressed: choosingVariant || p.stock <= 0

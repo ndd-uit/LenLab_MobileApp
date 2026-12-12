@@ -27,7 +27,7 @@ void main() {
           label: 'LEN50',
           title: 'Giảm 50.000đ',
           description: 'Đơn tối thiểu 300.000đ',
-          expiry: '31/12/2099',
+          expiry: '8/2/2026',
           status: status,
         );
         final layout = VoucherCardLayout.measure(
@@ -53,6 +53,8 @@ void main() {
           ),
         );
         await t.pumpAndSettle();
+        expect(find.text('HSD: 08/02/26'), findsOneWidget);
+        expect(find.text('HSD'), findsNothing);
         final card = t.getRect(find.byType(VoucherCard));
         final button = t.getRect(find.byType(VoucherButton));
         expect(

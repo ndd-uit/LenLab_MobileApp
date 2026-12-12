@@ -122,6 +122,15 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          final addRect = tester.getRect(
+            find.widgetWithText(OutlinedButton, 'Thêm vào giỏ'),
+          );
+          final buyRect = tester.getRect(
+            find.widgetWithText(FilledButton, 'Mua ngay'),
+          );
+          expect(addRect.height, 48);
+          expect(addRect.size, buyRect.size);
+          expect(addRect.top, buyRect.top);
           await tester.tap(find.text('Thêm vào giỏ'));
           await tester.pumpAndSettle();
           expect(find.widgetWithText(ChoiceChip, 'S'), findsOneWidget);

@@ -4,6 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../../data/voucher_source.dart';
 
+String voucherExpiryLabel(String raw) {
+  final parts = raw.trim().split('/');
+  if (parts.length != 3 || parts.last.length < 2) return raw;
+  final day = parts.first.padLeft(2, '0');
+  final month = parts[1].padLeft(2, '0');
+  final year = parts.last.substring(parts.last.length - 2);
+  return 'HSD: $day/$month/$year';
+}
+
 /// Measure each ticket's content; a long campaign must not stretch its peers.
 class VoucherCardLayout {
   const VoucherCardLayout(
@@ -75,7 +84,12 @@ class VoucherCardLayout {
         maxWidth: contentWidth,
       ),
     );
-    final expiry = measure(voucher.expiry, 12, 16 / 12, FontWeight.w500);
+    final expiry = measure(
+      voucherExpiryLabel(voucher.expiry),
+      horizontalPadding == 8 ? 11 : 12,
+      16 / 12,
+      FontWeight.w500,
+    );
     final label = switch (voucher.status) {
       WalletVoucherStatus.expired => 'Hết hạn',
       WalletVoucherStatus.used => 'Đã dùng',
@@ -91,7 +105,7 @@ class VoucherCardLayout {
       title,
       description,
       button.ceilToDouble(),
-      expiry + button + 8 > contentWidth,
+      expiry + button + 4 > contentWidth,
       horizontalPadding,
     );
   }

@@ -155,34 +155,22 @@ class VoucherCard extends StatelessWidget {
                               const SizedBox(height: 12),
                               Wrap(
                                 alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.end,
-                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 4,
                                 runSpacing: 4,
                                 children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'HSD',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          height: 1.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: P2.ink,
-                                        ),
+                                  if (voucher.expiry.isNotEmpty)
+                                    Text(
+                                      voucherExpiryLabel(voucher.expiry),
+                                      style: TextStyle(
+                                        fontSize: layout.horizontalPadding == 8
+                                            ? 11
+                                            : 12,
+                                        height: 16 / 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF523A30),
                                       ),
-                                      Text(
-                                        voucher.expiry,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          height: 16 / 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: const Color(0xFF523A30),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                    ),
                                   SizedBox(
                                     width: layout.stackFooter
                                         ? double.infinity
