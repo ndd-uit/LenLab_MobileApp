@@ -20,7 +20,8 @@ concurrency:
 jobs:
   distribute:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    # Golden images are authored and reviewed on Windows.
+    runs-on: windows-2025
     timeout-minutes: 45
     permissions:
       contents: read
@@ -76,10 +77,10 @@ jobs:
         env:
           BUILD_SEQUENCE: ${{ github.run_number }}
         run: |
-          flutter build apk --release --no-pub \
-            --dart-define-from-file=config/android-test.json \
-            --build-number="$((1000 + BUILD_SEQUENCE))"
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/LENLAB-test.apk
+          $buildNumber = 1000 + [int]$env:BUILD_SEQUENCE
+          flutter build apk --release --no-pub --dart-define-from-file=config/android-test.json --build-number=$buildNumber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath build/app/outputs/flutter-apk/app-release.apk -Destination build/app/outputs/flutter-apk/LENLAB-test.apk
 
       - name: Keep the APK as a workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -104,14 +105,15 @@ jobs:
           BUILD_SEQUENCE: ${{ github.run_number }}
           REVISION: ${{ github.sha }}
         run: |
-          printf 'LENLAB internal test build %s\nCommit: %.12s\n' "$BUILD_SEQUENCE" "$REVISION" > "$RUNNER_TEMP/release-notes.txt"
-          firebase appdistribution:distribute apps/customer/build/app/outputs/flutter-apk/LENLAB-test.apk \
-            --project "$FIREBASE_PROJECT_ID" \
-            --app "$FIREBASE_APP_ID" \
-            --groups "$FIREBASE_GROUPS" \
-            --release-notes-file "$RUNNER_TEMP/release-notes.txt" \
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.txt'
+          @("LENLAB internal test build $env:BUILD_SEQUENCE", "Commit: $($env:REVISION.Substring(0,12))") | Set-Content -LiteralPath $notesPath -Encoding utf8NoBOM
+          firebase appdistribution:distribute apps/customer/build/app/outputs/flutter-apk/LENLAB-test.apk `
+            --project "$env:FIREBASE_PROJECT_ID" `
+            --app "$env:FIREBASE_APP_ID" `
+            --groups "$env:FIREBASE_GROUPS" `
+            --release-notes-file "$notesPath" `
             --non-interactive --json
 
       - name: Remove the local signing key
         if: always()
-        run: rm -f "$HOME/.android/debug.keystore"
+        run: Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.android/debug.keystore') -ErrorAction SilentlyContinue

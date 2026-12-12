@@ -30,11 +30,11 @@ License mà `flutter doctor` còn báo thiếu là microXR emulator, không dùn
 
 ## Phân phối bản test bằng Firebase và GitHub
 
-Workflow [Customer APK - Firebase testers](../../.github/workflows/customer-firebase.yml) chạy khi push lên `main` có thay đổi Customer, Shared hoặc workflow. Có thể chạy lại trong GitHub → Actions → Run workflow. Workflow dùng Flutter 3.47.5, chạy analyzer/tests trước khi build APK release, rồi phân phối tới nhóm `lenlab-testers` trong Firebase project `lenlab-chatbot`.
+Workflow [Customer APK - Firebase testers](../../.github/workflows/customer-firebase.yml) chạy khi push lên `main` có thay đổi Customer, Shared hoặc workflow. Có thể chạy lại trong GitHub → Actions → Run workflow. Workflow dùng Flutter 3.47.5 trên Windows để so đúng bộ ảnh golden đã duyệt, chạy analyzer/tests trước khi build APK release, rồi phân phối tới nhóm `lenlab-testers` trong Firebase project `lenlab-chatbot`.
 
 Firebase Android App ID: `1:483353839487:android:e3df8db15a42008888bc4a`, package `vn.lenlab.lenlab_customer`. Không cần thêm Firebase SDK hoặc thay cơ chế đăng nhập/backend để phân phối APK. Tester mở [App Distribution](https://appdistribution.firebase.google.com/), đăng nhập bằng email được mời và cài App Tester trên Android. Bản mới được thông báo; tester vẫn bấm cập nhật/cài đặt.
 
-Chứng chỉ ký được giữ từ APK cài thử hiện tại. Secret repository `ANDROID_TEST_KEYSTORE_B64` chứa keystore mã hóa base64, chỉ được giải mã tạm trên runner và xóa cuối job. Trước khi build, script kiểm tra SHA-256 chứng chỉ; thiếu/sai khóa sẽ dừng thay vì tạo APK không cập nhật được. Đây là khóa debug dành cho nhóm test; khi phát hành store cần kế hoạch khóa ký riêng.
+Chứng chỉ ký được giữ từ APK cài thử hiện tại. Secret repository `ANDROID_TEST_KEYSTORE_B64` chứa keystore ở dạng base64 và được GitHub mã hóa, chỉ được khôi phục tạm trên runner và xóa cuối job. Trước khi build, script kiểm tra SHA-256 chứng chỉ; thiếu/sai khóa sẽ dừng thay vì tạo APK không cập nhật được. Đây là khóa debug dành cho nhóm test; khi phát hành store cần kế hoạch khóa ký riêng.
 
 Xác thực Firebase dùng Workload Identity Federation qua service account `lenlab-app-distribution@lenlab-chatbot.iam.gserviceaccount.com`, chỉ có quyền Firebase App Distribution. Provider giới hạn repository ID, owner ID, nhánh `main` và đúng đường dẫn workflow. Không có JSON private key Google hoặc token cá nhân trong repository.
 
