@@ -24,10 +24,12 @@ class AdminProductVariant {
     required this.stock,
     this.color,
     this.size,
+    this.oldPrice,
   });
 
   final String id, name, sku;
   final int price, stock;
+  final int? oldPrice;
   final String? color, size;
 }
 
@@ -122,6 +124,7 @@ class ApiAdminProductsSource extends ChangeNotifier
           sku: row['sku'] as String? ?? '',
           price: (row['price'] as num).toInt(),
           stock: (row['stock'] as num).toInt(),
+          oldPrice: (row['old_price'] as num?)?.toInt(),
           color: row['color'] as String?,
           size: row['size'] as String?,
         ),
@@ -171,6 +174,7 @@ class ApiAdminProductsSource extends ChangeNotifier
     required String sku,
     required int price,
     required int stock,
+    int? oldPrice,
     String? color,
     String? size,
     AdminProductVariant? original,
@@ -182,6 +186,7 @@ class ApiAdminProductsSource extends ChangeNotifier
         if (sku.trim().isNotEmpty) 'sku': sku.trim(),
       },
       if (original == null || original.price != price) 'price': price,
+      if (original?.oldPrice != oldPrice) 'old_price': oldPrice,
       if (original == null || original.stock != stock) ...{
         'stock': stock,
         if (original != null) 'expected_stock': original.stock,
@@ -280,6 +285,7 @@ class ApiAdminProductsSource extends ChangeNotifier
           : sample?['name'] as String? ?? '',
       price: prices.isEmpty ? (row['price'] as num).toInt() : prices.first,
       maximumPrice: prices.isEmpty ? null : prices.last,
+      oldPrice: (row['old_price'] as num?)?.toInt(),
       variantCount: variants.length,
       variantSkus: List.unmodifiable(
         variants.map((v) => v['sku'] as String? ?? ''),
@@ -315,6 +321,7 @@ class ApiAdminProductsSource extends ChangeNotifier
       if (creating || original?.category != product.category)
         'category_id': product.category.id,
       if (creating || original?.price != product.price) 'price': product.price,
+      if (original?.oldPrice != product.oldPrice) 'old_price': product.oldPrice,
       if (creating && product.sku.trim().isNotEmpty) 'sku': product.sku.trim(),
       if (product.canEditStock &&
           (creating || original?.stock != product.stock))

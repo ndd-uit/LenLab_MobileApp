@@ -19,7 +19,8 @@ const authShadow = [
 ];
 
 class AuthBanner extends StatelessWidget {
-  const AuthBanner({super.key});
+  const AuthBanner({super.key, this.height = 201});
+  final double height;
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
@@ -29,7 +30,7 @@ class AuthBanner extends StatelessWidget {
     child: ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: SizedBox(
-        height: 201,
+        height: height,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -141,9 +142,9 @@ class AuthField extends StatelessWidget {
             // A prefix spacer keeps the input inset separate from error text.
             contentPadding: EdgeInsets.fromLTRB(
               p2Validation ? 0 : 24,
-              16,
+              12,
               0,
-              16,
+              12,
             ),
             prefixIcon: p2Validation ? const SizedBox(width: 24) : null,
             prefixIconConstraints: p2Validation
@@ -230,10 +231,10 @@ class AuthButton extends StatelessWidget {
           disabledForegroundColor: const Color(0xFF4D2B1A),
           elevation: 0,
           shadowColor: Colors.transparent,
-          minimumSize: Size(44, busy ? 48 : 56),
+          minimumSize: Size(44, 48),
           padding: EdgeInsets.symmetric(
             horizontal: 24,
-            vertical: ((busy ? 48 : 56) - fontSize * lineHeight) / 2,
+            vertical: (48 - fontSize * lineHeight) / 2,
           ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: TextStyle(

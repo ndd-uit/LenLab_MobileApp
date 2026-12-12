@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/admin_form_error.dart';
@@ -32,7 +31,15 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
   final form = GlobalKey<FormState>();
   final editorHeading = GlobalKey();
   final fields = {
-    for (final key in ['name', 'sku', 'price', 'stock', 'color', 'size'])
+    for (final key in [
+      'name',
+      'sku',
+      'price',
+      'salePrice',
+      'stock',
+      'color',
+      'size',
+    ])
       key: TextEditingController(),
   };
   AdminProductVariant? original;
@@ -58,7 +65,11 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
       error = null;
       fields['name']!.text = variant?.name ?? '';
       fields['sku']!.text = variant?.sku ?? '';
-      fields['price']!.text = variant?.price.toString() ?? '';
+      fields['price']!.text =
+          (variant?.oldPrice ?? variant?.price)?.toString() ?? '';
+      fields['salePrice']!.text = variant?.oldPrice == null
+          ? ''
+          : variant!.price.toString();
       fields['stock']!.text = variant?.stock.toString() ?? '0';
       fields['color']!.text = variant?.color ?? '';
       fields['size']!.text = variant?.size ?? '';
@@ -91,7 +102,14 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
         widget.productId,
         name: fields['name']!.text.trim(),
         sku: fields['sku']!.text.trim(),
-        price: int.parse(fields['price']!.text),
+        price: int.parse(
+          fields['salePrice']!.text.trim().isEmpty
+              ? fields['price']!.text
+              : fields['salePrice']!.text,
+        ),
+        oldPrice: fields['salePrice']!.text.trim().isEmpty
+            ? null
+            : int.parse(fields['price']!.text),
         stock: int.parse(fields['stock']!.text),
         color: fields['color']!.text.trim().isEmpty
             ? null
@@ -183,7 +201,7 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
       keyboardType: number ? TextInputType.number : TextInputType.text,
       decoration: ProductEditorUi.input(
         label,
-        suffix: key == 'price' ? '₫' : null,
+        suffix: (key == 'price' || key == 'salePrice') ? '₫' : null,
       ),
       validator: (value) {
         final text = value?.trim() ?? '';
@@ -202,6 +220,9 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
                 : 'Nhập số tồn kho nguyên không âm hợp lệ.';
           }
         }
+        if (key == 'salePrice' &&
+            int.parse(text) >= (int.tryParse(fields['price']!.text) ?? 0))
+          return 'Giá khuyến mãi phải nhỏ hơn giá gốc';
         return null;
       },
     ),
@@ -454,8 +475,17 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
                       field('sku', 'SKU (để trống để tự sinh)', optional: true),
                     ],
                     ProductEditorUi.pair(
-                      field('price', 'Giá bán', number: true),
+                      field('price', 'Giá gốc (VND)', number: true),
+                      field(
+                        'salePrice',
+                        'Giá khuyến mãi (VND)',
+                        number: true,
+                        optional: true,
+                      ),
+                    ),
+                    ProductEditorUi.pair(
                       field('stock', 'Tồn kho', number: true),
+                      const SizedBox.shrink(),
                     ),
                     if (original?.name != 'Tiêu chuẩn') ...[
                       ProductEditorUi.pair(

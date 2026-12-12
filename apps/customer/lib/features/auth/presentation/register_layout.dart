@@ -57,21 +57,23 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 14),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                     child: AutofillGroup(
                       child: Form(
                         key: widget.formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const AuthBanner(),
-                            const SizedBox(height: 24),
+                            AuthBanner(
+                              height: (viewport.maxHeight * .10).clamp(48, 76),
+                            ),
+                            const SizedBox(height: 12),
                             const Text(
                               'Tạo tài khoản mới',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: authFont,
-                                fontSize: 30,
+                                fontSize: 26,
                                 height: 1.25,
                                 letterSpacing: -.75,
                                 fontWeight: FontWeight.w700,
@@ -90,7 +92,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 color: P2.brown,
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 12),
                             if (widget.error != null)
                               Notice(widget.error!, error: true),
                             AuthField(
@@ -109,7 +111,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             AuthField(
                               label: widget.emailOnly
                                   ? 'Email'
@@ -135,7 +137,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             AuthField(
                               label: 'Mật khẩu',
                               hint: 'Mật khẩu',
@@ -159,7 +161,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             ListenableBuilder(
                               listenable: Listenable.merge([
                                 widget.password,
@@ -198,7 +200,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 );
                               },
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 12),
                             AuthButton(
                               label: widget.busy ? 'Đang đăng ký…' : 'Đăng ký',
                               onPressed: widget.busy ? null : submit,
@@ -208,7 +210,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                               lineHeight: widget.busy ? 22 / 14 : 28 / 18,
                               shadows: authShadow,
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 12),
                             LayoutBuilder(
                               builder: (context, available) => Row(
                                 children: [
@@ -250,10 +252,10 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 12),
                             AuthButton(
                               label: 'Google',
-                              onPressed: widget.onGoogle,
+                              onPressed: widget.busy ? null : widget.onGoogle,
                               fontSize: 16,
                               lineHeight: 1.5,
                               color: Color.alphaBlend(
@@ -290,7 +292,7 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 12),
                             TextButton(
                               onPressed: widget.onLogin,
                               style: TextButton.styleFrom(

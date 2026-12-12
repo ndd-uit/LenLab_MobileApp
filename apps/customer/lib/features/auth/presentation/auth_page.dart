@@ -33,14 +33,16 @@ class _AuthPageState extends State<AuthPage> {
 
   Future<void> submit() async {
     if (busy) return;
-    if (!form.currentState!.validate()) return;
+    if (!(form.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
     final store = CustomerScope.of(context);
     setState(() {
       busy = true;
       error = null;
     });
+    var applied = false;
     try {
-      final applied = widget.register
+      applied = widget.register
           ? await store.register(
               name: name.text,
               identity: identity.text,
@@ -52,21 +54,12 @@ class _AuthPageState extends State<AuthPage> {
               password: password.text,
               canApply: () => mounted,
             );
-      if (!mounted || !applied) return;
-      toast(
-        context,
-        widget.register ? 'Đăng ký thành công.' : 'Đăng nhập thành công.',
-      );
-      if (widget.returnIntent case final intent?) {
-        intent.complete(context, store);
-      } else {
-        home(context);
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = '$e');
+    } catch (e, stack) {
+      showAuthError(e, stack);
     } finally {
       if (mounted) setState(() => busy = false);
     }
+    if (mounted && applied) finishAuthentication(store);
   }
 
   Future<void> google() async {
@@ -76,20 +69,38 @@ class _AuthPageState extends State<AuthPage> {
       busy = true;
       error = null;
     });
+    var applied = false;
     try {
-      final applied = await store.signInWithGoogle(canApply: () => mounted);
-      if (!mounted || !applied) return;
-      toast(context, 'Đăng nhập Google thành công.');
-      if (widget.returnIntent case final intent?) {
-        intent.complete(context, store);
-      } else {
-        home(context);
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      applied = await store.signInWithGoogle(canApply: () => mounted);
+    } catch (e, stack) {
+      showAuthError(e, stack);
     } finally {
       if (mounted) setState(() => busy = false);
     }
+    if (mounted && applied) finishAuthentication(store);
+  }
+
+  void finishAuthentication(LenlabStore store) {
+    if (widget.returnIntent case final intent?) {
+      intent.complete(context, store);
+    } else {
+      home(context);
+    }
+  }
+
+  void showAuthError(Object failure, StackTrace stack) {
+    if (failure is! RepositoryException) {
+      debugPrintStack(
+        label: 'Customer authentication: ${failure.runtimeType}',
+        stackTrace: stack,
+      );
+    }
+    if (!mounted) return;
+    setState(
+      () => error = failure is RepositoryException
+          ? failure.message
+          : 'Chưa thể hoàn tất đăng nhập. Vui lòng thử lại.',
+    );
   }
 
   @override

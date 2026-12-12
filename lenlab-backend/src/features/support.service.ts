@@ -75,6 +75,28 @@ export class SupportService {
     return { count: count ?? 0 };
   }
 
+  async customerUnreadCount(userId: string) {
+    const { count, error } = await this.db.client.from('chat_support_logs')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('sender_type', 'admin').is('customer_read_at', null);
+    if (error) throw new ServiceUnavailableException('Không thể tải số phản hồi chưa đọc');
+    return { count: count ?? 0 };
+  }
+
+  async customerMarkRead(userId: string, ids: unknown) {
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
+        ids.some((id) => typeof id !== 'string' || !uuid.test(id))) {
+      throw new BadRequestException('Danh sách phản hồi không hợp lệ');
+    }
+    const { error } = await this.db.client.from('chat_support_logs')
+      .update({ customer_read_at: new Date().toISOString() })
+      .eq('user_id', userId).eq('sender_type', 'admin')
+      .is('customer_read_at', null).in('id', ids);
+    if (error) throw new ServiceUnavailableException('Không thể đánh dấu phản hồi đã đọc');
+    return { success: true };
+  }
+
   async markRead(userId: string, ids: unknown) {
     const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
@@ -100,7 +122,7 @@ export class SupportService {
   }
 
   async history(userId: string, admin = false) {
-    const fields = 'id,user_id,admin_id,message,sender_type,created_at';
+    const fields = 'id,user_id,admin_id,message,sender_type,created_at,customer_read_at';
     const selectHistory = (columns: string) => this.db.client
       .from('chat_support_logs')
       .select(columns)

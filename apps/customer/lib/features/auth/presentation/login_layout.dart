@@ -44,21 +44,23 @@ class LoginLayout extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 14),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                     child: AutofillGroup(
                       child: Form(
                         key: formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const AuthBanner(),
-                            const SizedBox(height: 24),
+                            AuthBanner(
+                              height: (viewport.maxHeight * .16).clamp(48, 112),
+                            ),
+                            const SizedBox(height: 12),
                             const Text(
                               'Chào mừng bạn trở lại!',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: authFont,
-                                fontSize: 30,
+                                fontSize: 26,
                                 height: 1.25,
                                 letterSpacing: -.75,
                                 fontWeight: FontWeight.w700,
@@ -77,7 +79,7 @@ class LoginLayout extends StatelessWidget {
                                 color: P2.brown,
                               ),
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 12),
                             AuthField(
                               label: 'Email hoặc số điện thoại',
                               hint: 'Nhập email hoặc số điện thoại',
@@ -95,7 +97,7 @@ class LoginLayout extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 12),
                             AuthField(
                               label: 'Mật khẩu',
                               hint: 'Nhập mật khẩu',
@@ -157,7 +159,7 @@ class LoginLayout extends StatelessWidget {
                                 child: const Text('Quên mật khẩu?'),
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             AuthButton(
                               label: busy ? 'Đang đăng nhập…' : 'Đăng nhập',
                               onPressed: busy ? null : onSubmit,
@@ -169,7 +171,7 @@ class LoginLayout extends StatelessWidget {
                               lineHeight: busy ? 22 / 14 : 28 / 18,
                               shadows: authShadow,
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 12),
                             LayoutBuilder(
                               builder: (context, available) => Row(
                                 children: [
@@ -211,10 +213,10 @@ class LoginLayout extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 12),
                             AuthButton(
                               label: 'Google',
-                              onPressed: onGoogle,
+                              onPressed: busy ? null : onGoogle,
                               fontSize: 16,
                               lineHeight: 1.5,
                               color: Color.alphaBlend(
@@ -251,7 +253,7 @@ class LoginLayout extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 30),
+                            const SizedBox(height: 12),
                             TextButton(
                               onPressed: onRegister,
                               style: TextButton.styleFrom(

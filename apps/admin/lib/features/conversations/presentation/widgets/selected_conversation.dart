@@ -430,13 +430,17 @@ class _SelectedConversationState extends State<SelectedConversation> {
           controller: _reply,
           enabled: !_sending && hasMessages,
           maxLength: 2000,
+          minLines: 1,
+          maxLines: 4,
           textInputAction: TextInputAction.send,
           onEditingComplete: () {},
           onSubmitted: (_) => _send(),
           decoration: const InputDecoration(
             hintText: 'Nhập phản hồi cho khách hàng…',
             counterText: '',
-            constraints: BoxConstraints.tightFor(height: 44),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            constraints: BoxConstraints(minHeight: 48),
             border: OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() {}),
@@ -448,8 +452,8 @@ class _SelectedConversationState extends State<SelectedConversation> {
         child: FilledButton(
           key: const ValueKey('conversation-send'),
           style: FilledButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            maximumSize: const Size(44, 44),
+            minimumSize: const Size(48, 48),
+            maximumSize: const Size(48, 48),
             padding: EdgeInsets.zero,
           ),
           onPressed:

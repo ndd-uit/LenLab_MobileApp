@@ -75,6 +75,7 @@ service_account*.json
 *-service-account.json
 *-firebase-adminsdk-*.json
 credentials.json
+gha-creds-*.json
 
 # Local outputs and backups
 coverage/

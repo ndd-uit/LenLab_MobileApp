@@ -237,6 +237,12 @@ class _ProfilePageState extends State<_ProfilePageContent> {
                                 () => go(context, '/faq'),
                                 color: const Color(0xFF147A93),
                               ),
+                              ProfileEntry(
+                                'Trung tâm hỗ trợ',
+                                Icons.headset_mic_outlined,
+                                () => go(context, '/live-support'),
+                                color: const Color(0xFF147A93),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 24),

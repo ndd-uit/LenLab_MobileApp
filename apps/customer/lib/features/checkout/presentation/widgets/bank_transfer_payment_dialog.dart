@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../data/qr_download.dart';
 
 import '../../../../shared/widgets/bank_payment_deadline.dart';
 
@@ -136,6 +140,122 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
   }
 
   String? feedback;
+  bool downloading = false;
+
+  Future<void> downloadQr() async {
+    if (downloading) return;
+    setState(() {
+      downloading = true;
+      feedback = null;
+    });
+    try {
+      if (kIsWeb) {
+        // VietQR does not allow cross-origin fetches. Open the image directly
+        // so the browser can display/save it without a failing CORS request.
+        final opened = await launchUrl(
+          widget.qrUrl,
+          webOnlyWindowName: '_blank',
+        );
+        if (mounted)
+          setState(
+            () => feedback = opened
+                ? 'Ảnh QR đã mở ở thẻ mới. Nhấn giữ hoặc bấm chuột phải vào ảnh để lưu.'
+                : 'Không mở được ảnh QR. Vui lòng cho phép mở thẻ mới rồi thử lại.',
+          );
+        return;
+      }
+      final saved = await downloadPaymentQr(widget.qrUrl, widget.reference);
+      if (mounted && saved)
+        setState(
+          () => feedback =
+              'Đã tải ảnh QR. Bạn có thể chọn ảnh này trong app ngân hàng.',
+        );
+    } catch (_) {
+      if (mounted)
+        setState(
+          () =>
+              feedback = 'Không tải được ảnh QR. Kiểm tra kết nối và thử lại.',
+        );
+    } finally {
+      if (mounted) setState(() => downloading = false);
+    }
+  }
+
+  Future<void> openBankApp() async {
+    final app = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Chọn app ngân hàng của bạn',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final bank in const [
+              ('mb', 'MB Bank'),
+              ('bidv', 'BIDV SmartBanking'),
+              ('icb', 'VietinBank iPay'),
+              ('acb', 'ACB ONE'),
+              ('ocb', 'OCB OMNI'),
+            ])
+              ListTile(
+                leading: const Icon(Icons.account_balance_outlined),
+                title: Text(bank.$2),
+                onTap: () => Navigator.pop(context, bank.$1),
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(
+                'Nếu không mở được app, hãy tải QR rồi chọn ảnh trong app ngân hàng.',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (app == null || !mounted) return;
+    final receiver = switch (widget.bank.toUpperCase()) {
+      'MB' || 'MBBANK' => 'mb',
+      'VCB' || 'VIETCOMBANK' => 'vcb',
+      'BIDV' => 'bidv',
+      'ICB' || 'VIETINBANK' => 'icb',
+      'ACB' => 'acb',
+      'OCB' => 'ocb',
+      _ => null,
+    };
+    if (receiver == null) {
+      setState(
+        () =>
+            feedback = 'Ngân hàng nhận chưa hỗ trợ mở app. Bạn hãy tải ảnh QR.',
+      );
+      return;
+    }
+    final uri = Uri.https('dl.vietqr.io', '/pay', {
+      'app': app,
+      'ba': '${widget.account}@$receiver',
+      'am': widget.amount.round().toString(),
+      'tn': widget.reference,
+      'bn': widget.holder,
+      'url': 'https://www.vietqr.io/deeplink',
+    });
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (mounted && !opened)
+        setState(
+          () => feedback = 'Không mở được app ngân hàng. Bạn hãy tải ảnh QR.',
+        );
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => feedback = 'Không mở được app ngân hàng. Bạn hãy tải ảnh QR.',
+        );
+    }
+    // Opening another app never confirms payment. Poll the backend on resume.
+  }
 
   Future<void> copy(String label, String value) async {
     String message;
@@ -301,6 +421,43 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
                   const Text(
                     'Chuyển đúng số tiền và nội dung để đơn được đối soát.',
                     style: TextStyle(color: P2.brown, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: downloading ? null : downloadQr,
+                        icon: downloading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                kIsWeb
+                                    ? Icons.open_in_new
+                                    : Icons.download_outlined,
+                              ),
+                        label: Text(
+                          downloading
+                              ? 'Đang mở…'
+                              : kIsWeb
+                              ? 'Mở ảnh QR'
+                              : 'Tải ảnh QR',
+                        ),
+                      ),
+                      if (!kIsWeb &&
+                          defaultTargetPlatform == TargetPlatform.android)
+                        OutlinedButton.icon(
+                          onPressed: openBankApp,
+                          icon: const Icon(Icons.account_balance_outlined),
+                          label: const Text('Mở app ngân hàng'),
+                        ),
+                    ],
                   ),
                   if (feedback != null) ...[
                     const SizedBox(height: 8),

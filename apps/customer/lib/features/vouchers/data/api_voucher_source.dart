@@ -32,7 +32,7 @@ class ApiVoucherSource implements VoucherSource {
             ? 'Giảm ${value.toStringAsFixed(0)}%'
             : 'Giảm ${money(value)}',
         description: 'Đơn tối thiểu ${money(minimum)}',
-        expiry: end == null ? '' : 'HSD: ${end.day}/${end.month}/${end.year}',
+        expiry: end == null ? '' : '${end.day}/${end.month}/${end.year}',
         status: entry['customer_limit_reached'] == true
             ? WalletVoucherStatus.customerLimitReached
             : end != null && end.isBefore(DateTime.now())

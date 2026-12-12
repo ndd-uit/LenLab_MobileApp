@@ -375,9 +375,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 color: Color(0xCC080808),
                               ),
                             ),
-                            if (p.oldPrice != null)
+                            if ((apiMode ? selectedApiVariant?.oldPrice : p.oldPrice) case final oldPrice?)
                               Text(
-                                money(p.oldPrice!).replaceAll('đ', '₫'),
+                                money(oldPrice).replaceAll('đ', '₫'),
                                 style: const TextStyle(
                                   fontSize: 14,
                                   color: detailText,

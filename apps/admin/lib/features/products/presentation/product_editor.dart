@@ -72,7 +72,12 @@ class _ProductEditorState extends State<_ProductEditor> {
   late final name = TextEditingController(text: widget.product?.name);
   late final variant = TextEditingController(text: widget.product?.variant);
   late final price = TextEditingController(
-    text: widget.product?.price.toString(),
+    text: (widget.product?.oldPrice ?? widget.product?.price)?.toString(),
+  );
+  late final salePrice = TextEditingController(
+    text: widget.product?.oldPrice == null
+        ? ''
+        : widget.product?.price.toString(),
   );
   late final stock = TextEditingController(
     text: widget.product?.stock.toString(),
@@ -108,6 +113,7 @@ class _ProductEditorState extends State<_ProductEditor> {
       name,
       variant,
       price,
+      salePrice,
       stock,
       cover,
       description,
@@ -153,14 +159,18 @@ class _ProductEditorState extends State<_ProductEditor> {
       decoration: ProductEditorUi.input(label),
       keyboardType: number ? TextInputType.number : TextInputType.text,
       validator: (v) {
-        if (optional) return null;
+        if (optional && (v == null || v.trim().isEmpty)) return null;
         if (v == null || v.trim().isEmpty) return 'Trường bắt buộc';
         if (number &&
             (!RegExp(r'^\d+$').hasMatch(v) ||
                 int.tryParse(v) == null ||
-                (key == 'price' && int.parse(v) <= 0))) {
+                ((key == 'price' || key == 'salePrice') &&
+                    int.parse(v) <= 0))) {
           return 'Nhập số nguyên ${key == 'price' ? 'dương' : 'không âm'}';
         }
+        if (key == 'salePrice' &&
+            int.parse(v) >= (int.tryParse(price.text) ?? 0))
+          return 'Giá khuyến mãi phải nhỏ hơn giá gốc';
         return null;
       },
     ),
@@ -187,7 +197,12 @@ class _ProductEditorState extends State<_ProductEditor> {
           sku: sku.text.trim(),
           name: name.text.trim(),
           variant: variant.text.trim(),
-          price: int.parse(price.text),
+          price: int.parse(
+            salePrice.text.trim().isEmpty ? price.text : salePrice.text,
+          ),
+          oldPrice: salePrice.text.trim().isEmpty
+              ? null
+              : int.parse(price.text),
           stock: count,
           category: selected,
           visible: visible,
@@ -352,9 +367,17 @@ class _ProductEditorState extends State<_ProductEditor> {
                               if (!hasClassifications)
                                 field(
                                   'price',
-                                  'Giá bán ban đầu (VND) *',
+                                  'Giá gốc (VND) *',
                                   price,
                                   number: true,
+                                ),
+                              if (!hasClassifications)
+                                field(
+                                  'salePrice',
+                                  'Giá khuyến mãi (VND, không bắt buộc)',
+                                  salePrice,
+                                  number: true,
+                                  optional: true,
                                 ),
                               if (!hasClassifications)
                                 field(

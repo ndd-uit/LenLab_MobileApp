@@ -47,6 +47,7 @@ class AdminProduct {
     this.coverChanged = false,
     this.canChangeVisibility = true,
     this.maximumPrice,
+    this.oldPrice,
     this.variantCount = 1,
     this.variantSkus = const [],
     this.description = '',
@@ -55,7 +56,7 @@ class AdminProduct {
   final String sku, name, variant;
   final String description, detail;
   final int price, stock;
-  final int? maximumPrice;
+  final int? maximumPrice, oldPrice;
   final int variantCount;
   final List<String> variantSkus;
   final ProductCategory category;

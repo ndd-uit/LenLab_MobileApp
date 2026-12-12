@@ -102,6 +102,7 @@ class HomeCategories extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: P2.cream,
+                            border: Border.all(color: P2.brown.withValues(alpha: .55), width: 1.5),
                             borderRadius: BorderRadius.circular(24),
                             boxShadow: const [
                               BoxShadow(

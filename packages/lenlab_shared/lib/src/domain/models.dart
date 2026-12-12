@@ -13,12 +13,14 @@ class ProductVariant {
     required this.price,
     required this.stock,
     this.sku = '',
+    this.oldPrice,
     this.color,
     this.size,
   });
   final String name, sku;
   final String? color, size;
   final int price, stock;
+  final int? oldPrice;
 }
 
 class Product {

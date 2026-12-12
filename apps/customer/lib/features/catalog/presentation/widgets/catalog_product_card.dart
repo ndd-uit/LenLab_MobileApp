@@ -133,7 +133,7 @@ class CatalogProductCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        if (!featured && (product.oldPrice != null || reserveOldPrice))
+        if ((product.oldPrice != null && product.oldPrice! > product.price) || reserveOldPrice)
           Text(
             product.oldPrice == null ? ' ' : money(product.oldPrice!),
             style: const TextStyle(

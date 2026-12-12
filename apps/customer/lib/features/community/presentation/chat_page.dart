@@ -7,6 +7,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import '../../../app/customer_scope.dart';
 import '../../../shared/data/customer_api.dart';
 import 'chat_product_cards.dart';
+import '../data/support_notifications.dart';
 
 enum _ChatFailure { history, older, send }
 
@@ -139,6 +140,17 @@ class _ChatPageState extends State<ChatPage> {
           }
         });
         if (follow) showLatest(animate: !first);
+        if (widget.support &&
+            ModalRoute.of(context)?.isCurrent == true &&
+            (WidgetsBinding.instance.lifecycleState == null ||
+                WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed)) {
+          unawaited(
+            SupportNotificationScope.maybeOf(context)
+                    ?.read(rows)
+                    .catchError((Object _) {}) ??
+                Future<void>.value(),
+          );
+        }
       }
     } catch (e) {
       if (current() && (!silent || error == null)) {

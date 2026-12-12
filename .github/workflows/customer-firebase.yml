@@ -1,0 +1,117 @@
+name: Customer APK - Firebase testers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/customer/**'
+      - 'packages/lenlab_shared/**'
+      - '.github/workflows/customer-firebase.yml'
+      - '.github/scripts/prepare-android-signing.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-firebase-main
+  cancel-in-progress: false
+
+jobs:
+  distribute:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FIREBASE_PROJECT_ID: lenlab-chatbot
+      FIREBASE_APP_ID: '1:483353839487:android:e3df8db15a42008888bc4a'
+      FIREBASE_GROUPS: lenlab-testers
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Restore the existing internal APK signing key
+        env:
+          ANDROID_TEST_KEYSTORE_B64: ${{ secrets.ANDROID_TEST_KEYSTORE_B64 }}
+        run: node .github/scripts/prepare-android-signing.mjs
+
+      - name: Install dependencies
+        working-directory: apps/customer
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze Customer
+        working-directory: apps/customer
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test Customer
+        working-directory: apps/customer
+        run: flutter test --reporter expanded
+
+      - name: Build release APK
+        working-directory: apps/customer
+        env:
+          BUILD_SEQUENCE: ${{ github.run_number }}
+        run: |
+          flutter build apk --release --no-pub \
+            --dart-define-from-file=config/android-test.json \
+            --build-number="$((1000 + BUILD_SEQUENCE))"
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/LENLAB-test.apk
+
+      - name: Keep the APK as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LENLAB-APK-${{ github.run_number }}
+          path: apps/customer/build/app/outputs/flutter-apk/LENLAB-test.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@15.22.4
+
+      - name: Authenticate to Firebase with GitHub OIDC
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: lenlab-chatbot
+          workload_identity_provider: projects/483353839487/locations/global/workloadIdentityPools/lenlab-github/providers/github
+          service_account: lenlab-app-distribution@lenlab-chatbot.iam.gserviceaccount.com
+
+      - name: Distribute to LENLAB testers
+        env:
+          BUILD_SEQUENCE: ${{ github.run_number }}
+          REVISION: ${{ github.sha }}
+        run: |
+          printf 'LENLAB internal test build %s\nCommit: %.12s\n' "$BUILD_SEQUENCE" "$REVISION" > "$RUNNER_TEMP/release-notes.txt"
+          firebase appdistribution:distribute apps/customer/build/app/outputs/flutter-apk/LENLAB-test.apk \
+            --project "$FIREBASE_PROJECT_ID" \
+            --app "$FIREBASE_APP_ID" \
+            --groups "$FIREBASE_GROUPS" \
+            --release-notes-file "$RUNNER_TEMP/release-notes.txt" \
+            --non-interactive --json
+
+      - name: Remove the local signing key
+        if: always()
+        run: rm -f "$HOME/.android/debug.keystore"

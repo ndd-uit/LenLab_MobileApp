@@ -44,7 +44,7 @@ export class ProductsService {
       let qb = this.supabase.client
         .from('products')
         .select(
-          '*, categories(id, name, slug, icon), product_variants(id, name, sku, price, stock), product_images(id, url, is_primary, sort_order)',
+          '*, categories(id, name, slug, icon), product_variants(id, name, sku, price, old_price, stock), product_images(id, url, is_primary, sort_order)',
           { count: 'exact' },
         )
         .eq('status', 'active')

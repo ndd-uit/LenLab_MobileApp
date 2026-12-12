@@ -1,5 +1,47 @@
 # LENLAB Customer
 
+## Android APK cài thử (API thật)
+
+Chạy từ `apps/customer` trong Git Bash:
+
+```bash
+flutter build apk --release --dart-define-from-file=config/android-test.json
+```
+
+APK: `build/app/outputs/flutter-apk/app-release.apk`. Cấu hình công khai trong `config/android-test.json` trỏ tới API Render và Google Web Client ID; không chứa khóa backend. Entrypoint là `lib/main.dart`, không phải bản voucher demo.
+
+Bản cài thử có tên LENLAB, icon thương hiệu, package `vn.lenlab.lenlab_customer`, version `1.0.0+4`, quyền Internet trong manifest chính. Release hiện dùng chứng chỉ debug của máy build, chỉ để cài thử; chưa cấu hình khóa phát hành lên store.
+
+Web Client ID đã đối chiếu trong Google Cloud: `483353839487-qlunc29uah801labr0kf2l9f34qjsh9s.apps.googleusercontent.com`. ID bắt đầu `483353839487-u3tnh750` thuộc loại Android, trước đây bị dùng nhầm làm Web Client ID và gây lỗi native `[28444] Developer console is not set up correctly`. `config/android-test.json` và giá trị mặc định trong `api_customer_auth_source.dart` đã sửa. Render phải đặt `GOOGLE_WEB_CLIENT_ID` đúng giá trị Web phía trên rồi redeploy. Không đưa Client Secret vào APK.
+
+Google Android OAuth phải đăng ký package trên cùng project với Web Client ID và đúng SHA-1 chứng chỉ APK. APK hiện tại đã kiểm tra SHA-1 `BF:C1:62:22:E8:B0:90:1A:58:2E:6C:9A:35:83:0F:74:E4:C2:08:00`. Chủ dự án xác nhận Android client và danh sách Test users đã cấu hình. Đăng ký mới, đăng xuất và đăng nhập lại bằng email/mật khẩu đã thử thành công trên APK ở Pixel 4 với backend Render. Sau khi sửa Web Client ID và chủ dự án cập nhật Render, đăng nhập Google trên Pixel 4 đã thành công và tải được hồ sơ từ backend. Chưa kiểm thử lại Google trên điện thoại thật. Khi đổi máy/khóa ký, kiểm tra SHA-1 lại bằng `android/gradlew signingReport`.
+
+Sau khi cài cần thử trên điện thoại thật: mở sản phẩm/ảnh, đăng nhập và mở lại app, chọn/upload avatar và ảnh đánh giá, COD, lưu QR qua hộp chọn tệp Android, mở app ngân hàng rồi quay lại LENLAB, chatbot và card sản phẩm. Không dùng nút mở ngân hàng hoặc tải QR để xác nhận thanh toán; trạng thái lấy từ backend.
+
+## Đợt sửa lỗi nhóm test 12/12/2026
+
+- Checkout API gộp thành Tổng quan đơn hàng, chọn địa chỉ từ sổ địa chỉ và phương thức COD/chuyển khoản ngay trên màn hình. Mỗi lượt checkout tải lại địa chỉ mặc định; ghi chú chỉ xóa sau khi backend tạo đơn thành công.
+- Ví voucher chỉ hiện một nhãn HSD; giỏ và ví hiển thị số tiền sau giảm. Admin nhập giá gốc và giá khuyến mãi; Customer hiển thị giá gốc gạch ngang theo đúng phân loại.
+- Có lưu ảnh QR trên Android và mở một số app ngân hàng hỗ trợ VietQR. Web mở ảnh QR ở thẻ mới để lưu bằng trình duyệt vì VietQR không cho phép fetch chéo origin. Badge Trung tâm hỗ trợ đếm phản hồi nhân viên chưa đọc, giới hạn hiển thị `99+`; avatar đồng bộ về menu sau khi tải/lưu hồ sơ.
+- Banner có dấu chấm chỉ vị trí; ảnh thiết kế do chủ dự án thay qua Admin.
+- Hai migration `20261212033307_customer_support_notifications.sql` và `20261212033402_variant_promotion_prices.sql` đã áp dụng lên Supabase dự án LENLAB. Cần triển khai backend mới để có API thông báo hỗ trợ và ghi giá khuyến mãi.
+
+License mà `flutter doctor` còn báo thiếu là microXR emulator, không dùng cho APK điện thoại này; không cần nhận license đó để chạy bản cài thử.
+
+## Phân phối bản test bằng Firebase và GitHub
+
+Workflow [Customer APK - Firebase testers](../../.github/workflows/customer-firebase.yml) chạy khi push lên `main` có thay đổi Customer, Shared hoặc workflow. Có thể chạy lại trong GitHub → Actions → Run workflow. Workflow dùng Flutter 3.47.5, chạy analyzer/tests trước khi build APK release, rồi phân phối tới nhóm `lenlab-testers` trong Firebase project `lenlab-chatbot`.
+
+Firebase Android App ID: `1:483353839487:android:e3df8db15a42008888bc4a`, package `vn.lenlab.lenlab_customer`. Không cần thêm Firebase SDK hoặc thay cơ chế đăng nhập/backend để phân phối APK. Tester mở [App Distribution](https://appdistribution.firebase.google.com/), đăng nhập bằng email được mời và cài App Tester trên Android. Bản mới được thông báo; tester vẫn bấm cập nhật/cài đặt.
+
+Chứng chỉ ký được giữ từ APK cài thử hiện tại. Secret repository `ANDROID_TEST_KEYSTORE_B64` chứa keystore mã hóa base64, chỉ được giải mã tạm trên runner và xóa cuối job. Trước khi build, script kiểm tra SHA-256 chứng chỉ; thiếu/sai khóa sẽ dừng thay vì tạo APK không cập nhật được. Đây là khóa debug dành cho nhóm test; khi phát hành store cần kế hoạch khóa ký riêng.
+
+Xác thực Firebase dùng Workload Identity Federation qua service account `lenlab-app-distribution@lenlab-chatbot.iam.gserviceaccount.com`, chỉ có quyền Firebase App Distribution. Provider giới hạn repository ID, owner ID, nhánh `main` và đúng đường dẫn workflow. Không có JSON private key Google hoặc token cá nhân trong repository.
+
+Version code CI là `1000 + github.run_number`, lớn hơn bản test 4 và tăng theo mỗi lượt chạy. Nếu build local để cài đè bản CI, phải truyền `--build-number` lớn hơn bản đã cài. APK cũng được giữ trong GitHub Actions Artifacts 14 ngày. Dữ liệu nhóm tester được quản lý trong Firebase, không lưu email trong mã nguồn.
+
+## Ghi chú phát triển và lịch sử
+
 Flutter/Dart cho Customer. Điểm khởi chạy `lib/main.dart` dùng backend. Truyền `--dart-define=LENLAB_API_URL=http://127.0.0.1:3000/api` khi chạy Web local và chỉnh URL theo địa chỉ backend trên thiết bị. Các ghi chú fixture bên dưới áp dụng cho `lib/main_voucher_demo.dart` hoặc các test dùng Store mock.
 
 Trong chế độ API, đơn chuyển khoản đang chờ thanh toán có thể mở lại mã QR tại **Đơn hàng → Chi tiết → Mở mã QR**. **Kiểm tra thanh toán** tải lại chi tiết từ backend. Nếu backend đã xác nhận tiền, chi tiết hiển thị trạng thái mới và ẩn nút mở QR. Đóng hộp QR cũng tải lại chi tiết; thao tác này không xác nhận đã chuyển tiền.

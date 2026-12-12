@@ -29,6 +29,25 @@ class CartSummary extends StatelessWidget {
             ? 'Chưa xác định'
             : '${discount > 0 ? '-' : ''}${money(discount)}',
       ),
+      const SizedBox(height: 12),
+      _row(
+        useQuote && quote?.grandTotalVnd != null
+            ? 'Tổng thanh toán'
+            : 'Tiền hàng sau giảm',
+        useQuote
+            ? (quote?.grandTotalVnd == null
+                  ? 'Chưa xác định'
+                  : money(quote!.grandTotalVnd!))
+            : money(subtotal - discount),
+      ),
+      if (!useQuote)
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text(
+            'Phí vận chuyển được tính ở bước thanh toán.',
+            style: TextStyle(fontSize: 12, color: P2.brown),
+          ),
+        ),
       if (useQuote && quote?.grandTotalVnd == null) ...[
         const SizedBox(height: 8),
         Text(

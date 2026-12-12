@@ -61,10 +61,10 @@ class CartCheckoutButton extends StatelessWidget {
                         }
                         go(
                           context,
-                          store.signedIn ? '/checkout' : '/login',
+                          store.signedIn ? (store.repository is MockLenlabRepository ? '/checkout' : '/order-review') : '/login',
                           store.signedIn
                               ? null
-                              : AuthReturnIntent.forRoute(store, '/checkout'),
+                              : AuthReturnIntent.forRoute(store, store.repository is MockLenlabRepository ? '/checkout' : '/order-review'),
                         );
                       },
                 style: ElevatedButton.styleFrom(

@@ -96,6 +96,7 @@ export const catalogResources: Record<string, Resource> = {
       name: text('Tên biến thể', true),
       sku: text('SKU'),
       price: number('Giá biến thể', true),
+      old_price: number('Giá gốc'),
       stock: number('Tồn kho', true),
       color: text('Màu sắc'),
       size: text('Kích thước'),
@@ -412,7 +413,7 @@ export class AdminCatalogService {
   async productVariants(productId: string) {
     const { data, error } = await this.db.client
       .from('product_variants')
-      .select('id, name, sku, price, stock, color, size')
+      .select('id, name, sku, price, old_price, stock, color, size')
       .eq('product_id', productId)
       .order('name')
       .order('id');

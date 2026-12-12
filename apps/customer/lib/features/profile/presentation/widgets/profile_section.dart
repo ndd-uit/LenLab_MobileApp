@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../community/data/support_notifications.dart';
+
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 class ProfileEntry {
@@ -62,10 +65,14 @@ class ProfileSection extends StatelessWidget {
                           color: Color.lerp(entries[i].color, Colors.white, .9),
                         ),
                         child: ExcludeSemantics(
-                          child: Icon(
-                            entries[i].icon,
-                            size: 22,
-                            color: entries[i].color,
+                          child: SupportUnreadBadge(
+                            enabled:
+                                entries[i].icon == Icons.headset_mic_outlined,
+                            child: Icon(
+                              entries[i].icon,
+                              size: 22,
+                              color: entries[i].color,
+                            ),
                           ),
                         ),
                       ),

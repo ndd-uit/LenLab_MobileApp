@@ -207,31 +207,73 @@ class _BannerPagerState extends State<_BannerPager> {
   }
 
   @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: HomeHero.aspectRatio,
-    child: NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.depth == 0) {
-          if (notification is ScrollStartNotification) nextSlide?.cancel();
-          if (notification is ScrollEndNotification) finishScroll();
-        }
-        return false;
-      },
-      child: PageView.builder(
-        controller: controller,
-        scrollBehavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {
-            ...ScrollConfiguration.of(context).dragDevices,
-            PointerDeviceKind.mouse,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      AspectRatio(
+        aspectRatio: HomeHero.aspectRatio,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification.depth == 0) {
+              if (notification is ScrollStartNotification) nextSlide?.cancel();
+              if (notification is ScrollEndNotification) finishScroll();
+            }
+            return false;
           },
+          child: PageView.builder(
+            controller: controller,
+            scrollBehavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: {
+                ...ScrollConfiguration.of(context).dragDevices,
+                PointerDeviceKind.mouse,
+              },
+            ),
+            itemCount: widget.count + 2,
+            onPageChanged: (value) {
+              setState(() => pageIndex = value);
+              preloadNext();
+            },
+            itemBuilder: (_, i) => widget.hero((i - 1) % widget.count),
+          ),
         ),
-        itemCount: widget.count + 2,
-        onPageChanged: (value) {
-          pageIndex = value;
-          preloadNext();
-        },
-        itemBuilder: (_, i) => widget.hero((i - 1) % widget.count),
       ),
-    ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var index = 0; index < widget.count; index++)
+            Semantics(
+              label:
+                  'Banner ' +
+                  (index + 1).toString() +
+                  ' trên ' +
+                  widget.count.toString(),
+              selected: (pageIndex - 1) % widget.count == index,
+              child: IconButton(
+                tooltip: 'Xem banner ' + (index + 1).toString(),
+                onPressed: () {
+                  controller.animateToPage(
+                    index + 1,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                  );
+                  scheduleNextSlide();
+                },
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                padding: const EdgeInsets.all(8),
+                icon: Container(
+                  width: (pageIndex - 1) % widget.count == index ? 20 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: (pageIndex - 1) % widget.count == index
+                        ? P2.brown
+                        : P2.brown.withValues(alpha: .25),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ],
   );
 }

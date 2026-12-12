@@ -46,6 +46,8 @@ void main() {
             matching: find.byType(Scrollable),
           ),
         );
+        await tester.ensureVisible(find.text('Dùng ngay').first);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Dùng ngay').first);
         await tester.pumpAndSettle();
         expect(store.voucherCandidate?.campaignId, 'p2-len20');

@@ -15,18 +15,38 @@ import 'widgets/address_book_card.dart';
 import 'address_editor_page.dart';
 
 class AddressBookPage extends StatelessWidget {
-  const AddressBookPage({super.key, this.source, this.actions});
+  const AddressBookPage({
+    super.key,
+    this.source,
+    this.actions,
+    this.selecting = false,
+    this.selectedId,
+  });
+  final bool selecting;
+  final String? selectedId;
   final AddressBookSource? source;
   final AddressBookActions? actions;
   @override
   Widget build(BuildContext context) => CustomerSessionGate(
     route: '/addresses',
-    builder: (_) => _AddressBookPageContent(source: source, actions: actions),
+    builder: (_) => _AddressBookPageContent(
+      source: source,
+      actions: actions,
+      selecting: selecting,
+      selectedId: selectedId,
+    ),
   );
 }
 
 class _AddressBookPageContent extends StatefulWidget {
-  const _AddressBookPageContent({this.source, this.actions});
+  const _AddressBookPageContent({
+    this.source,
+    this.actions,
+    this.selecting = false,
+    this.selectedId,
+  });
+  final bool selecting;
+  final String? selectedId;
   final AddressBookSource? source;
   final AddressBookActions? actions;
   @override
@@ -182,7 +202,9 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
               padding: EdgeInsets.symmetric(horizontal: 14),
               child: HeaderBackButton(),
             ),
-            title: const Text('Sổ địa chỉ'),
+            title: Text(
+              widget.selecting ? 'Chọn địa chỉ nhận hàng' : 'Sổ địa chỉ',
+            ),
             actions: const [SizedBox(width: 72)],
           ),
           body: CustomerRefresh(
@@ -260,17 +282,45 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
                                 itemCount: addresses.length,
                                 separatorBuilder: (_, _) =>
                                     const SizedBox(height: 16),
-                                itemBuilder: (_, index) => AddressBookCard(
-                                  address: addresses[index],
-                                  onEdit: () => edit(addresses[index]),
-                                  onDelete: locked
-                                      ? null
-                                      : () => remove(addresses[index]),
-                                  onSetDefault:
-                                      locked || addresses[index].isDefault
-                                      ? null
-                                      : () => setDefault(addresses[index]),
-                                  alternateDeleteIcon: index.isEven,
+                                itemBuilder: (_, index) => Column(
+                                  children: [
+                                    if (widget.selecting)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          icon: Icon(
+                                            addresses[index].id ==
+                                                    widget.selectedId
+                                                ? Icons.check_circle
+                                                : Icons.radio_button_unchecked,
+                                          ),
+                                          label: Text(
+                                            addresses[index].id ==
+                                                    widget.selectedId
+                                                ? 'Đang chọn'
+                                                : 'Giao đến địa chỉ này',
+                                          ),
+                                          onPressed: locked
+                                              ? null
+                                              : () => Navigator.pop(
+                                                  context,
+                                                  addresses[index],
+                                                ),
+                                        ),
+                                      ),
+                                    AddressBookCard(
+                                      address: addresses[index],
+                                      onEdit: () => edit(addresses[index]),
+                                      onDelete: locked
+                                          ? null
+                                          : () => remove(addresses[index]),
+                                      onSetDefault:
+                                          locked || addresses[index].isDefault
+                                          ? null
+                                          : () => setDefault(addresses[index]),
+                                      alternateDeleteIcon: index.isEven,
+                                    ),
+                                  ],
                                 ),
                               );
                             },

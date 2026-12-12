@@ -73,7 +73,7 @@ void main() {
       },
     );
   }
-  testWidgets('ready quote keeps item amounts without a Cart total row', (
+  testWidgets('ready quote shows item amounts and the payable Cart total', (
     t,
   ) async {
     final store = LenlabStore();
@@ -106,7 +106,8 @@ void main() {
     expect(find.byKey(const ValueKey('cart-quote-status')), findsNothing);
     expect(find.text('—'), findsNothing);
     expect(find.text('Tạm tính'), findsNothing);
-    expect(find.text(money(0)), findsNWidgets(2));
+    expect(find.text(money(0)), findsNWidgets(3));
+    expect(find.text('Tổng thanh toán'), findsOneWidget);
     expect(quote.grandTotalVnd, 0);
   });
   testWidgets('legacy subtotal and discount remain unchanged', (t) async {
@@ -117,7 +118,8 @@ void main() {
     );
     expect(find.text('Tạm tính'), findsNothing);
     expect(find.text(money(1900000)), findsOneWidget);
-    expect(find.text(money(1850000)), findsNothing);
+    expect(find.text(money(1850000)), findsOneWidget);
+    expect(find.text('Tiền hàng sau giảm'), findsOneWidget);
     expect(find.text('-${money(50000)}'), findsOneWidget);
     expect(find.byKey(const ValueKey('cart-quote-status')), findsNothing);
   });

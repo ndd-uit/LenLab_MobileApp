@@ -10,14 +10,21 @@ class CheckoutHeader extends StatelessWidget implements PreferredSizeWidget {
     this.activeStep = 0,
     this.overlayProgress = false,
     this.overlayHeight = 87,
+    this.showProgress = true,
   });
   final String title;
   final int activeStep;
   final bool overlayProgress;
   final double overlayHeight;
+  final bool showProgress;
   @override
-  Size get preferredSize =>
-      Size.fromHeight(overlayProgress ? overlayHeight : 86);
+  Size get preferredSize => Size.fromHeight(
+    overlayProgress
+        ? overlayHeight
+        : showProgress
+        ? 86
+        : 64,
+  );
   @override
   Widget build(BuildContext context) => Material(
     color: P2.rose,
@@ -106,24 +113,27 @@ class CheckoutHeader extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: Row(
-                    children: [
-                      for (int i = 0; i < 3; i++)
-                        Expanded(
-                          child: Container(
-                            margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: i == activeStep ? P2.brown : Colors.white,
-                              borderRadius: BorderRadius.circular(99),
+                if (showProgress)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                    child: Row(
+                      children: [
+                        for (int i = 0; i < 3; i++)
+                          Expanded(
+                            child: Container(
+                              margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: i == activeStep
+                                    ? P2.brown
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
     ),

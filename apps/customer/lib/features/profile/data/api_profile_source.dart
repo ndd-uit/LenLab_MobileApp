@@ -41,6 +41,14 @@ class ApiProfileSource implements ProfileEditorSource {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is! Map<String, dynamic>)
         throw const RepositoryException('Dữ liệu hồ sơ không hợp lệ.');
+      final profile = store.profile;
+      profile.name = data['name'] as String? ?? profile.name;
+      profile.email = data['email'] as String? ?? profile.email;
+      profile.phone = data['phone'] as String? ?? '';
+      profile.avatar = data['avatar'] as String?;
+      // The uploaded URL is authoritative across profile and navigation.
+      profile.avatarBytes = null;
+      store.changed();
       return data;
     } on TimeoutException {
       throw const RepositoryException('Kết nối quá thời gian.');

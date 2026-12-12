@@ -1,5 +1,12 @@
 allprojects {
     repositories {
+        // Optional local cache containing checksum-verified official Flutter artifacts.
+        System.getenv("LENLAB_FLUTTER_MAVEN_CACHE")?.let { cache ->
+            maven {
+                url = uri(cache)
+                content { includeGroup("io.flutter") }
+            }
+        }
         google()
         mavenCentral()
     }

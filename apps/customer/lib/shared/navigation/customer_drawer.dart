@@ -8,9 +8,35 @@ import '../../app/navigation.dart';
 import 'widgets/drawer_identity.dart';
 import 'widgets/drawer_footer.dart';
 import 'widgets/drawer_entry.dart';
+import '../../features/community/data/support_notifications.dart';
+import '../../features/profile/data/api_profile_source.dart';
 
-class CustomerDrawer extends StatelessWidget {
+class CustomerDrawer extends StatefulWidget {
   const CustomerDrawer({super.key});
+  @override
+  State<CustomerDrawer> createState() => _CustomerDrawerState();
+}
+
+class _CustomerDrawerState extends State<CustomerDrawer> {
+  CustomerSessionStamp? loadedSession;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = CustomerScope.of(context);
+    if (store.signedIn &&
+        store.repository is! MockLenlabRepository &&
+        (loadedSession == null || !store.isCurrentSession(loadedSession!))) {
+      loadedSession = store.captureSession();
+      ApiProfileSource(store)
+          .summary()
+          .catchError(
+            (Object _) =>
+                throw const RepositoryException('Không thể tải hồ sơ.'),
+          )
+          .ignore();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
@@ -30,16 +56,16 @@ class CustomerDrawer extends StatelessWidget {
         for (final (label, route, icon) in const [
           ('Trang chủ', '/', Icons.home_outlined),
           ('Sản phẩm', '/products', Icons.checkroom_outlined),
-          ('Về chúng tôi', '/about', Icons.eco_outlined),
           ('Câu hỏi thường gặp', '/faq', Icons.help_outline),
           ('Đơn hàng của tôi', '/orders', Icons.receipt_long_outlined),
           ('Ví voucher', '/vouchers', Icons.confirmation_number_outlined),
           ('Trợ lý LENLAB', '/chat', Icons.chat_bubble_outline),
           ('Trung tâm hỗ trợ', '/live-support', Icons.headset_mic_outlined),
+          ('Về chúng tôi', '/about', Icons.eco_outlined),
         ])
           DrawerEntry(
             label: label,
-            icon: Icon(icon, size: 22, color: P2.brown),
+            icon: route == '/live-support' ? SupportUnreadBadge(child: Icon(icon, size: 22, color: P2.brown)) : Icon(icon, size: 22, color: P2.brown),
             onTap: () => open(route),
           )
       else

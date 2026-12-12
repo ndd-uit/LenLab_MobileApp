@@ -104,6 +104,7 @@ class ApiLenlabRepository implements LenlabRepository {
               (v) => ProductVariant(
                 name: v['name'] as String,
                 price: (v['price'] as num).round(),
+                oldPrice: (v['old_price'] as num?)?.round(),
                 stock: (v['stock'] as num).toInt(),
                 sku: v['sku'] as String? ?? '',
                 color: v['color'] as String?,
@@ -124,7 +125,24 @@ class ApiLenlabRepository implements LenlabRepository {
         stock: stock,
         sku: standard.isEmpty ? '' : (standard.first['sku'] as String? ?? ''),
         detail: data['detail'] as String? ?? '',
-        oldPrice: (data['old_price'] as num?)?.round(),
+        oldPrice:
+            variants
+                .where(
+                  (v) =>
+                      (v['stock'] as num) > 0 &&
+                      (v['price'] as num).round() ==
+                          (availablePrices.firstOrNull ??
+                              allPrices.firstOrNull),
+                )
+                .map((v) => (v['old_price'] as num?)?.round())
+                .firstOrNull ??
+            (variants.length == 1 &&
+                    (data['old_price'] as num? ?? 0) >
+                        (availablePrices.firstOrNull ??
+                            allPrices.firstOrNull ??
+                            0)
+                ? (data['old_price'] as num).round()
+                : null),
         rating: (data['avg_rating'] as num?)?.toDouble() ?? 0,
         published: data['status'] == 'active',
         description: data['description'] as String? ?? '',

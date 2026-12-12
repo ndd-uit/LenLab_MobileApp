@@ -8,6 +8,12 @@ import 'package:lenlab_customer/app/navigation.dart';
 import '../data/api_checkout.dart';
 import '../../orders/data/api_order_source.dart';
 import '../../cart/data/api_cart.dart';
+import '../../address_book/data/api_address_source.dart';
+import '../../address_book/presentation/address_book_page.dart';
+import 'widgets/order_review_address.dart';
+import 'widgets/order_review_products.dart';
+import 'widgets/order_review_notes.dart';
+import 'widgets/order_review_section.dart';
 
 import 'widgets/checkout_header.dart';
 import 'widgets/checkout_quote_builder.dart';
@@ -18,21 +24,40 @@ import 'widgets/payment_method_notice.dart';
 import 'widgets/payment_method_option.dart';
 
 class PaymentMethodPage extends StatelessWidget {
-  const PaymentMethodPage({super.key, this.source, this.codSource});
+  const PaymentMethodPage({
+    super.key,
+    this.source,
+    this.codSource,
+    this.addressSource,
+    this.overview = false,
+  });
+  final bool overview;
   final OrderReviewSource? source;
   final CodOrderSource? codSource;
+  final CheckoutAddressSource? addressSource;
   @override
   Widget build(BuildContext context) => CustomerSessionGate(
-    route: '/payment-method',
-    builder: (_) =>
-        _PaymentMethodPageContent(source: source, codSource: codSource),
+    route: overview ? '/order-review' : '/payment-method',
+    builder: (_) => _PaymentMethodPageContent(
+      source: source,
+      codSource: codSource,
+      addressSource: addressSource,
+      overview: overview,
+    ),
   );
 }
 
 class _PaymentMethodPageContent extends StatefulWidget {
-  const _PaymentMethodPageContent({this.source, this.codSource});
+  const _PaymentMethodPageContent({
+    this.source,
+    this.codSource,
+    this.addressSource,
+    this.overview = false,
+  });
+  final bool overview;
   final OrderReviewSource? source;
   final CodOrderSource? codSource;
+  final CheckoutAddressSource? addressSource;
   @override
   State<_PaymentMethodPageContent> createState() => _PaymentMethodPageState();
 }
@@ -47,6 +72,106 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   bool vnpay = false;
   String? apiRequestId;
   String? apiRequestMethod;
+  final note = TextEditingController();
+  bool initialized = false, loadingAddress = false;
+  String? addressError;
+
+  @override
+  void dispose() {
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadDefaultAddress(LenlabStore store) async {
+    final actor = store.captureSession();
+    loadingAddress = true;
+    // A new checkout must re-read the saved default, never submit an old draft
+    // while the address request is still in flight.
+    store.deliveryAddress = null;
+    try {
+      final addresses = widget.addressSource == null
+          ? await ApiAddressSource(store).load()
+          : (await widget.addressSource!.load()).saved;
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      store.deliveryAddress =
+          addresses.where((a) => a.isDefault).firstOrNull ??
+          addresses.firstOrNull;
+      setState(() {
+        loadingAddress = false;
+        addressError = null;
+        requestKey = null;
+        if (store.deliveryAddress != null) load();
+      });
+      store.changed();
+    } catch (_) {
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      setState(() {
+        loadingAddress = false;
+        addressError = 'Không thể tải địa chỉ mặc định. Vui lòng thử lại.';
+      });
+    }
+  }
+
+  Future<void> chooseAddress() async {
+    if (submitting || apiRequestId != null) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final selected = await Navigator.push<Address>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddressBookPage(
+          selecting: true,
+          selectedId: store.deliveryAddress?.id,
+        ),
+      ),
+    );
+    if (!mounted || !store.isCurrentSession(actor) || selected == null) return;
+    store.deliveryAddress = selected;
+    setState(() {
+      addressError = null;
+      requestKey = null;
+      load();
+    });
+    store.changed();
+  }
+
+  Widget overviewSections(LenlabStore store) => Column(
+    children: [
+      if (store.deliveryAddress case final address?)
+        OrderReviewAddress(address: address, onEdit: chooseAddress)
+      else
+        OrderReviewSection(
+          child: Column(
+            children: [
+              Text(addressError ?? 'Chọn địa chỉ nhận hàng để tiếp tục.'),
+              if (loadingAddress)
+                const LinearProgressIndicator()
+              else
+                TextButton(
+                  onPressed: chooseAddress,
+                  child: const Text('Chọn địa chỉ'),
+                ),
+              if (addressError != null)
+                TextButton(
+                  onPressed: () {
+                    setState(() => loadingAddress = true);
+                    loadDefaultAddress(store);
+                  },
+                  child: const Text('Thử lại'),
+                ),
+            ],
+          ),
+        ),
+      const SizedBox(height: 16),
+      OrderReviewProducts(lines: store.checkoutLines),
+      const SizedBox(height: 16),
+      OrderReviewNotes(
+        controller: note,
+        onChanged: (value) => store.checkoutNote = value,
+      ),
+      const SizedBox(height: 16),
+    ],
+  );
 
   Future<void> submitApi(
     OrderReviewTotals totals,
@@ -219,6 +344,16 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
     source ??= widget.source ?? MockOrderReviewSource(store.repository);
+    if (!initialized) {
+      initialized = true;
+      note.text = store.checkoutNote;
+      if (widget.overview &&
+          store.checkoutLines.isNotEmpty &&
+          (widget.addressSource != null ||
+              store.repository is! MockLenlabRepository)) {
+        loadDefaultAddress(store);
+      }
+    }
     if (store.hasUnquotedVoucherSelection) {
       request = null;
       requestKey = null;
@@ -323,8 +458,11 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
         ignoring: submitting,
         child: Scaffold(
           appBar: CheckoutHeader(
-            title: 'Phương thức thanh toán',
+            title: widget.overview
+                ? 'Tổng quan đơn hàng'
+                : 'Phương thức thanh toán',
             activeStep: 2,
+            showProgress: !widget.overview,
             overlayProgress: true,
             overlayHeight: MediaQuery.textScalerOf(context).scale(18) > 18
                 ? 87 + MediaQuery.textScalerOf(context).scale(28)
@@ -333,31 +471,38 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
           body: SafeArea(
             top: false,
             child: !ready
-                ? Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: EmptyPanel(
-                        store.checkoutLines.isEmpty
-                            ? store.cart.isEmpty
-                                  ? 'Giỏ hàng đang trống'
-                                  : 'Chưa chọn sản phẩm thanh toán'
-                            : 'Chưa có địa chỉ nhận hàng',
-                        action: P2Button(
-                          store.checkoutLines.isEmpty
-                              ? store.cart.isEmpty
-                                    ? 'Tiếp tục mua sắm'
-                                    : 'Chọn sản phẩm'
-                              : 'Chọn địa chỉ',
-                          onPressed: () => go(
-                            context,
-                            store.checkoutLines.isEmpty
-                                ? (store.cart.isEmpty ? '/products' : '/cart')
-                                : '/checkout',
+                ? widget.overview && store.checkoutLines.isNotEmpty
+                      ? SingleChildScrollView(
+                          padding: const EdgeInsets.all(16),
+                          child: overviewSections(store),
+                        )
+                      : Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(24),
+                            child: EmptyPanel(
+                              store.checkoutLines.isEmpty
+                                  ? store.cart.isEmpty
+                                        ? 'Giỏ hàng đang trống'
+                                        : 'Chưa chọn sản phẩm thanh toán'
+                                  : 'Chưa có địa chỉ nhận hàng',
+                              action: P2Button(
+                                store.checkoutLines.isEmpty
+                                    ? store.cart.isEmpty
+                                          ? 'Tiếp tục mua sắm'
+                                          : 'Chọn sản phẩm'
+                                    : 'Chọn địa chỉ',
+                                onPressed: () => go(
+                                  context,
+                                  store.checkoutLines.isEmpty
+                                      ? (store.cart.isEmpty
+                                            ? '/products'
+                                            : '/cart')
+                                      : '/checkout',
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                  )
+                        )
                 : FutureBuilder<OrderReviewTotals>(
                     future: request,
                     builder: (context, snapshot) {
@@ -390,6 +535,11 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (widget.overview) ...[
+                              overviewSections(store),
+                              OrderReviewPaymentDetails(totals: snapshot.data!),
+                              const SizedBox(height: 20),
+                            ],
                             Text(
                               'CHỌN PHƯƠNG THỨC',
                               style: P2
@@ -487,7 +637,9 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                   future: request,
                   builder: (context, snapshot) => PaymentMethodFooter(
                     busy: submitting,
-                    actionLabel: vnpay
+                    actionLabel: widget.overview
+                        ? 'Thanh toán'
+                        : vnpay
                         ? 'Tạo đơn và hiện mã QR'
                         : 'Đặt hàng COD',
                     total:

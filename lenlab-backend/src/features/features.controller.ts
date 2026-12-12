@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsString, Length, Matches } from 'class-validator';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -29,6 +29,12 @@ export class MediaController {
 @Controller('support')
 export class SupportController {
   constructor(private readonly support: SupportService) {}
+  @Get('unread-count') unread(@CurrentUser('id') id: string) {
+    return this.support.customerUnreadCount(id);
+  }
+  @Patch('read') read(@CurrentUser('id') id: string, @Body('ids') ids: unknown) {
+    return this.support.customerMarkRead(id, ids);
+  }
   @Get() history(@CurrentUser('id') id: string) {
     return this.support.history(id);
   }

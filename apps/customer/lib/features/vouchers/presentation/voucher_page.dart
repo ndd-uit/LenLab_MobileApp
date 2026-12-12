@@ -145,7 +145,7 @@ class _VoucherPageState extends State<_VoucherPageContent> {
         );
         toast(
           context,
-          'Đã chọn mã, dự kiến giảm ${money(result.itemsDiscountVnd)}.',
+          'Đã giảm ${money(result.itemsDiscountVnd)}. Tiền hàng còn ${money(store.checkoutSubtotal - store.checkoutDiscount)} (chưa gồm phí vận chuyển).',
         );
         if (returnToCart) backToCart();
         return;
@@ -391,6 +391,32 @@ class _VoucherPageState extends State<_VoucherPageContent> {
                         ),
                       ),
                     exitAction(CustomerScope.of(context)),
+                    if (CustomerScope.of(context).coupon.isNotEmpty &&
+                        CustomerScope.of(context).checkoutLines.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                CustomerScope.of(context).apiVoucherStale
+                                    ? 'Giỏ hàng đã đổi. Vui lòng áp dụng lại mã để tính tiền.'
+                                    : 'Tiền hàng sau giảm: ${money(CustomerScope.of(context).checkoutSubtotal - CustomerScope.of(context).checkoutDiscount)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: P2.ink,
+                                ),
+                              ),
+                              const Text(
+                                'Chưa gồm phí vận chuyển.',
+                                style: TextStyle(fontSize: 12, color: P2.brown),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
