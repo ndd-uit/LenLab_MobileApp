@@ -3,7 +3,28 @@ export interface ChatTurn {
   text: string;
 }
 
+export const adviceModes = [
+  'gift',
+  'style',
+  'recommend',
+  'compare',
+  'alternative',
+  'detail',
+  'clarify',
+] as const;
+export const questions = [
+  'recipient',
+  'budget',
+  'style',
+  'color',
+  'occasion',
+  'category',
+  'none',
+] as const;
+
 export interface ChatAnswer {
+  mode?: (typeof adviceModes)[number];
+  ask?: (typeof questions)[number];
   reply: string;
   productIds: string[];
 }
@@ -26,7 +47,7 @@ export interface ChatResponse {
 }
 
 export const chatProductFields =
-  'id,name,description,status,type,categories(name),product_variants(name,price,stock),product_images(id,url,is_primary,sort_order)';
+  'id,name,description,status,type,categories(name),product_variants(name,price,stock,color,size),product_images(id,url,is_primary,sort_order)';
 
 export function normalized(value: string): string {
   return value
@@ -93,6 +114,8 @@ export function catalogContext(rows: any[]) {
       maxPriceVnd: Math.max(...prices),
       options: available.slice(0, 8).map((v: any) => ({
         name: String(v.name).slice(0, 255),
+        ...(v.color ? { color: v.color } : {}),
+        ...(v.size ? { size: v.size } : {}),
         priceVnd: Number(v.price),
         stock: Number(v.stock),
       })),
@@ -120,6 +143,8 @@ export function productCard(row: any) {
     category: row.categories?.name ?? '',
     variants: available.map((v: any) => ({
       name: v.name,
+      color: v.color ?? null,
+      size: v.size ?? null,
       price: Number(v.price),
       stock: Number(v.stock),
     })),
@@ -138,6 +163,8 @@ export function parseAnswer(raw: string, allowedIds: string[]): ChatAnswer {
   const allowed = new Set(allowedIds);
   return {
     reply: parsed.reply.trim(),
+    ...(adviceModes.includes(parsed.mode) ? { mode: parsed.mode } : {}),
+    ...(questions.includes(parsed.ask) ? { ask: parsed.ask } : {}),
     productIds: [
       ...new Set<string>(
         parsed.productIds.filter(

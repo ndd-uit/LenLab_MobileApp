@@ -160,7 +160,7 @@ export class ChatRepository {
     const { data, error } = await request
       .order('name')
       .order('id')
-      .limit(8)
+      .limit(query ? 8 : 24)
       .abortSignal(signal);
     if (error)
       throw new ServiceUnavailableException(

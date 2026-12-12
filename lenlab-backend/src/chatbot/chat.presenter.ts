@@ -1,5 +1,51 @@
 import type { ChatAnswer } from './chatbot-context.js';
-import type { ChatProductCard } from './chatbot-context.js';
+import { normalized, type ChatProductCard } from './chatbot-context.js';
+
+const followUp = {
+  recipient: 'Bạn định tặng ai để mình chọn món hợp hơn?',
+  budget: 'Bạn muốn chi tối đa bao nhiêu cho lần mua này?',
+  style: 'Bạn thích kiểu tối giản hay muốn có điểm nhấn nổi bật?',
+  color: 'Bạn có muốn thử thêm tông màu khác không?',
+  occasion: 'Bạn định dùng món này vào dịp nào?',
+  category: 'Bạn muốn xem đồ mặc, phụ kiện hay đồ trang trí?',
+  none: '',
+};
+
+// Choose styling advice by verified product name, never by untrusted model prose.
+function reason(product: ChatProductCard, gift: boolean) {
+  const name = normalized(product.name);
+  if (name.includes('moc khoa') && name.includes('heo hong'))
+    return 'Hình heo hồng hợp với người thích phụ kiện dễ thương, có thể treo lên balô.';
+  if (name.includes('moc khoa'))
+    return gift
+      ? 'Món quà nhỏ dễ dùng hằng ngày, không cần đoán size.'
+      : 'Bạn có thể gắn lên túi để tạo điểm nhấn nhỏ.';
+  if (name.includes('thu bong'))
+    return 'Hợp với người thích những món dễ thương để trang trí góc riêng.';
+  if (name.includes('tui'))
+    return name.includes('hoa')
+      ? 'Họa tiết hoa tạo điểm nhấn cho váy hoặc áo trơn.'
+      : 'Dễ phối với áo trắng và quần jeans, cũng tiện làm quà khi chưa rõ size.';
+  if (name.includes('khan'))
+    return gift
+      ? 'Khăn dễ tặng khi bạn chưa biết size áo của người nhận.'
+      : 'Bạn có thể quàng ngoài áo khoác trơn để tạo lớp màu ở cổ.';
+  if (name.includes('mu '))
+    return name.includes('xanh reu')
+      ? 'Xanh rêu phối hài hòa với nâu đất hoặc kem.'
+      : /\bbe\b/.test(name)
+        ? 'Tông be giúp làm sáng bộ đồ tối màu mà vẫn giữ vẻ tối giản.'
+        : 'Bạn có thể phối với hoodie hoặc áo khoác cho phong cách năng động.';
+  if (name.includes('gang tay'))
+    return 'Hợp cho những hôm đi ngoài trời lạnh, đặc biệt khi đã có khăn và mũ.';
+  if (name.includes('tat len'))
+    return 'Phối cùng giày thấp cổ để lộ một chút viền tất.';
+  if (name.includes('ao len'))
+    return 'Bạn có thể mặc cùng quần jeans hoặc chân váy trơn. Nên kiểm tra size trước khi chọn.';
+  if (name.includes('soi'))
+    return 'Hợp với người thích tự tay đan móc và phối màu.';
+  return '';
+}
 
 const money = (value: number) =>
   new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) +
@@ -28,7 +74,9 @@ export function presentProductAnswer(
         : 'Mình chưa có dữ liệu đã xác minh để trả lời số tiền này. Bạn vui lòng liên hệ Trung tâm hỗ trợ nhé.',
       productIds: [],
     };
-  const lines = products.map((product) => {
+  const advising =
+    answer.mode && answer.mode !== 'detail' && answer.mode !== 'clarify';
+  const lines = products.map((product, index) => {
     const price =
       product.price === product.maxPrice
         ? money(product.price)
@@ -36,10 +84,33 @@ export function presentProductAnswer(
     const variants = product.variants
       .slice(0, 3)
       .map(
-        (variant: { name: string; price: number }) =>
-          String(variant.name) + ': ' + money(variant.price),
+        (variant: ChatProductCard['variants'][number]) =>
+          [variant.name, variant.color, variant.size]
+            .filter(Boolean)
+            .join(' · ') +
+          ': ' +
+          money(variant.price),
       )
       .join('; ');
+    if (advising) {
+      const saving =
+        index &&
+        product.maxPrice !== products[0].price &&
+        product.maxPrice === product.price &&
+        products[0].price === products[0].maxPrice
+          ? (product.price < products[0].price
+              ? ' Bạn tiết kiệm '
+              : ' Giá cao hơn ') +
+            money(Math.abs(products[0].price - product.price)) +
+            ' so với món đầu.'
+          : '';
+      return [
+        product.name + ' — ' + price,
+        reason(product, answer.mode === 'gift') + saving,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
     return (
       product.name +
       ' — ' +
@@ -51,11 +122,33 @@ export function presentProductAnswer(
         : '.')
     );
   });
+  const question =
+    followUp[answer.ask ?? (answer.mode === 'gift' ? 'recipient' : 'none')];
+  const intro =
+    answer.mode === 'alternative'
+      ? 'Mình đổi sang gợi ý này nhé.'
+      : answer.mode === 'compare'
+        ? 'Mình so sánh các mẫu bạn hỏi nhé.'
+        : answer.mode === 'gift'
+          ? lines.length > 1
+            ? 'Mình gợi ý vài món làm quà.'
+            : 'Mình chọn món này để làm quà.'
+          : 'Mình gợi ý bạn xem thử những mẫu sau.';
   const reply = lines.length
-    ? 'Bạn có thể tham khảo:\n\n' +
-      lines.join('\n\n') +
-      '\n\nBấm vào sản phẩm để xem chi tiết và chọn phân loại.'
-    : 'Mình chưa có sản phẩm phù hợp để gợi ý. Bạn thử đổi loại sản phẩm, khoảng giá hoặc liên hệ Trung tâm hỗ trợ nhé.';
+    ? [
+        intro,
+        ...lines,
+        advising
+          ? question
+          : 'Bấm vào sản phẩm để xem chi tiết và chọn phân loại.',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    : answer.mode === 'clarify' && question
+      ? question
+      : 'Mình chưa có sản phẩm phù hợp để gợi ý trong các mẫu vừa kiểm tra. ' +
+        (question ||
+          'Bạn muốn giữ nguyên loại sản phẩm hay xem thêm mẫu khác cùng tầm giá?');
   return {
     reply:
       reply +

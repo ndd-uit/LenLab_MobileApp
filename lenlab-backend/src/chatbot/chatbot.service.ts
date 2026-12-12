@@ -16,6 +16,7 @@ import {
 } from './chatbot-context.js';
 import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
+import { shoppingFallback } from './shopping-fallback.js';
 import { presentProductAnswer } from './chat.presenter.js';
 
 /** Coordinates read-only tools, the provider and owned history. No database queries here. */
@@ -104,8 +105,13 @@ export class ChatbotService {
     receipt?: { requestId: string; ownerId: string },
   ): Promise<ChatResponse> {
     const faq = await this.repository.faq(signal);
+    const gift =
+      /\b(qua tang|lam qua|mua qua|tang cho|tang ban|tang me|tang bo|tang dong nghiep|tang nguoi yeu|tang sinh nhat|qua cho|qua sinh nhat)\b/.test(
+        normalized(message),
+      );
     const buying =
-      /\b(tim|mua|muon|goi y|tu van|chon|ngan sach|duoi|gia|bao nhieu|phan loai|mau|size|san pham nao|xem)\b/.test(
+      gift ||
+      /\b(tim|mua|muon|goi y|tu van|phoi|phu hop|mau khac|so sanh|hop voi|chon|ngan sach|duoi|gia|bao nhieu|phan loai|mau|size|san pham nao|xem)\b/.test(
         normalized(message),
       );
     const match = buying ? undefined : faqMatch(message, faq);
@@ -118,25 +124,113 @@ export class ChatbotService {
         ? await this.repository.recentHistory(userId, signal)
         : [];
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
-      const calls = await this.gemini.plan(message, history, deadline, turn);
+
+      const changing =
+        /\b(mau khac|mon khac|cai khac|khac khong|khac nua|khac di)\b/.test(
+          normalized(message),
+        );
+      const fallback = shoppingFallback(message, history, changing);
+      let local = false;
+      const calls = await this.gemini
+        .plan(message, history, deadline, turn)
+        .catch((error) => {
+          if (!fallback || !(error instanceof ServiceUnavailableException))
+            throw error;
+          local = true;
+          return [{ name: 'searchProducts', args: { query: '' } }];
+        });
+      const lastIds = changing
+        ? (history
+            .slice()
+            .reverse()
+            .find(
+              (t) =>
+                t.role === 'model' && t.text.includes('ID sản phẩm đã gợi ý: '),
+            )
+            ?.text.split('ID sản phẩm đã gợi ý: ')
+            .pop()
+            ?.split(', ') ?? [])
+        : [];
+      if (gift) {
+        for (const call of calls) {
+          if (
+            call.name === 'searchProducts' &&
+            typeof call.args.query === 'string' &&
+            /^(qua|qua tang|qua sinh nhat|qua luu niem|gift)$/.test(
+              normalized(call.args.query),
+            )
+          ) {
+            call.args = { ...call.args, query: '' };
+          }
+        }
+        if (
+          !calls.some((call) => call.name !== 'lookupFaq') &&
+          calls.length < 3 &&
+          !/\d/.test(message)
+        ) {
+          calls.push({ name: 'searchProducts', args: { query: '' } });
+        }
+      }
       // One plan, at most 3 read-only operations, one final answer. No agent loop.
       const results = await Promise.all(
         calls.map((call) => this.tools.execute(call, faq, signal)),
       );
+      for (const result of results) {
+        result.products = result.products.filter(
+          (item) => !lastIds.includes(item.id),
+        );
+      }
       const ids = [
         ...new Set(
           results.flatMap((result) => result.products.map((row) => row.id)),
         ),
       ];
-      const generated = await this.gemini.generateAnswer(
-        message,
-        JSON.stringify({ currency: 'VND', toolResults: results }),
-        history,
-        ids,
-        deadline,
-        turn,
-      );
+      const candidates = [
+        ...new Map(
+          results
+            .flatMap((result) => result.products)
+            .map((item) => [item.id, item]),
+        ).values(),
+      ];
+      const generated =
+        local && fallback
+          ? fallback(candidates)
+          : await this.gemini
+              .generateAnswer(
+                message,
+                JSON.stringify({ currency: 'VND', toolResults: results }),
+                history,
+                ids,
+                deadline,
+                turn,
+              )
+              .catch((error) => {
+                if (
+                  !fallback ||
+                  !(error instanceof ServiceUnavailableException)
+                )
+                  throw error;
+                return fallback(candidates);
+              });
       answer = parseAnswer(JSON.stringify(generated), ids);
+      if (
+        gift &&
+        !history.length &&
+        /^(co cai nao phu hop de lam qua tang khong|goi y qua tang|mua qua|tim qua tang|qua tang)$/.test(
+          normalized(message),
+        ) &&
+        !answer.productIds.length &&
+        calls.some(
+          (call) => call.name === 'searchProducts' && call.args.query === '',
+        )
+      ) {
+        answer = fallback?.(candidates) ?? answer;
+      }
+      if (gift && answer.productIds.length && !answer.ask)
+        answer.ask = 'recipient';
+      if (gift && (!answer.mode || answer.mode === 'clarify'))
+        answer.mode = 'gift';
+      if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = await this.repository.cards(answer.productIds, signal);
       answer = presentProductAnswer(
         answer,

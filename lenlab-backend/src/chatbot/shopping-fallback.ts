@@ -1,0 +1,119 @@
+import {
+  normalized,
+  type ChatAnswer,
+  type ChatTurn,
+  type catalogContext,
+} from './chatbot-context.js';
+
+type Candidate = ReturnType<typeof catalogContext>[number];
+
+export function shoppingFallback(
+  message: string,
+  history: ChatTurn[],
+  changing: boolean,
+) {
+  const current = normalized(message.replace(/(\d)[.,](?=\d{3}\b)/g, '$1'));
+  if (
+    /\b(don hang|giao hang|voucher|tra hang|thanh toan|phi ship|dat hang|chuyen khoan|chinh sach|khuyen mai)\b/.test(
+      current,
+    )
+  )
+    return;
+  const previous = history
+    .filter((t) => t.role === 'user')
+    .slice(-2)
+    .map((t) => normalized(t.text));
+  const follow =
+    changing ||
+    /^(duoi|chi lay|tam|mau|cho ban|cho me|cho bo|khong lay|dung lay)\b/.test(
+      current,
+    );
+  const text = follow ? [...previous, current].join(' ') : current;
+  const gift = /\b(qua tang|lam qua|mua qua|tang|sinh nhat)\b/.test(text);
+  const style = /\b(phoi|mac|hop voi)\b/.test(text);
+  const avoid = text.match(
+    /\b(?:khong lay|dung lay|khong muon|khong thich|tru) (mu|tui|khan|ao|moc khoa|thu bong)\b/,
+  )?.[1];
+  const types =
+    text
+      .match(
+        /\b(mu|tui|khan|gang tay|tat len|ao len|moc khoa|thu bong|soi|beanie)\b/g,
+      )
+      ?.filter((x) => x !== avoid) ?? [];
+  const kind = types.at(-1);
+  if (!gift && !kind && !/\b(goi y|tu van|phu kien|san pham)\b/.test(text))
+    return;
+  const price = [
+    ...text.matchAll(
+      /\b(\d+)\s*(k|ngan|nghin|trieu|d|dong|vnd)\b|\b(\d{4,})\b/g,
+    ),
+  ].at(-1);
+  const cap = price
+    ? Number(price[1] ?? price[3]) *
+        (price[2] === 'trieu'
+          ? 1000000
+          : ['k', 'ngan', 'nghin'].includes(price[2])
+            ? 1000
+            : 1) -
+      (text.slice(0, price.index).endsWith('duoi ') ? 1 : 0)
+    : undefined;
+  const color = style
+    ? undefined
+    : text.match(/\b(hong|xanh reu|nau dat|den|trang|be)\b/g)?.at(-1);
+  const size = text.match(/\bsize (s|m|l|xl|xxl)\b/)?.[1];
+  const knownRecipient =
+    /\b(tang|cho) (ban|me|bo|nguoi|chi|anh|em|dong nghiep)\b/.test(text);
+  return (rows: Candidate[]): ChatAnswer => {
+    const ranked = rows
+      .flatMap((row) => {
+        const name = normalized(row.name);
+        if (kind && !(' ' + name + ' ').includes(' ' + kind + ' ')) return [];
+        if (avoid && (' ' + name + ' ').includes(' ' + avoid + ' ')) return [];
+        const matches = row.options.filter(
+          (v: { color?: string; size?: string; priceVnd: number }) =>
+            (cap === undefined || v.priceVnd <= cap) &&
+            (!size || normalized(v.size ?? '') === size) &&
+            (!color ||
+              (' ' + normalized(v.color || name) + ' ').includes(
+                ' ' + color + ' ',
+              )),
+        );
+        if (!matches.length) return [];
+        const priority =
+          gift && !kind
+            ? ['moc khoa', 'khan', 'thu bong', 'tui', 'mu'].findIndex((k) =>
+                name.includes(k),
+              )
+            : 0;
+        return [
+          {
+            id: row.id,
+            priority: priority < 0 ? 8 : priority,
+            price: matches[0].priceVnd,
+          },
+        ];
+      })
+      .sort((a, b) => a.priority - b.priority || a.price - b.price);
+    if (gift && !kind && ranked.length > 1) {
+      const other = ranked.findIndex((r) => r.priority !== ranked[0].priority);
+      if (other > 1) ranked.splice(1, 0, ...ranked.splice(other, 1));
+    }
+    const ids = ranked
+      .slice(0, /\b(mot mon|1 mon|mot mau)\b/.test(text) ? 1 : 2)
+      .map((r) => r.id);
+    return {
+      productIds: ids,
+      reply: 'Gợi ý từ danh mục',
+      mode: gift ? 'gift' : style ? 'style' : size ? 'detail' : 'recommend',
+      ask: !ids.length
+        ? color
+          ? 'color'
+          : 'category'
+        : gift && !knownRecipient
+          ? 'recipient'
+          : cap === undefined
+            ? 'budget'
+            : 'none',
+    };
+  };
+}

@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatbotService } from './chatbot.service.js';
 import { catalogContext, faqMatch } from './chatbot-context.js';
@@ -124,6 +125,86 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('suggests available gifts even when the model searches for a literal occasion', async () => {
+    const t = setup();
+    t.plan.mockResolvedValueOnce([
+      { name: 'searchProducts', args: { query: 'quà tặng' } },
+    ]);
+    t.generateAnswer.mockResolvedValueOnce({
+      reply: 'Chưa rõ',
+      productIds: [],
+    });
+    const result = await t.service.processMessage('a', {
+      message: 'có cái nào phù hợp để làm quà tặng không',
+    });
+    expect(
+      t.reads.find((r) => r.table === 'products').filters,
+    ).not.toContainEqual(['name', '%quà tặng%']);
+    expect(result.reply).toContain('Mũ xanh');
+    expect(result.products[0].id).toBe('hat');
+  });
+
+  it('keeps the selected guidance but never repeats invented model claims', async () => {
+    const t = setup();
+    t.generateAnswer.mockResolvedValueOnce({
+      mode: 'gift',
+      ask: 'budget',
+      productIds: ['hat'],
+      reply: 'Mũ chỉ 1đ miễn ship',
+    });
+    const result = await t.service.processMessage('a', {
+      message: 'Tặng bạn gái một chiếc mũ',
+    });
+    expect(result.reply).toContain('hoodie');
+    expect(result.reply).toContain('chi tối đa');
+    expect(result.reply).not.toMatch(/tặng ai|miễn ship|1đ/);
+  });
+  it('excludes the last card before suggesting an alternative', async () => {
+    const t = setup();
+    t.state.history = [
+      { sender_type: 'bot', content: 'Mũ xanh', product_ids: ['hat'] },
+      { sender_type: 'user', content: 'Tìm mũ' },
+    ];
+    t.state.products.push({ ...hat, id: 'be', name: 'Mũ be' });
+    t.generateAnswer.mockResolvedValueOnce({
+      productIds: ['hat', 'be'],
+      reply: 'OK',
+    });
+    const result = await t.service.processMessage('a', {
+      message: 'Còn mẫu nào khác không?',
+    });
+    expect(result.products.map((p) => p.id)).toEqual(['be']);
+    expect(result.reply).toContain('Tông be');
+  });
+  it.each(['66k', '66.000đ', '66000'])(
+    'honors strict price limits during provider outages %s',
+    async (limit) => {
+      const t = setup();
+      t.plan.mockRejectedValueOnce(new ServiceUnavailableException());
+      const result = await t.service.processMessage('a', {
+        message: 'Có mũ dưới ' + limit + ' không?',
+      });
+      expect(result.products).toEqual([]);
+    },
+  );
+  it('never combines color and size across options in fallback', async () => {
+    const t = setup();
+    t.state.products = [
+      {
+        ...hat,
+        name: 'Áo len',
+        product_variants: [
+          { name: 'A', color: 'đen', size: 'M', price: 100000, stock: 1 },
+          { name: 'B', color: 'trắng', size: 'L', price: 90000, stock: 1 },
+        ],
+      },
+    ];
+    t.generateAnswer.mockRejectedValueOnce(new ServiceUnavailableException());
+    const result = await t.service.processMessage('a', {
+      message: 'Áo len đen size L',
+    });
+    expect(result.products).toEqual([]);
+  });
   it('replaces invented prose with fresh database names, prices and available options', async () => {
     const t = setup();
     t.generateAnswer.mockImplementationOnce(async () => {
