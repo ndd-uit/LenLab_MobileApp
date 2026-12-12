@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/admin_form_error.dart';
 import '../data/api_admin_products_source.dart';
+import 'variant_matrix.dart';
 import 'widgets/product_styles.dart';
 import 'widgets/product_editor_ui.dart';
 
@@ -14,9 +15,12 @@ class ProductVariantsPanel extends StatefulWidget {
     required this.canEdit,
     required this.onChanged,
     required this.onBusy,
+    this.firstLabel = 'Màu sắc',
+    this.secondLabel = 'Kích thước',
     this.onEditing,
   });
   final ApiAdminProductsSource source;
+  final String firstLabel, secondLabel;
   final String productId;
   final bool Function() canEdit;
   final VoidCallback onChanged;
@@ -43,6 +47,11 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
       key: TextEditingController(),
   };
   AdminProductVariant? original;
+  late String first = widget.firstLabel, second = widget.secondLabel;
+  bool matrix = false;
+  bool sellable = true;
+  String? imageId;
+  late final images = widget.source.loadImages(widget.productId);
   bool editing = false, busy = false;
   String? error;
   Future<List<AdminProductVariant>> load() =>
@@ -57,10 +66,21 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
     super.dispose();
   }
 
+  void showMatrix(bool value) {
+    widget.onEditing?.call(value);
+    setState(() {
+      matrix = value;
+      error = null;
+      if (!value) request = load();
+    });
+  }
+
   void start([AdminProductVariant? variant]) {
     if (!current || busy) return;
     setState(() {
       original = variant;
+      sellable = variant?.sellable ?? true;
+      imageId = variant?.imageId;
       editing = true;
       error = null;
       fields['name']!.text = variant?.name ?? '';
@@ -118,6 +138,8 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
             ? null
             : fields['size']!.text.trim(),
         original: original,
+        sellable: sellable,
+        imageId: imageId,
       );
       if (!current) return;
       widget.onChanged();
@@ -253,7 +275,31 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
               child: const Text('Không tải được phân loại. Thử lại'),
             );
           final rows = snapshot.data ?? [];
-          final simple = rows.length == 1 && rows.first.name == 'Tiêu chuẩn';
+          if (matrix)
+            return VariantMatrix(
+              source: widget.source,
+              id: widget.productId,
+              rows: rows,
+              first: first,
+              second: second,
+              onLabels: (a, b) {
+                first = a;
+                second = b;
+                widget.onChanged();
+              },
+              onBusy: widget.onBusy,
+              close: () => showMatrix(false),
+              saved: () {
+                widget.onChanged();
+                showMatrix(false);
+              },
+            );
+          final simple =
+              rows.length == 1 &&
+              rows.first.name == 'Tiêu chuẩn' &&
+              rows.first.sellable &&
+              rows.first.color == null &&
+              rows.first.size == null;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -273,6 +319,13 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
                                 request = load();
                               }),
                         icon: const Icon(Icons.refresh, size: 20),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || editing
+                            ? null
+                            : () => showMatrix(true),
+                        icon: const Icon(Icons.grid_view, size: 18),
+                        label: const Text('Tạo hàng loạt'),
                       ),
                       OutlinedButton.icon(
                         onPressed: busy || editing ? null : () => start(),
@@ -371,7 +424,19 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(row.name),
+                                          Text(
+                                            [
+                                              if (!row.sellable) 'Tạm ngừng',
+                                              row.name,
+                                              if (row.color != null ||
+                                                  row.size != null)
+                                                [row.color, row.size]
+                                                    .whereType<String>()
+                                                    .join(' · '),
+                                            ].toSet().join(' — '),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                           if (editing && original?.id == row.id)
                                             const Text(
                                               'Đang chỉnh sửa',
@@ -392,11 +457,27 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
                                       ),
                                     ),
                                     DataCell(
-                                      Text(
-                                        productMoney(row.price),
-                                        style: ProductEditorUi.heading.copyWith(
-                                          fontSize: 13,
-                                        ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            productMoney(row.price),
+                                            style: ProductEditorUi.heading
+                                                .copyWith(fontSize: 13),
+                                          ),
+                                          if (row.oldPrice != null &&
+                                              row.oldPrice! > row.price)
+                                            Text(
+                                              productMoney(row.oldPrice!),
+                                              style: ProductEditorUi.caption
+                                                  .copyWith(
+                                                    decoration: TextDecoration
+                                                        .lineThrough,
+                                                  ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                     DataCell(Text('${row.stock}')),
@@ -487,20 +568,56 @@ class _ProductVariantsPanelState extends State<ProductVariantsPanel> {
                       field('stock', 'Tồn kho', number: true),
                       const SizedBox.shrink(),
                     ),
-                    if (original?.name != 'Tiêu chuẩn') ...[
+                    ...[
                       ProductEditorUi.pair(
                         field(
                           'color',
-                          'Màu sắc (không bắt buộc)',
+                          '$first (không bắt buộc)',
                           optional: true,
                         ),
                         field(
                           'size',
-                          'Kích thước (không bắt buộc)',
+                          '$second (không bắt buộc)',
                           optional: true,
                         ),
                       ),
                     ],
+                  ],
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Cho phép khách chọn mua'),
+                value: sellable,
+                onChanged: busy ? null : (v) => setState(() => sellable = v!),
+              ),
+              FutureBuilder<List<AdminProductImage>>(
+                future: images,
+                builder: (_, s) => Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Ảnh mặc định'),
+                      selected: imageId == null,
+                      onSelected: busy
+                          ? null
+                          : (_) => setState(() => imageId = null),
+                    ),
+                    for (final img in s.data ?? <AdminProductImage>[])
+                      ChoiceChip(
+                        label: Image.network(
+                          img.url,
+                          width: 46,
+                          height: 46,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const Icon(Icons.broken_image_outlined),
+                        ),
+                        selected: imageId == img.id,
+                        onSelected: busy
+                            ? null
+                            : (_) => setState(() => imageId = img.id),
+                      ),
                   ],
                 ),
               ),

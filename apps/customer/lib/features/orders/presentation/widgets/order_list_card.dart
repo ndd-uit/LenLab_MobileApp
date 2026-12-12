@@ -134,9 +134,9 @@ class _OrderListCardState extends State<OrderListCard> {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    if (order.lines.first.variant.isNotEmpty)
+                                    if (order.lines.first.label.isNotEmpty)
                                       Text(
-                                        'Phân loại: ${order.lines.first.variant}',
+                                        'Phân loại: ${order.lines.first.label}',
                                         style: orderListType(12, serif: true),
                                       ),
                                     const SizedBox(height: 8),

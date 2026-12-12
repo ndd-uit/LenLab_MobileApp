@@ -99,9 +99,18 @@ class ApiLenlabRepository implements LenlabRepository {
         id: data['id'] as String,
         name: data['name'] as String,
         type: data['type'] as String? ?? 'physical',
+        firstLabel: data['option_label_1'] as String? ?? 'Màu sắc',
+        secondLabel: data['option_label_2'] as String? ?? 'Kích thước',
         variants: variants
             .map(
               (v) => ProductVariant(
+                id: v['id'] as String? ?? '',
+                imageUrl: v['image_id'] == null
+                    ? null
+                    : images
+                              .where((i) => i['id'] == v['image_id'])
+                              .firstOrNull?['url']
+                          as String?,
                 name: v['name'] as String,
                 price: (v['price'] as num).round(),
                 oldPrice: (v['old_price'] as num?)?.round(),
@@ -135,7 +144,8 @@ class ApiLenlabRepository implements LenlabRepository {
                               allPrices.firstOrNull),
                 )
                 .map((v) => (v['old_price'] as num?)?.round())
-                .firstOrNull ??
+                .toSet()
+                .singleOrNull ??
             (variants.length == 1 &&
                     (data['old_price'] as num? ?? 0) >
                         (availablePrices.firstOrNull ??

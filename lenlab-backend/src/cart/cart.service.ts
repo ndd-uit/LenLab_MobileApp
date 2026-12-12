@@ -21,7 +21,7 @@ export class CartService {
 
     const { data: items, error } = await this.supabase.client
       .from('cart_items')
-      .select('id, product_id, variant_id, quantity, products(*, product_variants(id, name, price, stock))')
+      .select('id, product_id, variant_id, product_variant_id, quantity, products(*, product_variants(id, name, price, stock, color, size, sku, image_id, is_sellable))')
       .eq('user_id', userId);
 
     if (error) {
@@ -39,13 +39,16 @@ export class CartService {
       const product = item.products || {};
       const demoProduct = useDemoProducts ? this.demoStore.getProduct(item.product_id) : undefined;
       const resolvedProduct = product.id ? product : demoProduct || {};
-      const variant = resolvedProduct.product_variants?.find((v: any) => v.name === item.variant_id);
+      const variant = resolvedProduct.product_variants?.find((v: any) => item.product_variant_id ? v.id === item.product_variant_id : v.name === item.variant_id);
       const unitPrice = Number(variant?.price ?? resolvedProduct.price ?? 0);
       return {
         id: item.id,
         productId: item.product_id,
         product: { ...resolvedProduct, price: unitPrice },
         quantity: item.quantity,
+        variantId: variant?.id,
+        variantLabel: [variant?.color, variant?.size].filter(Boolean).join(' · ') || item.variant_id,
+        available: !!variant && variant.is_sellable !== false && variant.stock >= item.quantity && product.status === 'active',
         variant: item.variant_id || 'Tiêu chuẩn',
         total: unitPrice * item.quantity,
       };
@@ -70,6 +73,7 @@ export class CartService {
     }
 
     if (this.demoMode.enabled) {
+      if (!dto.variant) throw new BadRequestException('Thiếu phân loại');
       const items = [...this.demoStore.getCart(userId)];
       const existing = items.find(
         (item) => item.product_id === dto.productId && item.variant_id === dto.variant,
@@ -89,8 +93,10 @@ export class CartService {
       return this.toCartResponse(items, true);
     }
 
-    const variant = product.product_variants?.find((v: any) => v.name === dto.variant);
-    if (product.status !== 'active' || !variant) {
+    const variant = product.product_variants?.find((v: any) =>
+      dto.variantId ? v.id === dto.variantId && (dto.variant === undefined || dto.variant === v.name)
+        : v.name === dto.variant);
+    if (product.status !== 'active' || !variant || variant.is_sellable === false) {
       throw new BadRequestException('Sản phẩm hoặc biến thể không tồn tại');
     }
 
@@ -100,7 +106,7 @@ export class CartService {
       .select('id, quantity')
       .eq('user_id', userId)
       .eq('product_id', dto.productId)
-      .eq('variant_id', dto.variant)
+      .eq('product_variant_id', variant.id)
       .maybeSingle();
 
     if (existingError) {
@@ -122,7 +128,8 @@ export class CartService {
       const { error } = await this.supabase.client.from('cart_items').insert({
         user_id: userId,
         product_id: dto.productId,
-        variant_id: dto.variant,
+        variant_id: variant.name,
+        product_variant_id: variant.id,
         quantity: dto.quantity,
       });
       if (error?.code === '23503' &&
@@ -147,13 +154,21 @@ export class CartService {
       return this.toCartResponse(items, true);
     }
 
+    if (dto.variantId) {
+      const {error} = await this.supabase.client.rpc('switch_cart_variant', {
+        p_user:userId, p_line:itemId, p_target:dto.variantId, p_qty:dto.quantity,
+      });
+      if (error?.code==='P0001') throw new BadRequestException(error.message);
+      if (error) throw new ServiceUnavailableException('Không thể đổi phân loại');
+      return this.getCart(userId);
+    }
     const { data: current, error: loadError } = await this.supabase.client
-      .from('cart_items').select('id, variant_id, products(status, product_variants(name, stock))')
+      .from('cart_items').select('id, product_variant_id, products(status, product_variants(id, is_sellable, stock))')
       .eq('id', itemId).eq('user_id', userId).maybeSingle();
     if (loadError) throw new ServiceUnavailableException('Không thể kiểm tra giỏ hàng');
     if (!current) throw new BadRequestException('Sản phẩm không tồn tại trong giỏ hàng');
     const product = current.products as any;
-    const variant = product?.product_variants?.find((v: any) => v.name === current.variant_id);
+    const variant = product?.product_variants?.find((v: any) => v.id === current.product_variant_id && v.is_sellable !== false);
     if (product?.status !== 'active' || !variant || dto.quantity > variant.stock) {
       throw new BadRequestException('Sản phẩm hoặc số lượng không còn hợp lệ');
     }

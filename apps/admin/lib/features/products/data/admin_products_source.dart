@@ -48,6 +48,8 @@ class AdminProduct {
     this.canChangeVisibility = true,
     this.maximumPrice,
     this.oldPrice,
+    this.firstLabel = 'Màu sắc',
+    this.secondLabel = 'Kích thước',
     this.variantCount = 1,
     this.variantSkus = const [],
     this.description = '',
@@ -57,6 +59,7 @@ class AdminProduct {
   final String description, detail;
   final int price, stock;
   final int? maximumPrice, oldPrice;
+  final String firstLabel, secondLabel;
   final int variantCount;
   final List<String> variantSkus;
   final ProductCategory category;

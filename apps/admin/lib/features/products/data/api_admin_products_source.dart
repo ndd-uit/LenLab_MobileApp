@@ -22,6 +22,8 @@ class AdminProductVariant {
     required this.sku,
     required this.price,
     required this.stock,
+    this.sellable = true,
+    this.imageId,
     this.color,
     this.size,
     this.oldPrice,
@@ -30,7 +32,8 @@ class AdminProductVariant {
   final String id, name, sku;
   final int price, stock;
   final int? oldPrice;
-  final String? color, size;
+  final bool sellable;
+  final String? color, size, imageId;
 }
 
 class ApiAdminProductsSource extends ChangeNotifier
@@ -125,6 +128,8 @@ class ApiAdminProductsSource extends ChangeNotifier
           price: (row['price'] as num).toInt(),
           stock: (row['stock'] as num).toInt(),
           oldPrice: (row['old_price'] as num?)?.toInt(),
+          sellable: row['is_sellable'] != false,
+          imageId: row['image_id'] as String?,
           color: row['color'] as String?,
           size: row['size'] as String?,
         ),
@@ -168,6 +173,25 @@ class ApiAdminProductsSource extends ChangeNotifier
     ),
   );
 
+  Future<void> createVariants(String id, List<Map<String, dynamic>> rows) =>
+      _write(
+        revision,
+        () => api.request(
+          '/admin/manage/products/$id/variants',
+          method: 'POST',
+          body: {'rows': rows},
+        ),
+      );
+
+  Future<void> saveLabels(String id, String first, String second) => _write(
+    revision,
+    () => api.request(
+      '/admin/manage/products/$id/labels',
+      method: 'PATCH',
+      body: {'option_label_1': first, 'option_label_2': second},
+    ),
+  );
+
   Future<void> saveVariant(
     String productId, {
     required String name,
@@ -177,6 +201,8 @@ class ApiAdminProductsSource extends ChangeNotifier
     int? oldPrice,
     String? color,
     String? size,
+    String? imageId,
+    bool sellable = true,
     AdminProductVariant? original,
   }) {
     final body = {
@@ -191,6 +217,8 @@ class ApiAdminProductsSource extends ChangeNotifier
         'stock': stock,
         if (original != null) 'expected_stock': original.stock,
       },
+      if (original?.imageId != imageId) 'image_id': imageId,
+      if ((original?.sellable ?? true) != sellable) 'is_sellable': sellable,
       if (original == null || original.color != color) 'color': color,
       if (original == null || original.size != size) 'size': size,
     };
@@ -269,6 +297,7 @@ class ApiAdminProductsSource extends ChangeNotifier
           });
     final prices =
         variants
+            .where((v) => v['is_sellable'] != false && (v['stock'] as num) > 0)
             .map((v) => (v['price'] as num?)?.toInt())
             .whereType<int>()
             .toList()
@@ -285,7 +314,18 @@ class ApiAdminProductsSource extends ChangeNotifier
           : sample?['name'] as String? ?? '',
       price: prices.isEmpty ? (row['price'] as num).toInt() : prices.first,
       maximumPrice: prices.isEmpty ? null : prices.last,
-      oldPrice: (row['old_price'] as num?)?.toInt(),
+      oldPrice: variants
+          .where(
+            (v) =>
+                v['is_sellable'] != false &&
+                (v['stock'] as num) > 0 &&
+                v['price'] == prices.firstOrNull,
+          )
+          .map((v) => (v['old_price'] as num?)?.toInt())
+          .toSet()
+          .singleOrNull,
+      firstLabel: row['option_label_1'] as String? ?? 'Màu sắc',
+      secondLabel: row['option_label_2'] as String? ?? 'Kích thước',
       variantCount: variants.length,
       variantSkus: List.unmodifiable(
         variants.map((v) => v['sku'] as String? ?? ''),

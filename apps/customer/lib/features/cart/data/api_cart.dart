@@ -70,11 +70,21 @@ class ApiCart {
                 throw const RepositoryException(
                   'Có sản phẩm trong giỏ không còn trong danh mục.',
                 );
+              final selected = product.variants
+                  .where(
+                    (v) => item['variantId'] != null
+                        ? v.id == item['variantId']
+                        : v.name == item['variant'],
+                  )
+                  .firstOrNull;
+              final copy = Product.snapshot(product, image: selected?.imageUrl)
+                ..stock = selected?.stock ?? 0
+                ..oldPrice = selected?.oldPrice;
               final raw = item['product'];
               if (raw is Map && raw['price'] is num)
-                product.price = (raw['price'] as num).round();
+                copy.price = (raw['price'] as num).round();
               final line = CartLine(
-                product,
+                copy,
                 quantity: (item['quantity'] as num).toInt(),
                 variant: item['variant'] as String,
               );
@@ -105,14 +115,50 @@ class ApiCart {
   List<Map<String, Object>> selectedItems() => store.checkoutLines.map((line) {
     final id = _ids[line.key];
     if (id == null) throw const RepositoryException('Hãy tải lại giỏ hàng.');
-    return <String, Object>{'id': id, 'quantity': line.quantity, 'unitPrice': line.product.price};
+    return <String, Object>{
+      'id': id,
+      'quantity': line.quantity,
+      'unitPrice': line.product.price,
+    };
   }).toList();
   Future<void> load() => _run('GET', '/cart');
-  Future<void> add(Product product, int quantity, String variant) => _run(
-    'POST',
-    '/cart/items',
-    {'productId': product.id, 'quantity': quantity, 'variant': variant},
-  );
+  Future<void> add(Product product, int quantity, String variant) =>
+      _run('POST', '/cart/items', {
+        'productId': product.id,
+        'quantity': quantity,
+        'variant': variant,
+        if (product.variants
+                .where((v) => v.name == variant && v.id.isNotEmpty)
+                .firstOrNull
+            case final v?)
+          'variantId': v.id,
+      });
+  Future<void> switchVariant(
+    CartLine line,
+    ProductVariant target,
+    int qty,
+  ) async {
+    final id = _ids[line.key];
+    if (id == null || target.id.isEmpty)
+      throw const RepositoryException('Hãy tải lại giỏ hàng.');
+    final selected =
+        store.isCartLineSelected(line) ||
+        store.checkoutLines.any(
+          (l) => l.product.id == line.product.id && l.variant == target.name,
+        );
+    await _run('PATCH', '/cart/items/${Uri.encodeComponent(id)}', {
+      'quantity': qty,
+      'variantId': target.id,
+    });
+    final next = store.cart
+        .where(
+          (l) => l.product.id == line.product.id && l.variant == target.name,
+        )
+        .firstOrNull;
+    if (next != null && store.isCartLineSelected(next) != selected)
+      store.toggleCartLine(next);
+  }
+
   Future<void> change(CartLine line, int delta) async {
     final id = _ids[line.key];
     if (id == null) throw const RepositoryException('Hãy tải lại giỏ hàng.');

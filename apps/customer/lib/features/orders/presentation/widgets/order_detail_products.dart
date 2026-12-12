@@ -118,10 +118,10 @@ class _Product extends StatelessWidget {
                                   );
                           },
                         ),
-                        if (line.variant.isNotEmpty) ...[
+                        if (line.label.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
-                            orderDetailVariant(line.variant),
+                            orderDetailVariant(line.label),
                             style: orderDetailType(14, height: 20 / 14),
                           ),
                         ],

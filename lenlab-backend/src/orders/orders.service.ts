@@ -159,6 +159,7 @@ export class OrdersService {
     for (const item of items) {
       await this.cartService.addItem(userId, {
         productId: item.product_id,
+        variantId: item.product_variant_id,
         variant: item.variant || 'Tiêu chuẩn',
         quantity: item.quantity,
       });

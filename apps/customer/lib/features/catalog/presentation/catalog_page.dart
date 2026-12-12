@@ -238,8 +238,19 @@ class _CatalogPageState extends State<CatalogPage> {
                           (p) =>
                               p.published &&
                               p.stock > 0 &&
-                              (minPrice == null || p.price >= minPrice!) &&
-                              (maxPrice == null || p.price <= maxPrice!) &&
+                              ((minPrice == null && maxPrice == null) ||
+                                  (p.variants.isEmpty
+                                          ? [p.price]
+                                          : p.variants
+                                                .where((v) => v.stock > 0)
+                                                .map((v) => v.price))
+                                      .any(
+                                        (price) =>
+                                            (minPrice == null ||
+                                                price >= minPrice!) &&
+                                            (maxPrice == null ||
+                                                price <= maxPrice!),
+                                      )) &&
                               (category == 'Tất cả' ||
                                   p.category == category) &&
                               p.name.toLowerCase().contains(

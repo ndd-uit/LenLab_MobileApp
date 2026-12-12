@@ -2,6 +2,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { ProductsService } from './products.service.js';
 
 describe('customer product variants', () => {
+  it('does not transfer another option’s discount to the beige sweater', async () => {
+    const rows = [
+      {color:'Be',price:5000,old_price:null,stock:44},
+      {color:'Trắng',price:5000,old_price:50000,stock:8},
+      {color:'Đen',price:5000,old_price:50000,stock:48},
+      {color:'Ẩn',price:100,is_sellable:false,stock:3},
+    ];
+    const qb:any={select:()=>qb,eq:()=>qb,or:()=>qb,maybeSingle:async()=>({data:{price:850000,product_variants:rows}})};
+    const service = new ProductsService({client:{from:()=>qb}} as any,{enabled:false} as any,{} as any);
+    expect(await service.findOne('p')).toMatchObject({price:5000,stock:100,old_price:null,product_variants:rows.slice(0,3)});
+    rows[0]!.stock=0;
+    expect(await service.findOne('p')).toMatchObject({price:5000,stock:56,old_price:50000});
+  });
+  it('sorts before pagination by available prices rather than stale parent prices',async()=>{
+    const data=[{price:2000,product_variants:[{price:6000,stock:1}]},{price:850000,product_variants:[{price:5000,stock:1}]}];
+    const qb:any={select:()=>qb,eq:()=>qb,or:()=>qb,order:()=>qb,range:async()=>({data,count:2})};
+    const service=new ProductsService({client:{from:()=>qb}} as any,{enabled:false} as any,{} as any);
+    const result=await service.findAll({sortBy:'price',order:'asc',limit:1,page:1});
+    expect(result.data.map((p:any)=>p.price)).toEqual([5000]);
+  });
   it('includes saved color and size in the catalog projection used by customer detail', async () => {
     const variant = { name: 'Áo len cổ lọ', color: 'Trắng', size: 'L', stock: 8, price: 5000 };
     const select = vi.fn();

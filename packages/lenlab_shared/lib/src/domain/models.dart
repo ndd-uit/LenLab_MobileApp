@@ -14,10 +14,21 @@ class ProductVariant {
     required this.stock,
     this.sku = '',
     this.oldPrice,
+    this.id = '',
+    this.imageUrl,
     this.color,
     this.size,
   });
-  final String name, sku;
+  final String id, name, sku;
+  final String? imageUrl;
+  String get label {
+    final parts = [
+      color,
+      size,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty);
+    return parts.isNotEmpty ? parts.join(' · ') : name;
+  }
+
   final String? color, size;
   final int price, stock;
   final int? oldPrice;
@@ -40,16 +51,20 @@ class Product {
     this.variants = const [],
     this.images = const [],
     this.type = 'physical',
+    this.firstLabel = 'Màu sắc',
+    this.secondLabel = 'Kích thước',
     this.categoryIcon = 'default',
   });
 
   /// Detached display/pricing snapshot; catalog changes must be reviewed.
-  Product.snapshot(Product product)
+  Product.snapshot(Product product, {String? image})
     : this(
         id: product.id,
         name: product.name,
         price: product.price,
-        image: product.image,
+        image: image ?? product.image,
+        firstLabel: product.firstLabel,
+        secondLabel: product.secondLabel,
         category: product.category,
         sku: product.sku,
         stock: product.stock,
@@ -67,7 +82,7 @@ class Product {
   final List<ProductVariant> variants;
   final List<String> images;
   final String type;
-  final String categoryIcon;
+  final String categoryIcon, firstLabel, secondLabel;
   String name;
   int price;
   final String image;
@@ -88,6 +103,12 @@ class CartLine {
   final Product product;
   int quantity;
   final String variant;
+  String get label {
+    final v = product.variants.where((v) => v.name == variant).firstOrNull;
+    final value = v?.label ?? variant;
+    return value == 'Tiêu chuẩn' && product.variants.length <= 1 ? '' : value;
+  }
+
   int get total => product.price * quantity;
   String get key => '${product.id}:$variant';
 }

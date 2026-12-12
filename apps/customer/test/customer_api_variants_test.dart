@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/features/products/presentation/widgets/variant_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,6 +11,87 @@ import 'package:lenlab_customer/features/products/presentation/product_detail_ro
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets('Equal prices do not carry the white discount to beige', (
+    tester,
+  ) async {
+    final store = LenlabStore(
+      repository: ApiLenlabRepository(baseUrl: 'http://test/api'),
+    );
+    addTearDown(store.dispose);
+    final product = Product(
+      id: 'shirt',
+      name: 'Áo len',
+      price: 5000,
+      image: '',
+      category: '',
+      variants: const [
+        ProductVariant(
+          name: 'Tiêu chuẩn',
+          color: 'Be',
+          size: 'L',
+          price: 5000,
+          stock: 44,
+        ),
+        ProductVariant(
+          name: 'Trắng',
+          color: 'Trắng',
+          size: 'L',
+          price: 5000,
+          oldPrice: 50000,
+          stock: 8,
+        ),
+        ProductVariant(
+          name: 'Đen',
+          color: 'Đen',
+          size: 'M',
+          price: 5000,
+          oldPrice: 50000,
+          stock: 48,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => pickVariant(context, product, store),
+              child: const Text('Chọn'),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Chọn');
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tap('Trắng');
+    await tap('L');
+    expect(find.text('5.000đ'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('50.000đ')).style?.decoration,
+      TextDecoration.lineThrough,
+    );
+    await tap('Be');
+    expect(find.text('50.000đ'), findsNothing);
+    expect(find.text('Còn 44 sản phẩm'), findsOneWidget);
+    await tap('Đen');
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'L'))
+          .onSelected,
+      isNull,
+    );
+    await tap('M');
+    expect(find.text('50.000đ'), findsOneWidget);
+  });
   testWidgets(
     'API variants display prices and stock, add the selected variant and reload edits',
     (tester) async {
@@ -40,6 +122,8 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          await tester.tap(find.text('Thêm vào giỏ'));
+          await tester.pumpAndSettle();
           expect(find.widgetWithText(ChoiceChip, 'S'), findsOneWidget);
           expect(find.widgetWithText(ChoiceChip, 'L'), findsOneWidget);
           expect(
@@ -50,9 +134,9 @@ void main() {
           );
           await select('L');
           await tester.pumpAndSettle();
-          expect(find.text('900.000₫'), findsOneWidget);
-          expect(find.textContaining('Màu: Kem'), findsOneWidget);
-          expect(find.textContaining('Kích thước: L'), findsOneWidget);
+          expect(find.text('900.000đ'), findsOneWidget);
+          expect(find.widgetWithText(ChoiceChip, 'Kem'), findsOneWidget);
+          expect(find.text('1.000.000đ'), findsOneWidget);
           expect(find.textContaining('Còn 5 sản phẩm'), findsOneWidget);
           await tester.tap(find.byTooltip('Tăng số lượng'));
           await tester.tap(find.byTooltip('Tăng số lượng'));
@@ -69,7 +153,7 @@ void main() {
             isNull,
           );
           await select('L');
-          await tester.tap(find.text('Thêm vào giỏ'));
+          await tester.tap(find.text('Thêm vào giỏ').last);
           await tester.pumpAndSettle();
           expect(store.cart.single.variant, 'L');
           expect(store.cart.single.quantity, 2);
@@ -82,15 +166,8 @@ void main() {
           await tester.pumpAndSettle();
           await refreshed;
           expect(reads, greaterThan(beforeRefresh));
-          expect(
-            tester
-                .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'L'))
-                .selected,
-            isTrue,
-          );
-          expect(find.text('2'), findsOneWidget);
-          await select('L');
-          await tester.pumpAndSettle();
+          expect(find.text('Kem · L'), findsOneWidget);
+          expect(find.textContaining('Số lượng 2'), findsOneWidget);
           expect(find.text('950.000₫'), findsOneWidget);
           expect(store.cart.single.product.price, 900000);
           // Let the earlier add-to-cart snackbar finish before checking retry feedback.
@@ -103,12 +180,7 @@ void main() {
           await tester.pumpAndSettle();
           await failedRefresh;
           expect(find.text('950.000₫'), findsOneWidget);
-          expect(
-            tester
-                .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'L'))
-                .selected,
-            isTrue,
-          );
+          expect(find.text('Kem · L'), findsOneWidget);
           expect(
             find.text('Không thể tải lại sản phẩm. Đang giữ dữ liệu trước đó.'),
             findsOneWidget,
@@ -141,11 +213,18 @@ void main() {
                     {
                       'name': 'L',
                       'price': largePrice,
+                      'old_price': 1000000,
                       'stock': 5,
                       'color': 'Kem',
                       'size': 'L',
                     },
-                    {'name': 'XL', 'price': 990000, 'stock': 0},
+                    {
+                      'name': 'XL',
+                      'color': 'Kem',
+                      'size': 'XL',
+                      'price': 990000,
+                      'stock': 0,
+                    },
                   ],
                 },
               ],

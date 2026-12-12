@@ -8,6 +8,20 @@ import { DemoStore } from '../common/demo/demo-store.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { QueryProductsDto } from './dto/product.dto.js';
 
+function storefrontProduct(row: any) {
+  const variants = (row.product_variants ?? []).filter((v: any) => v.is_sellable !== false);
+  const available = variants.filter((v: any) => v.stock > 0);
+  const prices = available.map((v: any) => Number(v.price));
+  const price = prices.length ? Math.min(...prices) : row.price;
+  const originals = new Set(available.filter((v: any) => Number(v.price) === price)
+    .map((v: any) => v.old_price ?? null));
+  const { matching, ...product } = row;
+  return { ...product, product_variants: variants, price,
+    old_price: originals.size === 1 ? [...originals][0] : null,
+    maximum_price: prices.length ? Math.max(...prices) : price,
+    stock: available.reduce((sum:number,v:any)=>sum+Number(v.stock),0) };
+}
+
 @Injectable()
 export class ProductsService {
   async categories() {
@@ -41,10 +55,12 @@ export class ProductsService {
     }
 
     try {
+      const filtered = query.minPrice != null || query.maxPrice != null;
       let qb = this.supabase.client
         .from('products')
         .select(
-          '*, categories(id, name, slug, icon), product_variants(id, name, sku, price, old_price, stock, color, size), product_images(id, url, is_primary, sort_order)',
+          '*, categories(id, name, slug, icon), product_variants(id, name, sku, price, old_price, stock, image_id, is_sellable, color, size), product_images(id, url, is_primary, sort_order)' +
+            (filtered ? ', matching:product_variants!inner()' : ''),
           { count: 'exact' },
         )
         .eq('status', 'active')
@@ -56,11 +72,28 @@ export class ProductsService {
       if (query.category) {
         qb = qb.eq('category_id', query.category);
       }
-      if (query.minPrice) {
-        qb = qb.gte('price', query.minPrice);
+      if (filtered) {
+        qb = qb.gt('matching.stock', 0).eq('matching.is_sellable', true);
+        if (query.minPrice != null) qb = qb.gte('matching.price', query.minPrice);
+        if (query.maxPrice != null) qb = qb.lte('matching.price', query.maxPrice);
       }
-      if (query.maxPrice) {
-        qb = qb.lte('price', query.maxPrice);
+      if (query.sortBy === 'price') {
+        // The legacy products.price is not the selling price. Sort before paging.
+        const page = query.page || 1;
+        const limit = query.limit || 20;
+        const offset = (page - 1) * limit;
+        const products: ReturnType<typeof storefrontProduct>[] = [];
+        const ordered = qb.order('id', { ascending: true });
+        while (true) {
+          const {data,count,error} = await ordered.range(products.length, products.length + 199);
+          if (error) throw new ServiceUnavailableException('Không tải được danh sách sản phẩm');
+          if (!data?.length) break;
+          products.push(...data.map(storefrontProduct));
+          if (products.length >= (count ?? products.length)) break;
+        }
+        const direction = query.order === 'asc' ? 1 : -1;
+        products.sort((a,b)=>direction*(a.price-b.price));
+        return {data:products.slice(offset,offset+limit),total:products.length,page,limit};
       }
       if (query.sortBy) {
         qb = qb.order(query.sortBy, { ascending: query.order === 'asc' });
@@ -84,7 +117,7 @@ export class ProductsService {
       }
 
       return {
-        data: data ?? [],
+        data: (data ?? []).map(storefrontProduct),
         total: count ?? data?.length ?? 0,
         page,
         limit,
@@ -119,6 +152,6 @@ export class ProductsService {
       throw new NotFoundException(`Sản phẩm #${id} không tồn tại`);
     }
 
-    return product;
+    return storefrontProduct(product);
   }
 }

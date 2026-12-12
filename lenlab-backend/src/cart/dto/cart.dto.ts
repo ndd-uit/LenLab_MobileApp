@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsNotEmpty, IsString, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsInt, IsNotEmpty, IsString, IsUUID, IsOptional, ValidateIf, Min, ValidateNested } from 'class-validator';
 
 export class AddCartItemDto {
   @ApiProperty({ example: 'sweater', description: 'ID sản phẩm' })
@@ -8,10 +8,15 @@ export class AddCartItemDto {
   @IsString()
   productId!: string;
 
+  @IsOptional()
+  @IsUUID()
+  variantId?: string;
+
+  @ValidateIf(o => !o.variantId || o.variant !== undefined)
   @ApiProperty({ example: 'Xanh đậm · Size M', description: 'Biến thể (màu sắc, size)' })
   @IsNotEmpty()
   @IsString()
-  variant!: string;
+  variant?: string;
 
   @ApiProperty({ example: 1, description: 'Số lượng mua', default: 1 })
   @IsInt()
@@ -20,6 +25,10 @@ export class AddCartItemDto {
 }
 
 export class UpdateCartItemDto {
+  @IsOptional()
+  @IsUUID()
+  variantId?: string;
+
   @ApiProperty({ example: 2, description: 'Số lượng mới' })
   @IsInt()
   @Min(1)

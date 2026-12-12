@@ -147,7 +147,7 @@ void main() {
         .items
         .single;
     expect(product.price, 100000);
-    expect(product.maximumPrice, 150000);
+    expect(product.maximumPrice, 100000); // Exclude the out-of-stock price.
     expect(product.stock, 5);
     expect(product.variantCount, 2);
     expect(

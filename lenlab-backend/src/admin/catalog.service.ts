@@ -100,6 +100,8 @@ export const catalogResources: Record<string, Resource> = {
       stock: number('Tồn kho', true),
       color: text('Màu sắc'),
       size: text('Kích thước'),
+      image_id: ref('Ảnh phân loại','images'),
+      is_sellable: {label:'Đang bán', type:'boolean'},
     },
   },
   images: {
@@ -215,6 +217,39 @@ export class AdminCatalogService {
         : (data ?? []);
     return { data: rows, total: count ?? 0, page };
   }
+  async updateLabels(id: string, body: any) {
+    const labels = [body?.option_label_1, body?.option_label_2];
+    if (labels.some(x => typeof x !== 'string' || !x.trim() || x.trim().length > 32)
+      || labels[0].trim().toLowerCase() === labels[1].trim().toLowerCase())
+      throw new BadRequestException('Cần hai tên nhóm khác nhau, tối đa 32 ký tự');
+    const {error} = await this.db.client.from('products').update({
+      option_label_1: labels[0].trim(), option_label_2: labels[1].trim(),
+    }).eq('id', id).select('id').single();
+    if (error) throw new BadRequestException('Không lưu được tên nhóm');
+    return {id};
+  }
+
+  async createVariants(id: string, rows: unknown) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > 100)
+      throw new BadRequestException('Mỗi lần tạo từ 1 đến 100 phân loại');
+    const values = rows.map(row => {
+      const data = this.validate(catalogResources.variants!, {
+        product_id:id, color:row?.color ?? null, size:row?.size ?? null,
+        name:[row?.color, row?.size].filter(x=>typeof x==='string' && x.trim()).map(x=>x.trim()).join(' · '),
+        price:row?.price, stock:row?.stock, old_price:row?.old_price ?? null, image_id:row?.image_id ?? null,
+      }, true);
+      if (!data.price || (data.old_price != null && Number(data.old_price)<=Number(data.price)))
+        throw new BadRequestException('Kiểm tra giá bán và giá gốc');
+      return data;
+    });
+    // One INSERT. A conflict rolls back the entire set, including generated SKUs.
+    const {data,error} = await this.db.client.from('product_variants').insert(values).select('id');
+    if (error) throw new BadRequestException(error.code==='23505'
+      ? 'Phân loại đã tồn tại. Hãy tải lại danh sách.'
+      : 'Không tạo được nhóm phân loại');
+    return {rows:data};
+  }
+
   validate(resource: Resource, input: unknown, creating: boolean) {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new BadRequestException('Dữ liệu không hợp lệ');
@@ -413,7 +448,7 @@ export class AdminCatalogService {
   async productVariants(productId: string) {
     const { data, error } = await this.db.client
       .from('product_variants')
-      .select('id, name, sku, price, old_price, stock, color, size')
+      .select('id, name, sku, price, old_price, stock, image_id, is_sellable, color, size')
       .eq('product_id', productId)
       .order('name')
       .order('id');

@@ -49,17 +49,28 @@ class ApiOrders {
       final images = p['product_images'] is List
           ? p['product_images'] as List
           : const [];
+      final snapshot = item['variant_snapshot'];
+      final parts = snapshot is Map
+          ? [
+              snapshot['color'],
+              snapshot['size'],
+            ].whereType<String>().where((v) => v.isNotEmpty).join(' · ')
+          : '';
       final product = Product(
         id: item['product_id'] as String? ?? '',
         name: p['name'] as String? ?? 'Sản phẩm',
         price: (item['unit_price'] as num).round(),
-        image: images.isNotEmpty ? images.first['url'] as String? ?? '' : '',
+        image:
+            item['image_snapshot'] as String? ??
+            (images.isNotEmpty ? images.first['url'] as String? ?? '' : ''),
         category: '',
       );
       return CartLine(
         product,
         quantity: (item['quantity'] as num).toInt(),
-        variant: item['variant'] as String? ?? 'Tiêu chuẩn',
+        variant: parts.isNotEmpty
+            ? parts
+            : item['variant'] as String? ?? 'Tiêu chuẩn',
       );
     }).toList();
     final status = switch (data['status']) {

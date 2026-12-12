@@ -13,6 +13,10 @@ import 'widgets/detail_action_bar.dart';
 import 'widgets/detail_reviews.dart';
 import 'widgets/detail_related.dart';
 import 'widgets/merino_variant_sheet.dart';
+import 'widgets/variant_picker.dart';
+
+import 'package:lenlab_customer/app/auth_return_intent.dart';
+
 import '../../cart/data/api_cart.dart';
 import '../../reviews/data/api_review_source.dart';
 
@@ -36,11 +40,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     super.didUpdateWidget(oldWidget);
     final selected = selectedApiVariant;
     if (selected != null) {
-      selectedApiVariant =
-          widget.product.variants
-              .where((v) => v.name == selected.name && v.stock > 0)
-              .firstOrNull ??
-          widget.product.variants.where((v) => v.stock > 0).firstOrNull;
+      selectedApiVariant = widget.product.variants
+          .where((v) => v.name == selected.name && v.stock > 0)
+          .firstOrNull;
       final stock = selectedApiVariant?.stock ?? 1;
       quantity = quantity.clamp(1, stock > 0 ? stock : 1);
     }
@@ -51,6 +53,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     super.didChangeDependencies();
     final store = CustomerScope.of(context);
     if (store.repository is! MockLenlabRepository &&
+        widget.product.variants.length == 1 &&
         selectedApiVariant == null) {
       selectedApiVariant = widget.product.variants
           .where((v) => v.stock > 0)
@@ -67,7 +70,27 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
   }
 
-  Future<void> addApiVariant() async {
+  Future<void> pick({bool buy = false}) async {
+    if (choosingVariant) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final choice = await pickVariant(
+      context,
+      widget.product,
+      store,
+      initial: selectedApiVariant,
+      quantity: quantity,
+      buy: buy,
+    );
+    if (choice == null || !mounted || !store.isCurrentSession(actor)) return;
+    setState(() {
+      selectedApiVariant = choice.variant;
+      quantity = choice.quantity;
+    });
+    await addApiVariant(buy: buy);
+  }
+
+  Future<void> addApiVariant({bool buy = false}) async {
     if (choosingVariant) return;
     final store = CustomerScope.of(context);
     final actor = store.captureSession();
@@ -90,7 +113,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         throw const RepositoryException(
           'Số lượng vượt quá số sản phẩm còn lại.',
         );
-      final product = Product.snapshot(widget.product)
+      final product = Product.snapshot(widget.product, image: selected.imageUrl)
+        ..oldPrice = selected.oldPrice
         ..price = selected.price
         ..stock = selected.stock;
       if (store.signedIn) {
@@ -98,8 +122,34 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       } else {
         store.addToCart(product, quantity, selected.name);
       }
-      if (mounted && store.isCurrentSession(actor))
+      if (!mounted || !store.isCurrentSession(actor)) return;
+      if (buy) {
+        final target = store.cart
+            .where(
+              (l) => l.product.id == product.id && l.variant == selected.name,
+            )
+            .firstOrNull;
+        if (target == null ||
+            target.quantity != quantity + existing ||
+            target.product.price != selected.price) {
+          toast(context, 'Giỏ hàng đã thay đổi. Vui lòng kiểm tra lại.');
+          go(context, '/cart');
+          return;
+        }
+        for (final line in store.cart) {
+          if (store.isCartLineSelected(line) != (line == target))
+            store.toggleCartLine(line);
+        }
+        go(
+          context,
+          store.signedIn ? '/order-review' : '/login',
+          store.signedIn
+              ? null
+              : AuthReturnIntent.forRoute(store, '/order-review'),
+        );
+      } else {
         toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
+      }
     } catch (e) {
       if (mounted && store.isCurrentSession(actor))
         toast(context, e.toString());
@@ -201,20 +251,50 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final reviews = store.reviewsFor(p.id);
     return Scaffold(
       backgroundColor: P2.cream,
-      bottomNavigationBar: DetailActionBar(
-        quantity: quantity,
-        loading: apiMode && choosingVariant,
-        soldOut: stock <= 0,
-        onMinus: !choosingVariant && quantity > 1
-            ? () => setState(() => quantity--)
-            : null,
-        onPlus: !choosingVariant && quantity < stock
-            ? () => setState(() => quantity++)
-            : null,
-        onAdd: !choosingVariant && stock > 0
-            ? (!apiMode && p.id == 'merino' ? chooseVariant : add)
-            : null,
-      ),
+      bottomNavigationBar: apiMode
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: choosingVariant || p.stock <= 0
+                            ? null
+                            : () => pick(),
+                        child: const Text('Thêm vào giỏ'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: P2.brown,
+                        ),
+                        onPressed: choosingVariant || p.stock <= 0
+                            ? null
+                            : () => pick(buy: true),
+                        child: Text(p.stock <= 0 ? 'Hết hàng' : 'Mua ngay'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : DetailActionBar(
+              quantity: quantity,
+              loading: apiMode && choosingVariant,
+              soldOut: stock <= 0,
+              onMinus: !choosingVariant && quantity > 1
+                  ? () => setState(() => quantity--)
+                  : null,
+              onPlus: !choosingVariant && quantity < stock
+                  ? () => setState(() => quantity++)
+                  : null,
+              onAdd: !choosingVariant && stock > 0
+                  ? (!apiMode && p.id == 'merino' ? chooseVariant : add)
+                  : null,
+            ),
       body: Stack(
         children: [
           SingleChildScrollView(
@@ -363,11 +443,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              money(
-                                apiMode
-                                    ? selectedApiVariant?.price ?? p.price
-                                    : p.price,
-                              ).replaceAll('đ', '₫'),
+                              '${apiMode && selectedApiVariant == null && p.variants.where((v) => v.stock > 0).map((v) => v.price).toSet().length > 1 ? 'Từ ' : ''}${money(apiMode ? selectedApiVariant?.price ?? p.price : p.price).replaceAll('đ', '₫')}',
                               style: const TextStyle(
                                 fontSize: 24,
                                 height: 32 / 24,
@@ -376,7 +452,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               ),
                             ),
                             if ((apiMode
-                                    ? selectedApiVariant?.oldPrice
+                                    ? (selectedApiVariant == null
+                                          ? p.oldPrice
+                                          : selectedApiVariant!.oldPrice)
                                     : p.oldPrice)
                                 case final oldPrice?)
                               Text(
@@ -523,70 +601,25 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             ],
                           ),
                         ],
-                        if (apiMode) ...[
-                          Text(
-                            'Chọn phân loại',
-                            style: detailSerif(14, color: Colors.black),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 8,
-                            children: [
-                              for (final variant in p.variants)
-                                ChoiceChip(
-                                  label: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(variant.name),
-                                      if ([variant.color, variant.size].any(
-                                        (v) => v?.trim().isNotEmpty ?? false,
-                                      ))
-                                        Text(
-                                          [variant.color, variant.size]
-                                              .whereType<String>()
-                                              .where((v) => v.trim().isNotEmpty)
-                                              .join(' · '),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w400,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  selected: identical(
-                                    selectedApiVariant,
-                                    variant,
-                                  ),
-                                  selectedColor: detailOrange,
-                                  onSelected:
-                                      choosingVariant || variant.stock <= 0
-                                      ? null
-                                      : (_) => setState(() {
-                                          selectedApiVariant = variant;
-                                          quantity = quantity.clamp(
-                                            1,
-                                            variant.stock,
-                                          );
-                                        }),
-                                ),
-                            ],
-                          ),
-                          if (selectedApiVariant case final variant?) ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              [
-                                if (variant.color?.isNotEmpty ?? false)
-                                  'Màu: ${variant.color}',
-                                if (variant.size?.isNotEmpty ?? false)
-                                  'Kích thước: ${variant.size}',
-                                'Còn ${variant.stock} sản phẩm',
-                              ].join(' · '),
+                        if (apiMode &&
+                            (p.variants.length > 1 ||
+                                p.variants.firstOrNull?.label != 'Tiêu chuẩn'))
+                          Material(
+                            type: MaterialType.transparency,
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                selectedApiVariant?.label ?? 'Chọn phân loại',
+                              ),
+                              subtitle: Text(
+                                selectedApiVariant == null
+                                    ? '${p.variants.length} lựa chọn'
+                                    : 'Số lượng $quantity · Còn ${selectedApiVariant!.stock} sản phẩm',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: choosingVariant ? null : () => pick(),
                             ),
-                          ],
-                        ],
+                          ),
                         if (!apiMode && p.id != 'merino' && p.detail.isNotEmpty)
                           Text(p.detail, style: detailSerif(14)),
                         const SizedBox(height: 32),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../data/api_cart.dart';
+import '../../../products/presentation/widgets/variant_picker.dart';
 
 import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/app/navigation.dart';
@@ -94,12 +95,64 @@ class CartItemCard extends StatelessWidget {
                                 .copyWith(height: 1.25, letterSpacing: 0),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            line.variant.replaceAll(' · ', ' - '),
-                            style: P2
-                                .serif(12, color: const Color(0xFF523A30))
-                                .copyWith(height: 16 / 12, letterSpacing: 0),
-                          ),
+                          if (store.signedIn &&
+                              store.repository is! MockLenlabRepository &&
+                              line.product.variants.length > 1)
+                            InkWell(
+                              onTap: () async {
+                                final stamp = store.captureSession();
+                                final result = await pickVariant(
+                                  context,
+                                  line.product,
+                                  store,
+                                  editing: line,
+                                  initial: line.product.variants
+                                      .where((v) => v.name == line.variant)
+                                      .firstOrNull,
+                                  quantity: line.quantity,
+                                );
+                                if (!context.mounted ||
+                                    result == null ||
+                                    !store.isCurrentSession(stamp))
+                                  return;
+                                try {
+                                  await ApiCart.of(store).switchVariant(
+                                    line,
+                                    result.variant,
+                                    result.quantity,
+                                  );
+                                } catch (e) {
+                                  if (context.mounted)
+                                    toast(context, e.toString());
+                                }
+                              },
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      line.label,
+                                      style: P2
+                                          .serif(
+                                            12,
+                                            color: const Color(0xFF523A30),
+                                          )
+                                          .copyWith(
+                                            height: 16 / 12,
+                                            letterSpacing: 0,
+                                          ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.expand_more, size: 18),
+                                ],
+                              ),
+                            )
+                          else if (line.label.isNotEmpty)
+                            Text(
+                              line.label.replaceAll(' · ', ' - '),
+                              style: P2
+                                  .serif(12, color: const Color(0xFF523A30))
+                                  .copyWith(height: 16 / 12, letterSpacing: 0),
+                            ),
                         ],
                       ),
                     ),

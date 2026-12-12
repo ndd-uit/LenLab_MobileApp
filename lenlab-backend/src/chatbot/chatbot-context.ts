@@ -47,7 +47,7 @@ export interface ChatResponse {
 }
 
 export const chatProductFields =
-  'id,name,description,status,type,categories(name),product_variants(name,price,stock,color,size),product_images(id,url,is_primary,sort_order)';
+  'id,name,description,status,type,categories(name),product_variants(name,price,stock,color,size,is_sellable),product_images(id,url,is_primary,sort_order)';
 
 export function normalized(value: string): string {
   return value
@@ -81,7 +81,7 @@ function options(row: any) {
     Array.isArray(row.product_variants) ? row.product_variants : []
   ).filter(
     (v: any) =>
-      v.price != null &&
+      v.is_sellable !== false && v.price != null &&
       v.stock != null &&
       Number.isFinite(Number(v.price)) &&
       Number(v.price) >= 0 &&

@@ -83,11 +83,11 @@ class OrderReviewProductLine extends StatelessWidget {
                   height: 19.25 / 14,
                 ),
               ),
-              if (line.variant.isNotEmpty)
+              if (line.label.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    reviewVariant(line.variant),
+                    reviewVariant(line.label),
                     style: reviewSerif(
                       12,
                       color: orderReviewText,

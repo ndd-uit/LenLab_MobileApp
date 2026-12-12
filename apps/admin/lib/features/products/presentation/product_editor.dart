@@ -560,6 +560,8 @@ class _ProductEditorState extends State<_ProductEditor> {
                 Offstage(
                   offstage: tab != 1,
                   child: ProductVariantsPanel(
+                    firstLabel: widget.product!.firstLabel,
+                    secondLabel: widget.product!.secondLabel,
                     source: widget.source as ApiAdminProductsSource,
                     productId: widget.product!.id!,
                     canEdit: widget.canSave,

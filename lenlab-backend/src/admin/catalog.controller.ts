@@ -78,6 +78,14 @@ export class AdminCatalogController {
   ) {
     return this.catalog.list(resource, page === undefined ? 1 : Number(page));
   }
+  @Post('products/:id/variants')
+  createVariants(@Param('id', ParseUUIDPipe) id: string, @Body('rows') rows: unknown) {
+    return this.catalog.createVariants(id, rows);
+  }
+  @Patch('products/:id/labels')
+  labels(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.catalog.updateLabels(id, body);
+  }
   @Get('products/:id/variants') productVariants(
     @Param('id', ParseUUIDPipe) id: string,
   ) {
