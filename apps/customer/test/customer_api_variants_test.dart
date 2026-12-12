@@ -128,6 +128,15 @@ void main() {
           final buyRect = tester.getRect(
             find.widgetWithText(FilledButton, 'Mua ngay'),
           );
+          final picker = find.widgetWithText(ListTile, 'Chọn phân loại');
+          final price = find.ancestor(
+            of: find.textContaining('Từ '),
+            matching: find.byType(Wrap),
+          );
+          expect(
+            tester.getTopLeft(picker).dy - tester.getBottomLeft(price).dy,
+            inInclusiveRange(12, 20),
+          );
           expect(addRect.height, 48);
           expect(addRect.size, buyRect.size);
           expect(addRect.top, buyRect.top);

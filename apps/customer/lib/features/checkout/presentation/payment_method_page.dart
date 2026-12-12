@@ -30,8 +30,10 @@ class PaymentMethodPage extends StatelessWidget {
     this.codSource,
     this.addressSource,
     this.overview = false,
+    this.direct,
   });
   final bool overview;
+  final CartLine? direct;
   final OrderReviewSource? source;
   final CodOrderSource? codSource;
   final CheckoutAddressSource? addressSource;
@@ -43,6 +45,7 @@ class PaymentMethodPage extends StatelessWidget {
       codSource: codSource,
       addressSource: addressSource,
       overview: overview,
+      direct: direct,
     ),
   );
 }
@@ -53,8 +56,10 @@ class _PaymentMethodPageContent extends StatefulWidget {
     this.codSource,
     this.addressSource,
     this.overview = false,
+    this.direct,
   });
   final bool overview;
+  final CartLine? direct;
   final OrderReviewSource? source;
   final CodOrderSource? codSource;
   final CheckoutAddressSource? addressSource;
@@ -66,6 +71,8 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   OrderReviewSource? source;
   Future<OrderReviewTotals>? request;
   String? requestKey;
+  List<CartLine> lines(LenlabStore store) =>
+      widget.direct == null ? store.checkoutLines : [widget.direct!];
   bool submitting = false;
   String? submissionError;
   bool requiresReview = false;
@@ -163,11 +170,13 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
           ),
         ),
       const SizedBox(height: 16),
-      OrderReviewProducts(lines: store.checkoutLines),
+      OrderReviewProducts(lines: lines(store)),
       const SizedBox(height: 16),
       OrderReviewNotes(
         controller: note,
-        onChanged: (value) => store.checkoutNote = value,
+        onChanged: (value) {
+          if (widget.direct == null) store.checkoutNote = value;
+        },
       ),
       const SizedBox(height: 16),
     ],
@@ -181,7 +190,15 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
       return;
     final store = CustomerScope.of(context);
     try {
-      store.validateReviewTotals(totals);
+      if (widget.direct == null) {
+        store.validateReviewTotals(totals);
+      } else {
+        validateReviewAmounts(
+          totals,
+          subtotal: widget.direct!.total,
+          discount: 0,
+        );
+      }
       if (expectedContext != store.voucherContextKey) {
         throw const RepositoryException(
           'Thông tin checkout đã thay đổi. Vui lòng xem lại tổng tiền.',
@@ -207,7 +224,12 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
       submissionError = null;
     });
     try {
-      final result = await ApiCheckout(store).submit(apiRequestId!, method);
+      final result = await ApiCheckout(store).submit(
+        apiRequestId!,
+        method,
+        direct: widget.direct,
+        directNote: note.text,
+      );
       if (!mounted || !store.isCurrentSession(actor)) return;
       final order = result['order'] as Map;
       final orderId = order['id'];
@@ -247,7 +269,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
         /* The order is already committed. */
       }
       if (!mounted || !store.isCurrentSession(actor)) return;
-      store.coupon = '';
+      if (widget.direct == null) store.coupon = '';
       store.changed();
       final bankTransfer = method == 'bankTransfer';
       toast(
@@ -346,21 +368,21 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
     source ??= widget.source ?? MockOrderReviewSource(store.repository);
     if (!initialized) {
       initialized = true;
-      note.text = store.checkoutNote;
+      if (widget.direct == null) note.text = store.checkoutNote;
       if (widget.overview &&
-          store.checkoutLines.isNotEmpty &&
+          lines(store).isNotEmpty &&
           (widget.addressSource != null ||
               store.repository is! MockLenlabRepository)) {
         loadDefaultAddress(store);
       }
     }
-    if (store.hasUnquotedVoucherSelection) {
+    if ((widget.direct == null && store.hasUnquotedVoucherSelection)) {
       request = null;
       requestKey = null;
       return;
     }
     final address = store.deliveryAddress;
-    if (address == null || store.checkoutLines.isEmpty) return;
+    if (address == null || lines(store).isEmpty) return;
     final key = store.voucherContextKey;
     if (key != requestKey) {
       requestKey = key;
@@ -374,13 +396,13 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
     final key = requestKey = store.voucherContextKey;
     request = source!
         .preview(
-          subtotal: store.checkoutSubtotal,
-          discount: store.checkoutDiscount,
+          subtotal: widget.direct?.total ?? store.checkoutSubtotal,
+          discount: widget.direct == null ? store.checkoutDiscount : 0,
           address: store.deliveryAddress!,
         )
         .then((totals) {
           store.requireSession(actor);
-          if (store.hasUnquotedVoucherSelection ||
+          if ((widget.direct == null && store.hasUnquotedVoucherSelection) ||
               key != store.voucherContextKey) {
             throw const RepositoryException(
               'Thông tin checkout đã thay đổi. Vui lòng tải lại.',
@@ -393,7 +415,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   void chooseBank(String expectedContext) {
     final store = CustomerScope.of(context);
     if (expectedContext != store.voucherContextKey ||
-        store.hasUnquotedVoucherSelection) {
+        (widget.direct == null && store.hasUnquotedVoucherSelection)) {
       return;
     }
     final actor = store.captureSession();
@@ -410,10 +432,9 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   @override
   Widget build(BuildContext context) {
     final store = CustomerScope.of(context);
-    final ready =
-        store.checkoutLines.isNotEmpty && store.deliveryAddress != null;
+    final ready = lines(store).isNotEmpty && store.deliveryAddress != null;
     final renderedContext = store.voucherContextKey;
-    if (ready && store.hasUnquotedVoucherSelection) {
+    if (ready && (widget.direct == null && store.hasUnquotedVoucherSelection)) {
       return Scaffold(
         appBar: const CheckoutHeader(
           title: 'Phương thức thanh toán',
@@ -463,7 +484,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                 : 'Phương thức thanh toán',
             activeStep: 2,
             showProgress: !widget.overview,
-            overlayProgress: true,
+            overlayProgress: !widget.overview,
             overlayHeight: MediaQuery.textScalerOf(context).scale(18) > 18
                 ? 87 + MediaQuery.textScalerOf(context).scale(28)
                 : 87,
@@ -471,7 +492,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
           body: SafeArea(
             top: false,
             child: !ready
-                ? widget.overview && store.checkoutLines.isNotEmpty
+                ? widget.overview && lines(store).isNotEmpty
                       ? SingleChildScrollView(
                           padding: const EdgeInsets.all(16),
                           child: overviewSections(store),
@@ -480,20 +501,20 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.all(24),
                             child: EmptyPanel(
-                              store.checkoutLines.isEmpty
+                              lines(store).isEmpty
                                   ? store.cart.isEmpty
                                         ? 'Giỏ hàng đang trống'
                                         : 'Chưa chọn sản phẩm thanh toán'
                                   : 'Chưa có địa chỉ nhận hàng',
                               action: P2Button(
-                                store.checkoutLines.isEmpty
+                                lines(store).isEmpty
                                     ? store.cart.isEmpty
                                           ? 'Tiếp tục mua sắm'
                                           : 'Chọn sản phẩm'
                                     : 'Chọn địa chỉ',
                                 onPressed: () => go(
                                   context,
-                                  store.checkoutLines.isEmpty
+                                  lines(store).isEmpty
                                       ? (store.cart.isEmpty
                                             ? '/products'
                                             : '/cart')

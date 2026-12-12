@@ -12,7 +12,7 @@ import 'package:lenlab_customer/features/products/presentation/widgets/detail_re
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
-  for (final width in [360.0, 390.0, 430.0]) {
+  for (final width in [320.0, 360.0, 390.0, 430.0]) {
     testWidgets('related arrows and swipe stay usable at $width', (
       tester,
     ) async {
@@ -82,7 +82,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  for (final width in [360.0, 390.0, 430.0]) {
+  for (final width in [320.0, 360.0, 390.0, 430.0]) {
     testWidgets('featured prices align with long titles at $width', (
       tester,
     ) async {

@@ -32,7 +32,7 @@ Future<VariantChoice?> pickVariant(
             l != editing && l.product.id == product.id && l.variant == v.name,
       )
       .fold<int>(0, (n, l) => n + l.quantity);
-  int remaining(ProductVariant v) => v.stock - inCart(v);
+  int remaining(ProductVariant v) => buy ? v.stock : v.stock - inCart(v);
   bool fits(ProductVariant v) => remaining(v) > 0;
   if (grouped && colors.length == 1 && variants.every((v) => v.color != null))
     color = colors.first;
@@ -243,11 +243,6 @@ Future<VariantChoice?> pickVariant(
                             ),
                           ],
                         ),
-                        if (v != null && inCart(v) > 0 && buy)
-                          Text(
-                            'Thanh toán cả ${inCart(v)} sản phẩm cùng phân loại đã có trong giỏ.',
-                            style: const TextStyle(color: P2.brown),
-                          ),
                       ],
                     ),
                   ),

@@ -100,7 +100,12 @@ class CustomerApp extends StatelessWidget {
                     ),
             '/order-review' =>
               store.repository is! MockLenlabRepository
-                  ? const PaymentMethodPage(overview: true)
+                  ? PaymentMethodPage(
+                      overview: true,
+                      direct: settings.arguments is CartLine
+                          ? settings.arguments as CartLine
+                          : null,
+                    )
                   : OrderReviewPage(
                       address: settings.arguments is Address
                           ? settings.arguments as Address

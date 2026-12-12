@@ -26,24 +26,33 @@ class ApiCheckout {
 
   Future<Map<String, dynamic>> submit(
     String requestId,
-    String paymentMethod,
-  ) async {
+    String paymentMethod, {
+    CartLine? direct,
+    String directNote = '',
+  }) async {
     final actor = store.captureSession();
     final token = store.requireCustomer().accessToken;
     final address = store.deliveryAddress;
     if (token == null ||
         token.isEmpty ||
         address == null ||
-        store.checkoutLines.isEmpty) {
+        (direct == null && store.checkoutLines.isEmpty)) {
       throw const RepositoryException(
         'Vui lòng kiểm tra đăng nhập, giỏ hàng và địa chỉ.',
       );
     }
-    if (store.apiVoucherStale)
+    if (direct == null && store.apiVoucherStale)
       throw const RepositoryException(
         'Giỏ hàng đã đổi. Vui lòng chọn lại voucher.',
       );
-    final items = ApiCart.of(store).selectedItems();
+    final items = direct == null ? ApiCart.of(store).selectedItems() : null;
+    final variantId = direct?.product.variants
+        .where((v) => v.name == direct.variant)
+        .firstOrNull
+        ?.id;
+    if (direct != null && (variantId == null || variantId.isEmpty))
+      throw const RepositoryException('Vui lòng tải lại sản phẩm.');
+
     try {
       final response = await (client?.post ?? http.post)(
         Uri.parse('$base/orders'),
@@ -53,14 +62,21 @@ class ApiCheckout {
         },
         body: jsonEncode({
           'requestId': requestId,
-          'items': items,
-          'expectedDiscount': store.checkoutDiscount,
+          if (items != null) 'items': items,
+          if (direct != null)
+            'direct': {
+              'id': variantId,
+              'quantity': direct.quantity,
+              'unitPrice': direct.product.price,
+            },
+          'expectedDiscount': direct == null ? store.checkoutDiscount : 0,
           'recipientName': address.name,
           'phone': address.phone,
           'address': address.full,
           'paymentMethod': paymentMethod,
-          if (store.coupon.isNotEmpty) 'voucherCode': store.coupon,
-          'note': store.checkoutNote,
+          if (direct == null && store.coupon.isNotEmpty)
+            'voucherCode': store.coupon,
+          'note': direct == null ? store.checkoutNote : directNote,
         }),
       ).timeout(const Duration(seconds: 20));
       store.requireSession(actor);
@@ -73,7 +89,7 @@ class ApiCheckout {
       }
       if (result is! Map<String, dynamic> || result['order'] is! Map)
         throw const RepositoryException('Kết quả đơn hàng không hợp lệ.');
-      store.checkoutNote = '';
+      if (direct == null) store.checkoutNote = '';
       return result;
     } on TimeoutException {
       throw const RepositoryException(

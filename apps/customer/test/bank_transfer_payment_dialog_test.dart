@@ -212,6 +212,10 @@ void main() {
     await tester.tap(find.text('Mở'));
     await tester.pumpAndSettle();
     expect(find.text('Đơn đang chờ xác nhận thanh toán.'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Lưu QR')).dy,
+      lessThan(tester.getCenter(find.text('Ngân hàng mẫu')).dy),
+    );
     final qrImage = tester.widget<Image>(find.byType(Image));
     expect(qrImage.width, inInclusiveRange(240, 260));
     expect(qrImage.height, qrImage.width);

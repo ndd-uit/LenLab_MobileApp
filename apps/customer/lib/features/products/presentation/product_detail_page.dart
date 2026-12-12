@@ -99,6 +99,27 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       toast(context, 'Vui lòng chọn phân loại còn hàng.');
       return;
     }
+    if (buy) {
+      if (!store.signedIn) {
+        go(
+          context,
+          '/login',
+          AuthReturnIntent.forRoute(store, '/product', widget.product.id),
+        );
+        return;
+      }
+      final product = Product.snapshot(widget.product, image: selected.imageUrl)
+        ..price = selected.price
+        ..oldPrice = selected.oldPrice
+        ..stock = selected.stock;
+      go(
+        context,
+        '/order-review',
+        CartLine(product, quantity: quantity, variant: selected.name),
+      );
+      quantity = 1;
+      return;
+    }
     setState(() => choosingVariant = true);
     try {
       if (!store.isCurrentSession(actor)) return;
@@ -123,33 +144,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         store.addToCart(product, quantity, selected.name);
       }
       if (!mounted || !store.isCurrentSession(actor)) return;
-      if (buy) {
-        final target = store.cart
-            .where(
-              (l) => l.product.id == product.id && l.variant == selected.name,
-            )
-            .firstOrNull;
-        if (target == null ||
-            target.quantity != quantity + existing ||
-            target.product.price != selected.price) {
-          toast(context, 'Giỏ hàng đã thay đổi. Vui lòng kiểm tra lại.');
-          go(context, '/cart');
-          return;
-        }
-        for (final line in store.cart) {
-          if (store.isCartLineSelected(line) != (line == target))
-            store.toggleCartLine(line);
-        }
-        go(
-          context,
-          store.signedIn ? '/order-review' : '/login',
-          store.signedIn
-              ? null
-              : AuthReturnIntent.forRoute(store, '/order-review'),
-        );
-      } else {
-        toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
-      }
+      toast(context, 'Đã thêm sản phẩm vào giỏ hàng.');
     } catch (e) {
       if (mounted && store.isCurrentSession(actor))
         toast(context, e.toString());
@@ -494,9 +489,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 24),
-                        const Divider(color: Color(0x0DFFFFFF), height: 1),
-                        const SizedBox(height: 24),
+                        if (apiMode)
+                          const SizedBox(height: 16)
+                        else ...[
+                          const SizedBox(height: 24),
+                          const Divider(color: Color(0x0DFFFFFF), height: 1),
+                          const SizedBox(height: 24),
+                        ],
                         if (!apiMode && p.id == 'merino') ...[
                           Text(
                             'Màu sắc',
@@ -617,9 +616,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             (p.variants.length > 1 ||
                                 p.variants.firstOrNull?.label != 'Tiêu chuẩn'))
                           Material(
-                            type: MaterialType.transparency,
+                            color: const Color(0x0A704937),
+                            borderRadius: BorderRadius.circular(14),
+                            clipBehavior: Clip.antiAlias,
                             child: ListTile(
-                              contentPadding: EdgeInsets.zero,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
                               title: Text(
                                 selectedApiVariant?.label ?? 'Chọn phân loại',
                               ),
@@ -634,7 +637,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ),
                         if (!apiMode && p.id != 'merino' && p.detail.isNotEmpty)
                           Text(p.detail, style: detailSerif(14)),
-                        const SizedBox(height: 32),
+                        SizedBox(height: apiMode ? 20 : 32),
                         const Text(
                           'Mô tả sản phẩm',
                           style: TextStyle(

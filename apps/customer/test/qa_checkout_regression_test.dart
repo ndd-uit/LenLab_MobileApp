@@ -14,6 +14,62 @@ import 'package:lenlab_customer/features/community/data/support_notifications.da
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets(
+    'opening and exiting direct review twice keeps a three-item cart intact',
+    (tester) async {
+      final store = LenlabStore(
+        repository: MockLenlabRepository(latency: Duration.zero),
+      )..signedIn = true;
+      addTearDown(store.dispose);
+      final p = Product(
+        id: 'hat',
+        name: 'Mũ',
+        image: '',
+        price: 66000,
+        category: '',
+      );
+      store.cart
+        ..clear()
+        ..add(CartLine(p, quantity: 3, variant: 'Xanh'));
+      store.checkoutNote = 'cart only';
+      await tester.pumpWidget(
+        CustomerScope(
+          store: store,
+          child: MaterialApp(
+            theme: P2.theme(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PaymentMethodPage(
+                        overview: true,
+                        addressSource: _Addresses(),
+                        direct: CartLine(p, variant: 'Xanh'),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Mua ngay'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text('Mua ngay'));
+        await tester.pumpAndSettle();
+        expect(find.text('x1'), findsOneWidget);
+        expect(find.text('x3'), findsNothing);
+        expect(find.text('cart only'), findsNothing);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(store.cart.single.quantity, 3);
+        expect(store.checkoutNote, 'cart only');
+      }
+    },
+  );
   test(
     'successful API order consumes its note; a rejected request preserves it',
     () async {
@@ -75,6 +131,63 @@ void main() {
       fail = false;
       await checkout.submit(ApiCheckout.requestId(), 'bankTransfer');
       expect(store.checkoutNote, isEmpty);
+    },
+  );
+
+  test(
+    'direct checkout buys one without consuming the same three in cart',
+    () async {
+      final store = LenlabStore(
+        repository: MockLenlabRepository(latency: Duration.zero),
+        authSource: MockCustomerAuthSource(
+          latency: Duration.zero,
+          accounts: const [
+            CustomerIdentity(
+              id: mockCustomerAId,
+              name: 'QA',
+              email: 'qa@example.test',
+              accessToken: 'test-token',
+            ),
+          ],
+        ),
+      );
+      addTearDown(store.dispose);
+      await store.signIn(identity: 'qa@example.test', password: 'test');
+      store.deliveryAddress = const Address(ownerId: mockCustomerAId);
+      final p = Product(
+        id: 'hat',
+        name: 'Mũ',
+        image: '',
+        price: 66000,
+        category: '',
+        variants: const [
+          ProductVariant(id: 'hat-green', name: 'Xanh', price: 66000, stock: 3),
+        ],
+      );
+      store.cart
+        ..clear()
+        ..add(CartLine(p, quantity: 3, variant: 'Xanh'));
+      store.checkoutNote = 'Giỏ cũ';
+      final client = MockClient((request) async {
+        expect(request.url.path, endsWith('/orders'));
+        final body = jsonDecode(request.body);
+        expect(body['items'], isNull);
+        expect(body['direct'], {
+          'id': 'hat-green',
+          'quantity': 1,
+          'unitPrice': 66000,
+        });
+        expect(body['note'], '');
+        expect(body['voucherCode'], isNull);
+        return http.Response('{"order":{"id":"new"}}', 201);
+      });
+      await ApiCheckout(store, client: client).submit(
+        ApiCheckout.requestId(),
+        'cod',
+        direct: CartLine(p, variant: 'Xanh'),
+      );
+      expect(store.cart.single.quantity, 3);
+      expect(store.checkoutNote, 'Giỏ cũ');
     },
   );
 

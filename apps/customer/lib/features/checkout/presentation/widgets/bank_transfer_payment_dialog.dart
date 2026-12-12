@@ -173,7 +173,9 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
       if (mounted && saved)
         setState(
           () => feedback =
-              'Đã tải ảnh QR. Bạn có thể chọn ảnh này trong app ngân hàng.',
+              !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? 'Đã lưu ảnh QR. Mở thư viện ảnh để chọn mã.'
+              : 'Đã tải ảnh QR.',
         );
     } catch (_) {
       if (mounted)
@@ -409,7 +411,59 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 2,
+                    runSpacing: 8,
+                    children: [
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: P2.brown,
+                          iconSize: 16,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          textStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: downloading ? null : downloadQr,
+                        icon: downloading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.download_outlined),
+                        label: Text(downloading ? 'Đang tải…' : 'Lưu QR'),
+                      ),
+                      if (defaultTargetPlatform == TargetPlatform.android)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: P2.brown,
+                            iconSize: 16,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            textStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onPressed: openBankApp,
+                          icon: const Icon(Icons.account_balance_outlined),
+                          label: const Text('Mở ngân hàng'),
+                        ),
+                    ],
+                  ),
+                  if (feedback != null) ...[
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(feedback!, textAlign: TextAlign.center),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
                   Text(
                     widget.bank,
                     style: const TextStyle(
@@ -428,35 +482,6 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
                     style: TextStyle(color: P2.brown, height: 1.4),
                   ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: downloading ? null : downloadQr,
-                        icon: downloading
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.download_outlined),
-                        label: Text(downloading ? 'Đang tải…' : 'Tải ảnh QR'),
-                      ),
-                      if (defaultTargetPlatform == TargetPlatform.android)
-                        OutlinedButton.icon(
-                          onPressed: openBankApp,
-                          icon: const Icon(Icons.account_balance_outlined),
-                          label: const Text('Mở app ngân hàng'),
-                        ),
-                    ],
-                  ),
-                  if (feedback != null) ...[
-                    const SizedBox(height: 8),
-                    Semantics(liveRegion: true, child: Text(feedback!)),
-                  ],
                 ],
               ),
             ),
