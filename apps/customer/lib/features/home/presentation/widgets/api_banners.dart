@@ -264,31 +264,37 @@ class _BannerPagerState extends State<_BannerPager> {
                           ' trên ' +
                           widget.count.toString(),
                       selected: (pageIndex - 1) % widget.count == index,
-                      child: IconButton(
-                        tooltip: 'Xem banner ' + (index + 1).toString(),
-                        onPressed: () {
-                          controller.animateToPage(
-                            index + 1,
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeOut,
-                          );
-                          scheduleNextSlide();
-                        },
-                        constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
-                        ),
-                        padding: const EdgeInsets.all(8),
-                        icon: Container(
-                          width: (pageIndex - 1) % widget.count == index
-                              ? 20
-                              : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: (pageIndex - 1) % widget.count == index
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: .5),
-                            borderRadius: BorderRadius.circular(8),
+                      child: Tooltip(
+                        message: 'Xem banner ' + (index + 1).toString(),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            controller.animateToPage(
+                              index + 1,
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOut,
+                            );
+                            scheduleNextSlide();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 18,
+                            ),
+                            child: AnimatedContainer(
+                              key: ValueKey('banner-dot-$index'),
+                              duration: const Duration(milliseconds: 180),
+                              width: (pageIndex - 1) % widget.count == index
+                                  ? 18
+                                  : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: (pageIndex - 1) % widget.count == index
+                                    ? Colors.white
+                                    : Colors.white.withValues(alpha: .5),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
                           ),
                         ),
                       ),

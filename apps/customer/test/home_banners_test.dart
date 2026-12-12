@@ -54,6 +54,17 @@ void main() {
     // Paging controls overlay the image, without adding space below it.
     final imageRect = tester.getRect(find.byType(PageView));
     final dotsRect = tester.getRect(find.byTooltip('Xem banner 1'));
+    void checkDots() {
+      final first = tester.getRect(find.byKey(const ValueKey('banner-dot-0')));
+      final second = tester.getRect(find.byKey(const ValueKey('banner-dot-1')));
+      expect(second.left - first.right, closeTo(8, .01));
+      expect(
+        (first.left + second.right) / 2,
+        closeTo(imageRect.center.dx, .01),
+      );
+    }
+
+    checkDots();
     expect(imageRect.contains(dotsRect.topLeft), isTrue);
     expect(dotsRect.bottom, lessThanOrEqualTo(imageRect.bottom));
     await tester.pump(const Duration(seconds: 4));
@@ -72,6 +83,7 @@ void main() {
       tester.widget<HomeHero>(find.byType(HomeHero)).imageLabel,
       'Ảnh phụ',
     );
+    checkDots();
     final pager = tester.widget<PageView>(find.byType(PageView));
     final lastPage = pager.controller!.page!;
     await tester.pump(const Duration(seconds: 1));
