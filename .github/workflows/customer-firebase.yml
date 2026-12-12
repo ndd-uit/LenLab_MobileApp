@@ -51,6 +51,9 @@ jobs:
           flutter-version: '3.47.5'
           channel: stable
           cache: true
+          # Kotlin plugin sources and the checkout must share a Windows drive.
+          cache-path: ${{ runner.temp }}/flutter-sdk
+          pub-cache-path: ${{ runner.temp }}/pub-cache
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -81,6 +84,8 @@ jobs:
           BUILD_SEQUENCE: ${{ github.run_number }}
         run: |
           $buildNumber = 1000 + [int]$env:BUILD_SEQUENCE
+          # This is a cold release build; avoid Kotlin incremental cache failures.
+          Add-Content -LiteralPath android/gradle.properties -Value "`nkotlin.incremental=false"
           flutter build apk --release --no-pub --dart-define-from-file=config/android-test.json --build-number=$buildNumber
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item -LiteralPath build/app/outputs/flutter-apk/app-release.apk -Destination build/app/outputs/flutter-apk/LENLAB-test.apk
