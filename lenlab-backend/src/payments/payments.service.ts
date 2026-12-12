@@ -13,6 +13,7 @@ import { VNPayService } from './vnpay.service.js';
 import { ConfigService } from '@nestjs/config';
 import { timingSafeEqual } from 'node:crypto';
 import { UnauthorizedException } from '@nestjs/common';
+import { fetchPaymentQr } from './payment-qr.js';
 
 @Injectable()
 export class PaymentsService {
@@ -57,6 +58,7 @@ export class PaymentsService {
     const quickQr = `https://vietqr.app/img?${params}`;
 
     return {
+      orderCode,
       bank,
       account,
       holder,
@@ -67,6 +69,13 @@ export class PaymentsService {
       serverTime: new Date().toISOString(),
       instruction: 'Vui lòng ghi chính xác mã đơn hàng vào nội dung chuyển khoản để hệ thống tự động xác thực.',
     };
+  }
+
+  async downloadBankTransferQr(orderCode: string, userId: string) {
+    // Reuse ownership, method, status and expiry checks; downloading never
+    // confirms payment or changes the order.
+    const info = await this.getBankTransferInfo(orderCode, userId);
+    return fetchPaymentQr(info.qrUrl);
   }
 
   async handleSepayWebhook(authorization: string | undefined, payload: Record<string, unknown>) {

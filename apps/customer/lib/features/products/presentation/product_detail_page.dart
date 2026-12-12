@@ -375,7 +375,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 color: Color(0xCC080808),
                               ),
                             ),
-                            if ((apiMode ? selectedApiVariant?.oldPrice : p.oldPrice) case final oldPrice?)
+                            if ((apiMode
+                                    ? selectedApiVariant?.oldPrice
+                                    : p.oldPrice)
+                                case final oldPrice?)
                               Text(
                                 money(oldPrice).replaceAll('đ', '₫'),
                                 style: const TextStyle(
@@ -532,7 +535,27 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                             children: [
                               for (final variant in p.variants)
                                 ChoiceChip(
-                                  label: Text(variant.name),
+                                  label: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(variant.name),
+                                      if ([variant.color, variant.size].any(
+                                        (v) => v?.trim().isNotEmpty ?? false,
+                                      ))
+                                        Text(
+                                          [variant.color, variant.size]
+                                              .whereType<String>()
+                                              .where((v) => v.trim().isNotEmpty)
+                                              .join(' · '),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                   selected: identical(
                                     selectedApiVariant,
                                     variant,

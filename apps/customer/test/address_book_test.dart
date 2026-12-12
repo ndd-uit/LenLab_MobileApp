@@ -2,10 +2,78 @@ import 'package:lenlab_customer/features/auth/presentation/auth_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lenlab_customer/app/customer_app.dart';
+import 'package:lenlab_customer/app/customer_scope.dart';
+import 'package:lenlab_customer/features/address_book/presentation/widgets/address_book_card.dart';
 import 'package:lenlab_customer/features/address_book/presentation/address_book_page.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets('checkout address selection never changes the saved default', (
+    tester,
+  ) async {
+    final store = LenlabStore(
+      repository: MockLenlabRepository(latency: Duration.zero),
+    )..signedIn = true;
+    addTearDown(store.dispose);
+    const saved = Address(
+      id: 'saved',
+      ownerId: mockCustomerAId,
+      name: 'Saved default',
+      isDefault: true,
+    );
+    const other = Address(
+      id: 'other',
+      ownerId: mockCustomerAId,
+      name: 'This order only',
+      isDefault: false,
+    );
+    store.addresses
+      ..clear()
+      ..addAll([saved, other]);
+    store.deliveryAddress = saved;
+    Address? picked;
+    await tester.pumpWidget(
+      CustomerScope(
+        store: store,
+        child: MaterialApp(
+          theme: P2.theme(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  picked = await Navigator.push<Address>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AddressBookPage(
+                        selecting: true,
+                        selectedId: 'other',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Choose for checkout'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Choose for checkout'));
+    await tester.pumpAndSettle();
+    final cards = tester
+        .widgetList<AddressBookCard>(find.byType(AddressBookCard))
+        .toList();
+    expect(cards.where((c) => c.selected).single.address.id, 'other');
+    expect(find.text('Đang chọn'), findsNothing);
+    expect(find.text('Giao đến địa chỉ này'), findsNothing);
+    expect(find.byTooltip('Đặt This order only làm mặc định'), findsNothing);
+    await tester.tap(find.text('This order only'));
+    await tester.pumpAndSettle();
+    expect(picked?.id, 'other');
+    expect(store.addresses.where((a) => a.isDefault).single, same(saved));
+    expect(store.deliveryAddress, same(saved)); // caller owns the order draft
+    expect(tester.takeException(), isNull);
+  });
   for (final width in [360.0, 390.0, 430.0]) {
     testWidgets(
       'address book $width scales, scrolls and never changes checkout',

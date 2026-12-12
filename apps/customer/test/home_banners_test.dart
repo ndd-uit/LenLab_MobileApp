@@ -51,6 +51,11 @@ void main() {
     expect(find.byType(Card), findsNothing);
     expect(find.byTooltip('Banner tiếp theo'), findsNothing);
     expect(find.byTooltip('Banner trước'), findsNothing);
+    // Paging controls overlay the image, without adding space below it.
+    final imageRect = tester.getRect(find.byType(PageView));
+    final dotsRect = tester.getRect(find.byTooltip('Xem banner 1'));
+    expect(imageRect.contains(dotsRect.topLeft), isTrue);
+    expect(dotsRect.bottom, lessThanOrEqualTo(imageRect.bottom));
     await tester.pump(const Duration(seconds: 4));
     await tester.drag(
       find.byType(PageView),

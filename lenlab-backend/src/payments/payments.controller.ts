@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from '../common/decorators/public.decorator.js';
@@ -14,6 +14,18 @@ export class PaymentsController {
   @Post('sepay/webhook')
   handleSepayWebhook(@Headers('authorization') auth: string | undefined, @Body() payload: Record<string, unknown>) {
     return this.paymentsService.handleSepayWebhook(auth, payload);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('bank-transfer/:orderCode/qr-image')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Tải ảnh QR của đơn đang chờ thanh toán (base64)' })
+  downloadBankTransferQr(
+    @CurrentUser('id') userId: string,
+    @Param('orderCode') orderCode: string,
+  ) {
+    return this.paymentsService.downloadBankTransferQr(orderCode, userId);
   }
 
   @ApiBearerAuth()

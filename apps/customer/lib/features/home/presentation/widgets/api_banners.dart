@@ -90,6 +90,7 @@ class ApiBannersState extends State<ApiBanners> {
           imageLabel: row['title'] as String?,
           link: _destination(row['link']),
           showDefaultLink: false,
+          linkBottomInset: banners.length > 1 ? 48 : 16.5,
         );
       }
 
@@ -207,73 +208,97 @@ class _BannerPagerState extends State<_BannerPager> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      AspectRatio(
-        aspectRatio: HomeHero.aspectRatio,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: (notification) {
-            if (notification.depth == 0) {
-              if (notification is ScrollStartNotification) nextSlide?.cancel();
-              if (notification is ScrollEndNotification) finishScroll();
-            }
-            return false;
-          },
-          child: PageView.builder(
-            controller: controller,
-            scrollBehavior: ScrollConfiguration.of(context).copyWith(
-              dragDevices: {
-                ...ScrollConfiguration.of(context).dragDevices,
-                PointerDeviceKind.mouse,
-              },
-            ),
-            itemCount: widget.count + 2,
-            onPageChanged: (value) {
-              setState(() => pageIndex = value);
-              preloadNext();
-            },
-            itemBuilder: (_, i) => widget.hero((i - 1) % widget.count),
-          ),
-        ),
-      ),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: HomeHero.aspectRatio,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(15),
+      child: Stack(
         children: [
-          for (var index = 0; index < widget.count; index++)
-            Semantics(
-              label:
-                  'Banner ' +
-                  (index + 1).toString() +
-                  ' trên ' +
-                  widget.count.toString(),
-              selected: (pageIndex - 1) % widget.count == index,
-              child: IconButton(
-                tooltip: 'Xem banner ' + (index + 1).toString(),
-                onPressed: () {
-                  controller.animateToPage(
-                    index + 1,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOut,
-                  );
-                  scheduleNextSlide();
-                },
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                padding: const EdgeInsets.all(8),
-                icon: Container(
-                  width: (pageIndex - 1) % widget.count == index ? 20 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: (pageIndex - 1) % widget.count == index
-                        ? P2.brown
-                        : P2.brown.withValues(alpha: .25),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+          Positioned.fill(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification.depth == 0) {
+                  if (notification is ScrollStartNotification)
+                    nextSlide?.cancel();
+                  if (notification is ScrollEndNotification) finishScroll();
+                }
+                return false;
+              },
+              child: PageView.builder(
+                controller: controller,
+                scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                  dragDevices: {
+                    ...ScrollConfiguration.of(context).dragDevices,
+                    PointerDeviceKind.mouse,
+                  },
                 ),
+                itemCount: widget.count + 2,
+                onPageChanged: (value) {
+                  setState(() => pageIndex = value);
+                  preloadNext();
+                },
+                itemBuilder: (_, i) => widget.hero((i - 1) % widget.count),
               ),
             ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0x66000000)],
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var index = 0; index < widget.count; index++)
+                    Semantics(
+                      label:
+                          'Banner ' +
+                          (index + 1).toString() +
+                          ' trên ' +
+                          widget.count.toString(),
+                      selected: (pageIndex - 1) % widget.count == index,
+                      child: IconButton(
+                        tooltip: 'Xem banner ' + (index + 1).toString(),
+                        onPressed: () {
+                          controller.animateToPage(
+                            index + 1,
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOut,
+                          );
+                          scheduleNextSlide();
+                        },
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        padding: const EdgeInsets.all(8),
+                        icon: Container(
+                          width: (pageIndex - 1) % widget.count == index
+                              ? 20
+                              : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: (pageIndex - 1) % widget.count == index
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: .5),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
-    ],
+    ),
   );
 }

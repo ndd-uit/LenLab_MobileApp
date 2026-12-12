@@ -7,6 +7,8 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/qr_download.dart';
+import '../../../../app/customer_scope.dart';
+import '../../../../shared/data/customer_api.dart';
 
 import '../../../../shared/widgets/bank_payment_deadline.dart';
 
@@ -22,6 +24,7 @@ class BankTransferPaymentDialog extends StatefulWidget {
     this.expiresAt,
     this.serverTime,
     this.checkPayment,
+    this.orderCode,
   });
 
   /// Used by checkout and order detail so both render the same backend data.
@@ -55,6 +58,9 @@ class BankTransferPaymentDialog extends StatefulWidget {
     }
     return BankTransferPaymentDialog(
       checkPayment: checkPayment,
+      orderCode: data['orderCode'] is String
+          ? data['orderCode'] as String
+          : null,
       qrUrl: url,
       bank: bank,
       holder: holder,
@@ -74,6 +80,7 @@ class BankTransferPaymentDialog extends StatefulWidget {
   final num amount;
   final DateTime? expiresAt, serverTime;
   final String reference;
+  final String? orderCode;
 
   @override
   State<BankTransferPaymentDialog> createState() =>
@@ -149,22 +156,20 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
       feedback = null;
     });
     try {
-      if (kIsWeb) {
-        // VietQR does not allow cross-origin fetches. Open the image directly
-        // so the browser can display/save it without a failing CORS request.
-        final opened = await launchUrl(
-          widget.qrUrl,
-          webOnlyWindowName: '_blank',
-        );
-        if (mounted)
-          setState(
-            () => feedback = opened
-                ? 'Ảnh QR đã mở ở thẻ mới. Nhấn giữ hoặc bấm chuột phải vào ảnh để lưu.'
-                : 'Không mở được ảnh QR. Vui lòng cho phép mở thẻ mới rồi thử lại.',
-          );
-        return;
+      final code = widget.orderCode;
+      if (kIsWeb && code == null) {
+        throw const RepositoryException('Vui lòng mở lại mã QR để tải ảnh.');
       }
-      final saved = await downloadPaymentQr(widget.qrUrl, widget.reference);
+      final api = code == null ? null : CustomerApi(CustomerScope.of(context));
+      final saved = await downloadPaymentQr(
+        widget.qrUrl,
+        widget.reference,
+        loadImage: api == null
+            ? null
+            : () => api.request(
+                '/payments/bank-transfer/${Uri.encodeComponent(code!)}/qr-image',
+              ),
+      );
       if (mounted && saved)
         setState(
           () => feedback =
@@ -437,21 +442,10 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Icon(
-                                kIsWeb
-                                    ? Icons.open_in_new
-                                    : Icons.download_outlined,
-                              ),
-                        label: Text(
-                          downloading
-                              ? 'Đang mở…'
-                              : kIsWeb
-                              ? 'Mở ảnh QR'
-                              : 'Tải ảnh QR',
-                        ),
+                            : const Icon(Icons.download_outlined),
+                        label: Text(downloading ? 'Đang tải…' : 'Tải ảnh QR'),
                       ),
-                      if (!kIsWeb &&
-                          defaultTargetPlatform == TargetPlatform.android)
+                      if (defaultTargetPlatform == TargetPlatform.android)
                         OutlinedButton.icon(
                           onPressed: openBankApp,
                           icon: const Icon(Icons.account_balance_outlined),

@@ -10,6 +10,7 @@ import 'package:lenlab_admin/features/conversations/data/admin_conversations_sou
 import 'package:lenlab_admin/features/conversations/data/api_admin_conversations_source.dart';
 import 'package:lenlab_admin/features/conversations/presentation/admin_conversations_page.dart';
 import 'package:lenlab_admin/shared/layout/admin_sidebar.dart';
+import 'package:lenlab_shared/lenlab_shared.dart';
 
 class _ConversationSource implements LiveAdminConversationsSource {
   final pending = Completer<AdminConversationMessage>();
@@ -381,6 +382,7 @@ void main() {
     final source = _ConversationSource();
     await tester.pumpWidget(
       MaterialApp(
+        theme: P2.theme(admin: true),
         home: Scaffold(body: AdminConversationsPage(source: source)),
       ),
     );
@@ -392,6 +394,20 @@ void main() {
     await tester.enterText(reply, ' Phản hồi cho A ');
     await tester.pumpAndSettle();
     await tester.ensureVisible(send);
+    final fieldRect = tester.getRect(
+      find.byKey(const ValueKey('conversation-composer-field')),
+    );
+    final sendRect = tester.getRect(send);
+    expect(fieldRect.height, closeTo(48, .1));
+    expect(fieldRect.top, closeTo(sendRect.top, .1));
+    expect(fieldRect.bottom, closeTo(sendRect.bottom, .1));
+    final borderBox = InputDecorator.containerOf(
+      tester.element(
+        find.descendant(of: reply, matching: find.byType(EditableText)),
+      ),
+    )!;
+    expect(borderBox.size.height, closeTo(48, .1));
+    expect(borderBox.localToGlobal(Offset.zero).dy, closeTo(sendRect.top, .1));
     await tester.tap(send);
     await tester.pump();
     expect(source.sent, [('a', 'Phản hồi cho A')]);

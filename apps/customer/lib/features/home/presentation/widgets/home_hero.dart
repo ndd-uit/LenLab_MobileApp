@@ -11,8 +11,10 @@ class HomeHero extends StatelessWidget {
     this.imageLabel,
     this.link,
     this.showDefaultLink = true,
+    this.linkBottomInset = 16.5,
   });
   final bool showDefaultLink;
+  final double linkBottomInset;
 
   final String? imageUrl, imageLabel, link;
   static const aspectRatio = 358 / 508.696;
@@ -56,7 +58,7 @@ class HomeHero extends StatelessWidget {
             _defaultImage,
           if (link != null || showDefaultLink)
             Positioned(
-              bottom: 16.5,
+              bottom: linkBottomInset,
               left: 0,
               right: 0,
               child: Center(

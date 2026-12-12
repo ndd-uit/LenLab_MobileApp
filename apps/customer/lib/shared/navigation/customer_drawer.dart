@@ -56,16 +56,20 @@ class _CustomerDrawerState extends State<CustomerDrawer> {
         for (final (label, route, icon) in const [
           ('Trang chủ', '/', Icons.home_outlined),
           ('Sản phẩm', '/products', Icons.checkroom_outlined),
-          ('Câu hỏi thường gặp', '/faq', Icons.help_outline),
           ('Đơn hàng của tôi', '/orders', Icons.receipt_long_outlined),
           ('Ví voucher', '/vouchers', Icons.confirmation_number_outlined),
           ('Trợ lý LENLAB', '/chat', Icons.chat_bubble_outline),
           ('Trung tâm hỗ trợ', '/live-support', Icons.headset_mic_outlined),
+          ('Câu hỏi thường gặp', '/faq', Icons.help_outline),
           ('Về chúng tôi', '/about', Icons.eco_outlined),
         ])
           DrawerEntry(
             label: label,
-            icon: route == '/live-support' ? SupportUnreadBadge(child: Icon(icon, size: 22, color: P2.brown)) : Icon(icon, size: 22, color: P2.brown),
+            icon: route == '/live-support'
+                ? SupportUnreadBadge(
+                    child: Icon(icon, size: 22, color: P2.brown),
+                  )
+                : Icon(icon, size: 22, color: P2.brown),
             onTap: () => open(route),
           )
       else

@@ -4,6 +4,24 @@ import 'package:lenlab_customer/features/cart/presentation/widgets/cart_summary.
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets('no applied discount means no after-discount subtotal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: CartSummary(subtotal: 405000, discount: 0)),
+      ),
+    );
+    expect(find.text('Tiền hàng sau giảm'), findsNothing);
+    expect(find.text(money(405000)), findsOneWidget);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: CartSummary(subtotal: 405000, discount: 50000)),
+      ),
+    );
+    expect(find.text('Tiền hàng sau giảm'), findsOneWidget);
+    expect(find.text(money(355000)), findsOneWidget);
+  });
   for (final scenario in [
     (CheckoutQuoteStatus.loading, 'LOADING', 'Đang tính ưu đãi'),
     (CheckoutQuoteStatus.needsContext, 'ADDRESS_REQUIRED', 'Nhập địa chỉ'),

@@ -1,4 +1,7 @@
 import 'package:flutter/services.dart';
+
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -59,4 +62,43 @@ void main() {
       throwsA(isA<RepositoryException>()),
     );
   });
+  test(
+    'saves server-provided bytes without fetching the cross-origin image',
+    () async {
+      MethodCall? call;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (value) async {
+            call = value;
+            return true;
+          });
+      final client = MockClient(
+        (_) async => throw StateError('No external fetch'),
+      );
+      final bytes = [137, 80, 78, 71, 13, 10, 26, 10];
+      expect(
+        await downloadPaymentQr(
+          Uri.parse('https://vietqr.app/img'),
+          'LEN00012',
+          client: client,
+          loadImage: () async => {
+            'data': base64Encode(bytes),
+            'mime': 'image/png',
+          },
+        ),
+        isTrue,
+      );
+      expect(call?.arguments['bytes'], bytes);
+      await expectLater(
+        downloadPaymentQr(
+          Uri.parse('https://vietqr.app/img'),
+          'LEN00012',
+          client: client,
+          loadImage: () async => {
+            'data': base64Encode(utf8.encode('<html>error</html>')),
+          },
+        ),
+        throwsA(isA<RepositoryException>()),
+      );
+    },
+  );
 }

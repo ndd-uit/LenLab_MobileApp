@@ -30,6 +30,7 @@ class _SelectedConversationState extends State<SelectedConversation> {
   bool _loading = false;
   bool _sending = false;
   bool _resolving = false;
+  bool _replyFocused = false;
   String? _resolvedMessageId;
   String? _error;
 
@@ -422,51 +423,92 @@ class _SelectedConversationState extends State<SelectedConversation> {
   );
 
   Widget _composer(bool hasMessages) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.end,
     children: [
       Expanded(
-        child: TextField(
-          key: const ValueKey('conversation-reply'),
-          controller: _reply,
-          enabled: !_sending && hasMessages,
-          maxLength: 2000,
-          minLines: 1,
-          maxLines: 4,
-          textInputAction: TextInputAction.send,
-          onEditingComplete: () {},
-          onSubmitted: (_) => _send(),
-          decoration: const InputDecoration(
-            hintText: 'Nhập phản hồi cho khách hàng…',
-            counterText: '',
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            constraints: BoxConstraints(minHeight: 48),
-            border: OutlineInputBorder(),
+        child: Focus(
+          onFocusChange: (value) => setState(() => _replyFocused = value),
+          child: Container(
+            key: const ValueKey('conversation-composer-field'),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9FAFB),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: _replyFocused
+                    ? conversationInk
+                    : const Color(0xFFE5E7EB),
+                width: _replyFocused ? 2 : 1,
+              ),
+            ),
+            child: TextField(
+              key: const ValueKey('conversation-reply'),
+              controller: _reply,
+              enabled: !_sending && hasMessages,
+              maxLength: 2000,
+              buildCounter: (
+                _, {
+                required currentLength,
+                required isFocused,
+                maxLength,
+              }) => null,
+              minLines: 1,
+              maxLines: 4,
+              style: const TextStyle(fontSize: 14, height: 20 / 14),
+              textInputAction: TextInputAction.send,
+              onEditingComplete: () {},
+              onSubmitted: (_) => _send(),
+              decoration: const InputDecoration(
+                filled: false,
+                hintText: 'Nhập phản hồi cho khách hàng…',
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                constraints: BoxConstraints(minHeight: 48),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
           ),
-          onChanged: (_) => setState(() {}),
         ),
       ),
       const SizedBox(width: 8),
       Tooltip(
         message: 'Gửi phản hồi',
-        child: FilledButton(
-          key: const ValueKey('conversation-send'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            maximumSize: const Size(48, 48),
-            padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: FilledButton(
+            key: const ValueKey('conversation-send'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              maximumSize: const Size(48, 48),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
+            ),
+            onPressed:
+                _loading ||
+                    _sending ||
+                    !hasMessages ||
+                    _reply.text.trim().isEmpty
+                ? null
+                : _send,
+            child: _sending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.send, size: 19),
           ),
-          onPressed:
-              _loading || _sending || !hasMessages || _reply.text.trim().isEmpty
-              ? null
-              : _send,
-          child: _sending
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.send, size: 19),
         ),
       ),
     ],

@@ -282,45 +282,30 @@ class _AddressBookPageState extends State<_AddressBookPageContent> {
                                 itemCount: addresses.length,
                                 separatorBuilder: (_, _) =>
                                     const SizedBox(height: 16),
-                                itemBuilder: (_, index) => Column(
-                                  children: [
-                                    if (widget.selecting)
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: TextButton.icon(
-                                          icon: Icon(
-                                            addresses[index].id ==
-                                                    widget.selectedId
-                                                ? Icons.check_circle
-                                                : Icons.radio_button_unchecked,
-                                          ),
-                                          label: Text(
-                                            addresses[index].id ==
-                                                    widget.selectedId
-                                                ? 'Đang chọn'
-                                                : 'Giao đến địa chỉ này',
-                                          ),
-                                          onPressed: locked
-                                              ? null
-                                              : () => Navigator.pop(
-                                                  context,
-                                                  addresses[index],
-                                                ),
+                                itemBuilder: (_, index) => AddressBookCard(
+                                  address: addresses[index],
+                                  selecting: widget.selecting,
+                                  selected: widget.selectedId == null
+                                      ? addresses[index].isDefault
+                                      : addresses[index].id ==
+                                            widget.selectedId,
+                                  onSelect: locked
+                                      ? null
+                                      : () => Navigator.pop(
+                                          context,
+                                          addresses[index],
                                         ),
-                                      ),
-                                    AddressBookCard(
-                                      address: addresses[index],
-                                      onEdit: () => edit(addresses[index]),
-                                      onDelete: locked
-                                          ? null
-                                          : () => remove(addresses[index]),
-                                      onSetDefault:
-                                          locked || addresses[index].isDefault
-                                          ? null
-                                          : () => setDefault(addresses[index]),
-                                      alternateDeleteIcon: index.isEven,
-                                    ),
-                                  ],
+                                  onEdit: () => edit(addresses[index]),
+                                  onDelete: locked
+                                      ? null
+                                      : () => remove(addresses[index]),
+                                  onSetDefault:
+                                      widget.selecting ||
+                                          locked ||
+                                          addresses[index].isDefault
+                                      ? null
+                                      : () => setDefault(addresses[index]),
+                                  alternateDeleteIcon: index.isEven,
                                 ),
                               );
                             },
