@@ -15,6 +15,10 @@ export enum PaymentMethod {
 }
 
 export class CreateOrderDto {
+  @ApiPropertyOptional({type: SelectedCartItemDto,description:'Mua ngay, id là ID phân loại'})
+  @IsOptional() @ValidateNested() @Type(() => SelectedCartItemDto)
+  direct?: SelectedCartItemDto;
+
   @ApiPropertyOptional({ description: 'Mã chống tạo trùng cho lượt đặt đơn' })
   @IsOptional() @IsUUID() requestId?: string;
 
