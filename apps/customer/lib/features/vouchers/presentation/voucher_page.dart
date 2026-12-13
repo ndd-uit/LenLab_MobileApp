@@ -20,7 +20,9 @@ class VoucherPage extends StatelessWidget {
     this.source,
     this.copyCode,
     this.eligibilitySource,
+    this.direct,
   });
+  final CartLine? direct;
   final VoucherSource? source;
   final Future<void> Function(String)? copyCode;
   final VoucherEligibilitySource? eligibilitySource;
@@ -30,6 +32,7 @@ class VoucherPage extends StatelessWidget {
     return KeyedSubtree(
       key: ValueKey((store.userId, store.sessionGeneration)),
       child: _VoucherPageContent(
+        direct: direct,
         source: source,
         copyCode: copyCode,
         eligibilitySource: eligibilitySource,
@@ -43,7 +46,9 @@ class _VoucherPageContent extends StatefulWidget {
     this.source,
     this.copyCode,
     this.eligibilitySource,
+    this.direct,
   });
+  final CartLine? direct;
   final VoucherSource? source;
   final Future<void> Function(String)? copyCode;
   final VoucherEligibilitySource? eligibilitySource;
@@ -56,6 +61,7 @@ class _VoucherPageState extends State<_VoucherPageContent> {
   VoucherSource? source;
   Future<List<WalletVoucher>>? request;
   String? inputError;
+  bool checkingDirect = false;
   CustomerSessionStamp? session;
   @override
   void didChangeDependencies() {
@@ -112,7 +118,11 @@ class _VoucherPageState extends State<_VoucherPageContent> {
       backToCart();
       return;
     }
-    await evaluate(campaignId: voucher.id, returnToCart: true);
+    if (widget.direct != null) {
+      await evaluate(code: voucher.code);
+    } else {
+      await evaluate(campaignId: voucher.id, returnToCart: true);
+    }
   }
 
   Future<void> evaluate({
@@ -128,6 +138,40 @@ class _VoucherPageState extends State<_VoucherPageContent> {
               widget.eligibilitySource == null
           ? ApiVoucherEligibilitySource(store)
           : null;
+      final line = widget.direct;
+      if (line != null) {
+        if (checkingDirect || apiSource == null) return;
+        checkingDirect = true;
+        try {
+          final result = await apiSource.evaluate(
+            VoucherEvaluationContext(
+              session: session!,
+              key: 'direct',
+              legacyCoupon: '',
+              hasAddress: store.deliveryAddress != null,
+              lines: [
+                VoucherEvaluationLine(
+                  productId: line.product.id,
+                  variant: line.variant,
+                  quantity: line.quantity,
+                  unitPriceVnd: line.product.price,
+                ),
+              ],
+            ),
+            code: code,
+          );
+          if (!canAct) return;
+          final valid = apiSource.validatedCode;
+          if (valid == null) {
+            toast(context, evaluationMessage(result));
+          } else {
+            Navigator.pop(context, (valid, result.itemsDiscountVnd));
+          }
+        } finally {
+          checkingDirect = false;
+        }
+        return;
+      }
       final result = await store.evaluateVoucher(
         widget.eligibilitySource ??
             apiSource ??
@@ -390,8 +434,15 @@ class _VoucherPageState extends State<_VoucherPageContent> {
                           style: const TextStyle(color: Color(0xFF7A2929)),
                         ),
                       ),
-                    exitAction(CustomerScope.of(context)),
-                    if (CustomerScope.of(context).coupon.isNotEmpty &&
+                    if (widget.direct == null)
+                      exitAction(CustomerScope.of(context))
+                    else
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, ('', 0)),
+                        child: const Text('Không dùng voucher'),
+                      ),
+                    if (widget.direct == null &&
+                        CustomerScope.of(context).coupon.isNotEmpty &&
                         CustomerScope.of(context).checkoutLines.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),

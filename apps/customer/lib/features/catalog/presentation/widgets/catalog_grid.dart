@@ -39,37 +39,28 @@ class CatalogGrid extends StatelessWidget {
       );
     }
     final cards = [first, if (second is CatalogProductCard) second];
-    double titleHeight = first.featured
-        ? 0
-        : MediaQuery.textScalerOf(context).scale(40);
-    final reserveOldPrice = cards.any((card) => card.product.oldPrice != null);
+    double titleHeight = 0;
     for (final card in cards) {
-      final titleStyle = P2
-          .serif(16, weight: FontWeight.w600)
-          .copyWith(height: card.featured ? 1.5 : 1.25, letterSpacing: 0);
-      final titlePainter = TextPainter(
-        text: TextSpan(text: card.product.name, style: titleStyle),
+      final painter = TextPainter(
+        text: TextSpan(
+          text: card.product.name,
+          style: CatalogProductCard.titleStyle,
+        ),
+        maxLines: 2,
+        ellipsis: '…',
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout(maxWidth: width);
-      if (titlePainter.height > titleHeight) titleHeight = titlePainter.height;
-      titlePainter.dispose();
+      if (painter.height > titleHeight) titleHeight = painter.height;
+      painter.dispose();
     }
-    Widget align(CatalogProductCard card) => card.featured
-        ? CatalogProductCard.featured(
-            key: card.key,
-            product: card.product,
-            badge: card.badge,
-            topRight: card.topRight,
-            titleHeight: titleHeight,
-          )
-        : CatalogProductCard(
-            key: card.key,
-            product: card.product,
-            titleHeight: titleHeight,
-            reserveOldPrice: reserveOldPrice,
-            topRight: card.topRight,
-          );
+    Widget align(CatalogProductCard card) => CatalogProductCard(
+      key: card.key,
+      product: card.product,
+      titleHeight: titleHeight,
+      topRight: card.topRight,
+      badge: card.badge,
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -97,11 +88,11 @@ class CatalogLoading extends StatelessWidget {
             (_) => Column(
               children: [
                 AspectRatio(
-                  aspectRatio: 4 / 5,
+                  aspectRatio: CatalogProductCard.ratio,
                   child: Container(
                     decoration: BoxDecoration(
                       color: P2.rose.withValues(alpha: .4),
-                      borderRadius: BorderRadius.circular(32),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
                 ),

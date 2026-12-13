@@ -35,6 +35,7 @@ class _ChatPageState extends State<ChatPage> {
   String? nextCursor;
   String? error;
   _ChatFailure? failedAction;
+  bool get awaitingReply => busy && !widget.support && pendingText != null;
   String? pendingText, pendingRequestId;
   CustomerSessionStamp? pendingActor;
   Timer? timer;
@@ -140,10 +141,12 @@ class _ChatPageState extends State<ChatPage> {
           }
         });
         if (follow) showLatest(animate: !first);
-        if (widget.support &&
+        if (mounted &&
+            widget.support &&
             ModalRoute.of(context)?.isCurrent == true &&
             (WidgetsBinding.instance.lifecycleState == null ||
-                WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed)) {
+                WidgetsBinding.instance.lifecycleState ==
+                    AppLifecycleState.resumed)) {
           unawaited(
             SupportNotificationScope.maybeOf(context)
                     ?.read(rows)
@@ -230,6 +233,10 @@ class _ChatPageState extends State<ChatPage> {
       error = null;
       failedAction = null;
     });
+    if (!widget.support) {
+      input.clear();
+      showLatest();
+    }
     try {
       final response = await api!.request(
         widget.support ? '/support' : '/chatbot/conversation',
@@ -243,7 +250,7 @@ class _ChatPageState extends State<ChatPage> {
       pendingRequestId = null;
       pendingText = null;
       pendingActor = null;
-      if (input.text.trim() == text) input.clear();
+      if (widget.support && input.text.trim() == text) input.clear();
       if (!widget.support && response is Map && response['messages'] is List) {
         setState(() {
           final ids = messages.map((row) => row['id']).toSet();
@@ -265,6 +272,12 @@ class _ChatPageState extends State<ChatPage> {
         setState(() {
           error = e.toString();
           failedAction = _ChatFailure.send;
+          if (!widget.support && input.text.isEmpty) {
+            input.value = TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            );
+          }
         });
       }
     } finally {
@@ -279,10 +292,13 @@ class _ChatPageState extends State<ChatPage> {
   };
 
   Widget messageRow(BuildContext context, int i) {
-    final m = messages[i] as Map;
+    final pending = i == messages.length;
+    final m = pending
+        ? {'sender_type': 'user', 'content': pendingText}
+        : messages[i] as Map;
     final mine = m['sender_type'] == 'user';
     return Align(
-      key: i == messages.length - 1
+      key: !awaitingReply && i == messages.length - 1
           ? latestMessage
           : ValueKey('chat-message-${m['id'] ?? i}'),
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -428,7 +444,7 @@ class _ChatPageState extends State<ChatPage> {
               Positioned.fill(
                 child: loading && !hasHistory
                     ? const Center(child: CircularProgressIndicator())
-                    : messages.isEmpty
+                    : messages.isEmpty && !awaitingReply
                     ? Center(
                         child: Text(
                           widget.support
@@ -477,9 +493,17 @@ class _ChatPageState extends State<ChatPage> {
                             padding: const EdgeInsets.all(16),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
-                                (context, i) =>
-                                    messageRow(context, olderCount + i),
-                                childCount: messages.length - olderCount,
+                                (context, i) {
+                                  final index = olderCount + i;
+                                  if (index > messages.length) {
+                                    return _TypingBubble(key: latestMessage);
+                                  }
+                                  return messageRow(context, index);
+                                },
+                                childCount:
+                                    messages.length -
+                                    olderCount +
+                                    (awaitingReply ? 2 : 0),
                               ),
                             ),
                           ),
@@ -499,17 +523,6 @@ class _ChatPageState extends State<ChatPage> {
             ],
           ),
         ),
-        if (busy && !widget.support)
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 4),
-            child: Semantics(
-              liveRegion: true,
-              child: const Text(
-                'Trợ lý đang trả lời…',
-                style: TextStyle(fontSize: 12),
-              ),
-            ),
-          ),
         SafeArea(
           top: false,
           child: Padding(
@@ -545,7 +558,7 @@ class _ChatPageState extends State<ChatPage> {
                       ? null
                       : send,
                   tooltip: 'Gửi',
-                  icon: busy
+                  icon: busy && widget.support
                       ? const SizedBox(
                           width: 20,
                           height: 20,
@@ -557,6 +570,97 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
         ),
+      ],
+    ),
+  );
+}
+
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble({super.key});
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _TypingDots(),
+            SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Trợ lý đang trả lời…',
+                style: TextStyle(
+                  color: P2.brown,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      animation.stop();
+    } else if (!animation.isAnimating) {
+      animation.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animation,
+    builder: (context, _) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < 3; i++)
+          Container(
+            width: 6,
+            height: 6,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: P2.brown.withValues(
+                alpha: animation.isAnimating
+                    ? .65 + .35 * cos(2 * pi * (animation.value - i / 3))
+                    : .8,
+              ),
+            ),
+          ),
       ],
     ),
   );

@@ -55,7 +55,9 @@ class ApiLenlabRepository implements LenlabRepository {
       page++;
     }
     return all.map((data) {
-      final variants = (data['product_variants'] as List?) ?? [];
+      final variants = ((data['product_variants'] as List?) ?? [])
+          .where((v) => v['is_sellable'] != false)
+          .toList();
       final images = List<dynamic>.from(
         (data['product_images'] as List?) ?? [],
       );
@@ -153,6 +155,8 @@ class ApiLenlabRepository implements LenlabRepository {
                             0)
                 ? (data['old_price'] as num).round()
                 : null),
+        catalogRating: (data['avg_rating'] as num?)?.toDouble(),
+        soldCount: (data['delivered_count'] as num?)?.toInt() ?? 0,
         rating: (data['avg_rating'] as num?)?.toDouble() ?? 0,
         published: data['status'] == 'active',
         description: data['description'] as String? ?? '',

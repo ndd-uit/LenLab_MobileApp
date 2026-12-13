@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/original_price.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +13,77 @@ import 'package:lenlab_customer/features/products/presentation/widgets/detail_re
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 void main() {
+  testWidgets(
+    'shared cards show real discounts, ratings and sales without inventing metadata',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: P2.theme(),
+          home: Scaffold(
+            body: CatalogGrid(
+              children: [
+                CatalogProductCard(
+                  product: Product(
+                    id: 'a',
+                    name: 'Áo Len Cổ Lọ Handknit',
+                    price: 5000,
+                    oldPrice: 50000,
+                    image: '',
+                    category: '',
+                    catalogRating: 4.8,
+                    soldCount: 12,
+                    variants: const [
+                      ProductVariant(name: 'L', price: 5000, stock: 1),
+                      ProductVariant(name: 'M', price: 80000, stock: 1),
+                    ],
+                  ),
+                  topRight: const Icon(Icons.favorite),
+                ),
+                CatalogProductCard(
+                  product: Product(
+                    id: 'b',
+                    name: 'Áo len',
+                    price: 850000,
+                    image: '',
+                    category: '',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('-90%'), findsOneWidget);
+      expect(find.text('4.8'), findsOneWidget);
+      final photo = tester.getRect(find.byType(P2Asset).first);
+      final rating = tester.getRect(find.text('4.8'));
+      expect(photo.contains(rating.center), isTrue);
+      expect(rating.center.dx, lessThan(photo.center.dx));
+      expect(rating.center.dy, greaterThan(photo.center.dy));
+      expect(find.text('Đã bán 12'), findsOneWidget);
+      expect(find.text('4.9'), findsNothing);
+      expect(find.text('Đã bán 0'), findsNothing);
+      final price = find.text('50.000đ');
+      final strike = find.descendant(
+        of: find.ancestor(of: price, matching: find.byType(OriginalPrice)),
+        matching: find.byType(ColoredBox),
+      );
+      expect(tester.getSize(strike).width, tester.getSize(price).width);
+      expect(tester.getSize(strike).height, greaterThanOrEqualTo(1.5));
+      expect(tester.getCenter(strike), tester.getCenter(price));
+      expect(
+        tester.getTopLeft(find.text('Từ 5.000đ')).dy,
+        tester.getTopLeft(find.text('850.000đ')).dy,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final width in [320.0, 360.0, 390.0, 430.0]) {
     testWidgets('related arrows and swipe stay usable at $width', (
       tester,
@@ -117,7 +189,7 @@ void main() {
               child: CatalogGrid(
                 children: [
                   for (final product in products)
-                    CatalogProductCard.featured(product: product),
+                    CatalogProductCard(product: product),
                 ],
               ),
             ),
@@ -126,8 +198,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.text('210.000₫')).dy,
-        closeTo(tester.getTopLeft(find.text('66.000₫')).dy, .1),
+        tester.getTopLeft(find.text('210.000đ')).dy,
+        closeTo(tester.getTopLeft(find.text('66.000đ')).dy, .1),
       );
       expect(tester.takeException(), isNull);
     });
@@ -193,7 +265,6 @@ void main() {
       final card = tester.widget<CatalogProductCard>(
         find.byType(CatalogProductCard),
       );
-      expect(card.featured, isTrue);
       expect(card.product.id, 'available');
       expect(
         find.byKey(const ValueKey('related-product-current')),

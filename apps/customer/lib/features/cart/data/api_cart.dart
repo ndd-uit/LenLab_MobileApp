@@ -65,11 +65,20 @@ class ApiCart {
                   'Dữ liệu giỏ hàng không hợp lệ.',
                 );
               }
-              final product = byId[item['productId']];
-              if (product == null)
-                throw const RepositoryException(
-                  'Có sản phẩm trong giỏ không còn trong danh mục.',
-                );
+              final raw = item['product'];
+              final catalog = byId[item['productId']];
+              final product =
+                  catalog ??
+                  Product(
+                    id: item['productId'] as String,
+                    name: raw is Map && raw['name'] is String
+                        ? raw['name']
+                        : 'Sản phẩm ngừng bán',
+                    price: 0,
+                    stock: 0,
+                    image: '',
+                    category: '',
+                  );
               final selected = product.variants
                   .where(
                     (v) => item['variantId'] != null
@@ -80,11 +89,15 @@ class ApiCart {
               final copy = Product.snapshot(product, image: selected?.imageUrl)
                 ..stock = selected?.stock ?? 0
                 ..oldPrice = selected?.oldPrice;
-              final raw = item['product'];
               if (raw is Map && raw['price'] is num)
                 copy.price = (raw['price'] as num).round();
               final line = CartLine(
                 copy,
+                available:
+                    catalog != null &&
+                    item['available'] != false &&
+                    (product.variants.isEmpty ||
+                        (selected?.stock ?? 0) >= (item['quantity'] as num)),
                 quantity: (item['quantity'] as num).toInt(),
                 variant: item['variant'] as String,
               );
@@ -163,7 +176,9 @@ class ApiCart {
     final id = _ids[line.key];
     if (id == null) throw const RepositoryException('Hãy tải lại giỏ hàng.');
     await _run('PATCH', '/cart/items/${Uri.encodeComponent(id)}', {
-      'quantity': line.quantity + delta,
+      'quantity': !line.available && delta < 0 && line.product.stock > 0
+          ? line.product.stock
+          : line.quantity + delta,
     });
   }
 

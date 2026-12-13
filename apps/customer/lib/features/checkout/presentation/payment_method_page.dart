@@ -6,6 +6,7 @@ import 'package:lenlab_customer/app/customer_scope.dart';
 import 'package:lenlab_customer/app/navigation.dart';
 
 import '../data/api_checkout.dart';
+import '../../vouchers/presentation/voucher_page.dart';
 import '../../orders/data/api_order_source.dart';
 import '../../cart/data/api_cart.dart';
 import '../../address_book/data/api_address_source.dart';
@@ -79,6 +80,26 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   bool vnpay = false;
   String? apiRequestId;
   String? apiRequestMethod;
+  String? directCode;
+  int directDiscount = 0;
+
+  Future<void> chooseVoucher() async {
+    if (apiRequestId != null || submitting) return;
+    final store = CustomerScope.of(context);
+    final actor = store.captureSession();
+    final choice = await Navigator.push<(String, int)>(
+      context,
+      MaterialPageRoute(builder: (_) => VoucherPage(direct: widget.direct)),
+    );
+    if (!mounted || !store.isCurrentSession(actor) || choice == null) return;
+    setState(() {
+      directCode = choice.$1.isEmpty ? null : choice.$1;
+      directDiscount = choice.$2;
+      submissionError = null;
+      load();
+    });
+  }
+
   final note = TextEditingController();
   bool initialized = false, loadingAddress = false;
   String? addressError;
@@ -171,13 +192,19 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
         ),
       const SizedBox(height: 16),
       OrderReviewProducts(lines: lines(store)),
+      if (widget.direct != null && store.repository is! MockLenlabRepository)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.confirmation_number_outlined),
+          title: Text(directCode ?? 'Chọn mã giảm giá'),
+          subtitle: directCode == null
+              ? null
+              : Text('Giảm ${money(directDiscount)}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: apiRequestId == null ? chooseVoucher : null,
+        ),
       const SizedBox(height: 16),
-      OrderReviewNotes(
-        controller: note,
-        onChanged: (value) {
-          if (widget.direct == null) store.checkoutNote = value;
-        },
-      ),
+      OrderReviewNotes(controller: note),
       const SizedBox(height: 16),
     ],
   );
@@ -196,7 +223,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
         validateReviewAmounts(
           totals,
           subtotal: widget.direct!.total,
-          discount: 0,
+          discount: directDiscount,
         );
       }
       if (expectedContext != store.voucherContextKey) {
@@ -228,7 +255,9 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
         apiRequestId!,
         method,
         direct: widget.direct,
-        directNote: note.text,
+        orderNote: note.text,
+        directCode: directCode,
+        directDiscount: directDiscount,
       );
       if (!mounted || !store.isCurrentSession(actor)) return;
       final order = result['order'] as Map;
@@ -251,10 +280,26 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                 current?.payment == PaymentState.confirmed &&
                 current?.state != OrderState.cancelled &&
                 current?.paymentReviewRequired == false &&
-                current?.total == (result['paymentData'] as Map?)?['amount'];
+                current?.total == totals.total;
           },
         );
-        if (dialog != null) {
+        if (dialog == null || dialog.amount != totals.total) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Đơn đã tạo, chưa tải được mã QR'),
+              content: const Text(
+                'Chọn “Mở mã QR” trong chi tiết đơn để thử lại. Bạn không cần đặt lại đơn.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Xem đơn hàng'),
+                ),
+              ],
+            ),
+          );
+        } else {
           await showDialog<void>(
             context: context,
             barrierDismissible: false,
@@ -290,10 +335,16 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
       if (!mounted || !store.isCurrentSession(actor)) return;
       setState(() {
         submitting = false;
+        // Ambiguous failures must retry with the same request ID.
+        if (error is CheckoutRejected) {
+          apiRequestId = null;
+          apiRequestMethod = null;
+        }
         submissionError = error is RepositoryException
             ? error.message
             : 'Không thể đặt đơn. Hãy thử lại.';
       });
+      toast(context, submissionError!);
     }
   }
 
@@ -310,6 +361,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
       submissionError = null;
     });
     try {
+      if (widget.overview) store.checkoutNote = note.text;
       final order = await store.submitCodOrder(
         totals: totals,
         source: widget.codSource,
@@ -368,7 +420,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
     source ??= widget.source ?? MockOrderReviewSource(store.repository);
     if (!initialized) {
       initialized = true;
-      if (widget.direct == null) note.text = store.checkoutNote;
+      if (!widget.overview) note.text = store.checkoutNote;
       if (widget.overview &&
           lines(store).isNotEmpty &&
           (widget.addressSource != null ||
@@ -397,7 +449,9 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
     request = source!
         .preview(
           subtotal: widget.direct?.total ?? store.checkoutSubtotal,
-          discount: widget.direct == null ? store.checkoutDiscount : 0,
+          discount: widget.direct == null
+              ? store.checkoutDiscount
+              : directDiscount,
           address: store.deliveryAddress!,
         )
         .then((totals) {
@@ -642,8 +696,14 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                               ),
                               TextButton(
                                 key: const ValueKey('cod-edit-cart'),
-                                onPressed: () => go(context, '/cart'),
-                                child: const Text('Xem lại giỏ hàng'),
+                                onPressed: widget.direct == null
+                                    ? () => go(context, '/cart')
+                                    : () => Navigator.pop(context),
+                                child: Text(
+                                  widget.direct == null
+                                      ? 'Xem lại giỏ hàng'
+                                      : 'Xem lại sản phẩm',
+                                ),
                               ),
                             ],
                           ],

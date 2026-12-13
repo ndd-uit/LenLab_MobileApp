@@ -1025,7 +1025,7 @@ class LenlabStore extends ChangeNotifier {
   // Existing and newly added lines are selected by default, as in P2.
   Set<String> get _unselectedCartKeys => _cartData.unselectedKeys;
   bool isCartLineSelected(CartLine line) =>
-      cart.contains(line) && !_unselectedCartKeys.contains(line.key);
+      line.available && cart.contains(line) && !_unselectedCartKeys.contains(line.key);
   List<CartLine> get checkoutLines =>
       List.unmodifiable(cart.where(isCartLineSelected));
   int get checkoutSubtotal =>
@@ -1042,7 +1042,7 @@ class LenlabStore extends ChangeNotifier {
   }
 
   void toggleCartLine(CartLine line) {
-    if (isSubmittingCod || !cart.contains(line)) return;
+    if (isSubmittingCod || !line.available || !cart.contains(line)) return;
     if (!_unselectedCartKeys.remove(line.key)) {
       _unselectedCartKeys.add(line.key);
     }

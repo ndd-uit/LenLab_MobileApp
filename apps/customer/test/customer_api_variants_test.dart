@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/original_price.dart';
 import 'package:lenlab_customer/features/products/presentation/widgets/variant_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -44,7 +45,7 @@ void main() {
           name: 'Đen',
           color: 'Đen',
           size: 'M',
-          price: 5000,
+          price: 9000,
           oldPrice: 50000,
           stock: 48,
         ),
@@ -75,14 +76,20 @@ void main() {
     await tap('Trắng');
     await tap('L');
     expect(find.text('5.000đ'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.text('50.000đ')).style?.decoration,
-      TextDecoration.lineThrough,
+    final price = find.text('50.000đ');
+    final strike = find.descendant(
+      of: find.ancestor(of: price, matching: find.byType(OriginalPrice)),
+      matching: find.byType(ColoredBox),
     );
+    expect(tester.getSize(strike).width, tester.getSize(price).width);
+    expect(tester.getSize(strike).height, greaterThanOrEqualTo(1.5));
+    expect(tester.getCenter(strike), tester.getCenter(price));
     await tap('Be');
     expect(find.text('50.000đ'), findsNothing);
     expect(find.text('Còn 44 sản phẩm'), findsOneWidget);
     await tap('Đen');
+    expect(find.text('9.000đ'), findsOneWidget);
+    expect(find.text('5.000đ'), findsNothing);
     expect(
       tester
           .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'L'))
@@ -142,6 +149,7 @@ void main() {
           expect(addRect.top, buyRect.top);
           await tester.tap(find.text('Thêm vào giỏ'));
           await tester.pumpAndSettle();
+          expect(find.widgetWithText(ChoiceChip, 'XXL'), findsNothing);
           expect(find.widgetWithText(ChoiceChip, 'S'), findsOneWidget);
           expect(find.widgetWithText(ChoiceChip, 'L'), findsOneWidget);
           expect(
@@ -221,6 +229,13 @@ void main() {
                   'price': 850000,
                   'status': 'active',
                   'product_variants': [
+                    {
+                      'name': 'Hidden',
+                      'price': 1,
+                      'stock': 100,
+                      'size': 'XXL',
+                      'is_sellable': false,
+                    },
                     {
                       'name': 'S',
                       'price': 870000,

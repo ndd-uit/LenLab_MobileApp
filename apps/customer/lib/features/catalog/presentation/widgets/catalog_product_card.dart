@@ -1,108 +1,127 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/original_price.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 import 'package:lenlab_customer/app/navigation.dart';
 import 'package:lenlab_customer/app/customer_scope.dart';
-
-import '../catalog_styles.dart';
 
 class CatalogProductCard extends StatelessWidget {
   const CatalogProductCard({
     super.key,
     required this.product,
     this.titleHeight,
-    this.reserveOldPrice = false,
-    this.topRight,
-  }) : featured = false,
-       badge = null;
-
-  const CatalogProductCard.featured({
-    super.key,
-    required this.product,
     this.badge,
-    this.titleHeight,
     this.topRight,
-  }) : featured = true,
-       reserveOldPrice = false;
+  });
 
   final Product product;
-  final bool featured;
   final double? titleHeight;
-  final bool reserveOldPrice;
   final Widget? badge;
   final Widget? topRight;
+  static const ratio = 4 / 5;
+  static const titleStyle = TextStyle(
+    fontSize: 15,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+    color: Color(0xFF492E24),
+  );
+
   String get displayPrice {
     final prices = product.variants
         .where((v) => v.stock > 0)
         .map((v) => v.price)
         .toSet();
-    final amount = featured
-        ? money(product.price).replaceAll('đ', '₫')
-        : money(product.price);
-    return prices.length > 1 ? 'Từ $amount' : amount;
+    return '${prices.length > 1 ? 'Từ ' : ''}${money(product.price)}';
   }
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => go(context, '/product', product),
-    borderRadius: BorderRadius.circular(featured ? 16 : 32),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AspectRatio(
-          aspectRatio: featured ? 3 / 4 : 4 / 5,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              P2Asset(
-                product.image,
-                radius: featured ? 16 : 32,
-                label: product.name,
-                thumbnail: true,
-              ),
-              if (badge case final badge?)
-                Positioned(left: 12, top: 12, child: badge),
-              if (topRight case final action?)
-                Positioned(right: 4, top: 4, child: action),
-              if (!featured &&
-                  CustomerScope.of(context)
-                      .reviewsFor(product.id)
-                      .reviews
-                      .isNotEmpty)
-                Positioned(
-                  left: 8,
-                  bottom: 8,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                      child: Container(
+  Widget build(BuildContext context) {
+    final store = context
+        .dependOnInheritedWidgetOfExactType<CustomerScope>()
+        ?.notifier;
+    final reviews = store?.reviewsFor(product.id);
+    final score = reviews != null && reviews.reviews.isNotEmpty
+        ? reviews.average
+        : product.catalogRating;
+    final old = product.oldPrice;
+    final sale = old != null && old > product.price && product.price >= 0;
+    final percent = sale ? ((old - product.price) * 100 / old).floor() : 0;
+    return InkWell(
+      onTap: () => go(context, '/product', product),
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: ratio,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                P2Asset(
+                  product.image,
+                  radius: 16,
+                  label: product.name,
+                  thumbnail: true,
+                ),
+                if (badge != null && percent == 0)
+                  Positioned(left: 8, top: 8, child: badge!),
+                if (percent > 0)
+                  Positioned(
+                    right: topRight == null ? 8 : null,
+                    left: topRight == null ? null : 8,
+                    top: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFAB4025),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
+                          horizontal: 7,
                           vertical: 4,
                         ),
-                        color: Colors.black.withValues(alpha: .4),
+                        child: Text(
+                          '-$percent%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (score != null && score > 0)
+                  Positioned(
+                    left: 8,
+                    bottom: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC30241E),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            P2Asset.node(
-                              catalogNode,
-                              'imgContainer6',
-                              width: 11.667,
-                              height: 11.083,
+                            const Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: Color(0xFFFFCD56),
+                              semanticLabel: 'Điểm đánh giá',
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 2),
                             Text(
-                              CustomerScope.of(context)
-                                  .reviewsFor(product.id)
-                                  .average
-                                  .toStringAsFixed(1),
+                              score.toStringAsFixed(1),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 12,
-                                height: 16 / 12,
-                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -110,49 +129,61 @@ class CatalogProductCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (topRight != null)
+                  Positioned(right: 4, top: 4, child: topRight!),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight:
+                  titleHeight ??
+                  MediaQuery.textScalerOf(context).scale(15) * 2.6,
+            ),
+            child: Text(
+              product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: titleStyle,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            children: [
+              Text(
+                displayPrice,
+                style: const TextStyle(
+                  color: Color(0xFF993B12),
+                  fontSize: 16,
+                  height: 1.3,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (sale)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: OriginalPrice(money(old), fontSize: 12),
                 ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight:
-                titleHeight ??
-                (featured ? 0 : MediaQuery.textScalerOf(context).scale(40)),
-          ),
-          child: Text(
-            product.name,
-            style: P2
-                .serif(
-                  16,
-                  color: featured ? P2.brown : const Color(0xFF9B4B3E),
-                  weight: FontWeight.w600,
-                )
-                .copyWith(height: featured ? 1.5 : 1.25, letterSpacing: 0),
-          ),
-        ),
-        const SizedBox(height: 4),
-        if ((product.oldPrice != null && product.oldPrice! > product.price) || reserveOldPrice)
-          Text(
-            product.oldPrice == null ? ' ' : money(product.oldPrice!),
-            style: const TextStyle(
-              fontSize: 10,
-              height: 1.6,
-              decoration: TextDecoration.lineThrough,
+          if (product.soldCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                'Đã bán ${product.soldCount}',
+                style: const TextStyle(
+                  color: Color(0xFF625448),
+                  fontSize: 12,
+                  height: 1.3,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
-          ),
-        Text(
-          displayPrice,
-          style: TextStyle(
-            color: P2.ink,
-            fontSize: featured ? 14 : 16,
-            height: featured ? 20 / 14 : 1.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0,
-          ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

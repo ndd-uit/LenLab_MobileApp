@@ -45,7 +45,7 @@ class CartItemCard extends StatelessWidget {
                 child: IconButton(
                   key: ValueKey('cart-select-${line.key}'),
                   tooltip: 'Lựa chọn ${line.product.name}',
-                  onPressed: store.isSubmittingCod
+                  onPressed: store.isSubmittingCod || !line.available
                       ? null
                       : () => store.toggleCartLine(line),
                   padding: EdgeInsets.zero,
@@ -62,12 +62,16 @@ class CartItemCard extends StatelessWidget {
             width: 66,
             height: 88,
             child: InkWell(
-              onTap: () => go(context, '/product', line.product),
-              child: P2Asset(
-                line.product.image,
-                radius: 32,
-                label: line.product.name,
-              ),
+              onTap: line.product.stock <= 0 && !line.available
+                  ? null
+                  : () => go(context, '/product', line.product),
+              child: line.product.image.isEmpty && !line.available
+                  ? const Icon(Icons.inventory_2_outlined)
+                  : P2Asset(
+                      line.product.image,
+                      radius: 32,
+                      label: line.product.name,
+                    ),
             ),
           ),
           const SizedBox(width: 11),
@@ -97,7 +101,9 @@ class CartItemCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           if (store.signedIn &&
                               store.repository is! MockLenlabRepository &&
-                              line.product.variants.length > 1)
+                              (line.product.variants.length > 1 ||
+                                  (!line.available &&
+                                      line.product.variants.isNotEmpty)))
                             InkWell(
                               onTap: () async {
                                 final stamp = store.captureSession();
@@ -194,42 +200,57 @@ class CartItemCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    const style = TextStyle(
-                      fontSize: 16,
-                      height: 1.5,
-                      fontWeight: FontWeight.w700,
-                      color: P2.ink,
-                      letterSpacing: 0,
-                    );
-                    final price = Text(money(line.product.price), style: style);
-                    final painter = TextPainter(
-                      text: TextSpan(
-                        text: money(line.product.price),
-                        style: DefaultTextStyle.of(context).style.merge(style),
-                      ),
-                      textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context),
-                    )..layout();
-                    final fits = painter.width + 100 <= constraints.maxWidth;
-                    painter.dispose();
-                    final quantity = CartQuantity(line: line);
-                    return fits
-                        ? Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [price, quantity],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              price,
-                              const SizedBox(height: 8),
-                              quantity,
-                            ],
-                          );
-                  },
-                ),
+                if (!line.available)
+                  Text(
+                    line.product.stock > 0
+                        ? 'Chỉ còn ${line.product.stock} sản phẩm. Vui lòng giảm số lượng.'
+                        : 'Tạm hết hàng hoặc ngừng bán',
+                    style: const TextStyle(
+                      color: Color(0xFF7A2929),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (line.available || line.product.stock > 0)
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      const style = TextStyle(
+                        fontSize: 16,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                        color: P2.ink,
+                        letterSpacing: 0,
+                      );
+                      final price = Text(
+                        money(line.product.price),
+                        style: style,
+                      );
+                      final painter = TextPainter(
+                        text: TextSpan(
+                          text: money(line.product.price),
+                          style: DefaultTextStyle.of(context).style
+                              .merge(style),
+                        ),
+                        textDirection: Directionality.of(context),
+                        textScaler: MediaQuery.textScalerOf(context),
+                      )..layout();
+                      final fits = painter.width + 100 <= constraints.maxWidth;
+                      painter.dispose();
+                      final quantity = CartQuantity(line: line);
+                      return fits
+                          ? Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [price, quantity],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                price,
+                                const SizedBox(height: 8),
+                                quantity,
+                              ],
+                            );
+                    },
+                  ),
               ],
             ),
           ),

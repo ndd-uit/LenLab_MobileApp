@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/original_price.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
 typedef VariantChoice = ({ProductVariant variant, int quantity});
@@ -53,6 +54,27 @@ Future<VariantChoice?> pickVariant(
               .firstOrNull;
         final v = selected;
         final max = v == null ? 0 : remaining(v);
+        final candidates =
+            variants
+                .where(
+                  (item) =>
+                      fits(item) &&
+                      (!grouped ||
+                          ((color == null || item.color == color) &&
+                              (size == null || item.size == size))),
+                )
+                .toList()
+              ..sort((a, b) => a.price.compareTo(b.price));
+        final price =
+            v?.price ?? candidates.firstOrNull?.price ?? product.price;
+        final from = v == null && candidates.any((item) => item.price != price);
+        final oldPrice = v != null
+            ? v.oldPrice
+            : candidates
+                  .where((item) => item.price == price)
+                  .map((item) => item.oldPrice)
+                  .toSet()
+                  .singleOrNull;
         if (max > 0) quantity = quantity.clamp(1, max);
         final preview =
             v?.imageUrl ??
@@ -124,21 +146,15 @@ Future<VariantChoice?> pickVariant(
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            '${v == null && variants.where(fits).map((e) => e.price).toSet().length > 1 ? 'Từ ' : ''}${money(v?.price ?? product.price)}',
+                            '${from ? 'Từ ' : ''}${money(price)}',
                             style: const TextStyle(
                               color: P2.brown,
                               fontSize: 19,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          if ((v == null ? product.oldPrice : v.oldPrice)
-                              case final old?)
-                            Text(
-                              money(old),
-                              style: const TextStyle(
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
+                          if (oldPrice case final old?)
+                            OriginalPrice(money(old)),
                           Text(
                             v == null
                                 ? 'Chọn phân loại'

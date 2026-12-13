@@ -48,6 +48,8 @@ class Product {
     this.description = '',
     this.detail = '',
     this.rating = 4.9,
+    this.catalogRating,
+    this.soldCount = 0,
     this.variants = const [],
     this.images = const [],
     this.type = 'physical',
@@ -73,6 +75,8 @@ class Product {
         description: product.description,
         detail: product.detail,
         rating: product.rating,
+        catalogRating: product.catalogRating,
+        soldCount: product.soldCount,
         variants: product.variants,
         images: product.images,
         type: product.type,
@@ -95,14 +99,17 @@ class Product {
   /// Legacy metadata retained for snapshot compatibility. Customer rating UI
   /// derives its score from LenlabStore.reviewsFor instead.
   double rating;
+  final double? catalogRating;
+  final int soldCount;
 }
 
 class CartLine {
-  CartLine(Product product, {this.quantity = 1, this.variant = 'Kem · 180cm'})
+  CartLine(Product product, {this.quantity = 1, this.variant = 'Kem · 180cm', this.available = true})
     : product = Product.snapshot(product);
   final Product product;
   int quantity;
   final String variant;
+  final bool available;
   String get label {
     final v = product.variants.where((v) => v.name == variant).firstOrNull;
     final value = v?.label ?? variant;

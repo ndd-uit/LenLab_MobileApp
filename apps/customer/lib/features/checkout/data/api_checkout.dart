@@ -7,6 +7,10 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../cart/data/api_cart.dart';
 
+class CheckoutRejected extends RepositoryException {
+  const CheckoutRejected(super.message);
+}
+
 class ApiCheckout {
   ApiCheckout(this.store, {this.client});
   final LenlabStore store;
@@ -28,7 +32,9 @@ class ApiCheckout {
     String requestId,
     String paymentMethod, {
     CartLine? direct,
-    String directNote = '',
+    String orderNote = '',
+    String? directCode,
+    int directDiscount = 0,
   }) async {
     final actor = store.captureSession();
     final token = store.requireCustomer().accessToken;
@@ -69,14 +75,17 @@ class ApiCheckout {
               'quantity': direct.quantity,
               'unitPrice': direct.product.price,
             },
-          'expectedDiscount': direct == null ? store.checkoutDiscount : 0,
+          'expectedDiscount': direct == null
+              ? store.checkoutDiscount
+              : directDiscount,
+          if (direct != null && directCode != null) 'voucherCode': directCode,
           'recipientName': address.name,
           'phone': address.phone,
           'address': address.full,
           'paymentMethod': paymentMethod,
           if (direct == null && store.coupon.isNotEmpty)
             'voucherCode': store.coupon,
-          'note': direct == null ? store.checkoutNote : directNote,
+          'note': orderNote,
         }),
       ).timeout(const Duration(seconds: 20));
       store.requireSession(actor);
@@ -85,11 +94,13 @@ class ApiCheckout {
         final message = result is Map && result['message'] is String
             ? result['message'] as String
             : 'Không thể tạo đơn hàng.';
+        if (response.statusCode == 400 || response.statusCode == 422) {
+          throw CheckoutRejected(message);
+        }
         throw RepositoryException(message);
       }
       if (result is! Map<String, dynamic> || result['order'] is! Map)
         throw const RepositoryException('Kết quả đơn hàng không hợp lệ.');
-      if (direct == null) store.checkoutNote = '';
       return result;
     } on TimeoutException {
       throw const RepositoryException(

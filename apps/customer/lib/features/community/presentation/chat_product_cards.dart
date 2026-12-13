@@ -29,6 +29,7 @@ class ChatProductCards extends StatelessWidget {
             ProductVariant(
               name: v['name'] as String,
               price: (v['price'] as num).round(),
+              oldPrice: (v['oldPrice'] as num?)?.round(),
               stock: (v['stock'] as num).toInt(),
             ),
       ];
@@ -38,6 +39,13 @@ class ChatProductCards extends StatelessWidget {
           id: row['id'] as String,
           name: row['name'] as String,
           price: (row['price'] as num).round(),
+          oldPrice: variants
+              .where((v) => v.price == row['price'])
+              .map((v) => v.oldPrice)
+              .toSet()
+              .singleOrNull,
+          catalogRating: (row['avgRating'] as num?)?.toDouble(),
+          soldCount: (row['deliveredCount'] as num?)?.toInt() ?? 0,
           image: row['image'] as String? ?? '',
           category: row['category'] as String? ?? '',
           variants: variants,
@@ -71,7 +79,7 @@ class ChatProductCards extends StatelessWidget {
                     width: constraints.maxWidth < 300
                         ? constraints.maxWidth.clamp(0, 180).toDouble()
                         : (constraints.maxWidth - 12) / 2,
-                    child: CatalogProductCard.featured(
+                    child: CatalogProductCard(
                       key: ValueKey('chat-product-${product.id}'),
                       product: product,
                     ),

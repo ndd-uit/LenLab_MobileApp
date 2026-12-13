@@ -71,7 +71,7 @@ void main() {
     },
   );
   test(
-    'successful API order consumes its note; a rejected request preserves it',
+    'cart checkout sends only its own note, including after rejection',
     () async {
       final store = LenlabStore(
         repository: MockLenlabRepository(latency: Duration.zero),
@@ -97,6 +97,14 @@ void main() {
             jsonEncode({
               'lines': [
                 {
+                  'id': 'unavailable',
+                  'productId': 'gone',
+                  'quantity': 3,
+                  'variant': 'M',
+                  'available': false,
+                  'product': {'name': 'Sold out', 'price': 90000},
+                },
+                {
                   'id': 'cart-1',
                   'productId': 'sweater',
                   'quantity': 1,
@@ -108,6 +116,10 @@ void main() {
             headers: {'content-type': 'application/json; charset=utf-8'},
           );
         }
+        expect(
+          (jsonDecode(request.body)['items'] as List).single['id'],
+          'cart-1',
+        );
         expect(jsonDecode(request.body)['note'], 'Gift wrap');
         return http.Response(
           jsonEncode(
@@ -121,15 +133,21 @@ void main() {
         );
       });
       await http.runWithClient(() => ApiCart.of(store).load(), () => client);
-      store.checkoutNote = 'Gift wrap';
+      expect(store.cart.first.product.name, 'Sold out');
+      store.toggleCartLine(store.cart.first);
+      expect(store.checkoutLines.single.product.id, 'sweater');
       final checkout = ApiCheckout(store, client: client);
       await expectLater(
-        checkout.submit(ApiCheckout.requestId(), 'cod'),
+        checkout.submit(ApiCheckout.requestId(), 'cod', orderNote: 'Gift wrap'),
         throwsA(isA<RepositoryException>()),
       );
-      expect(store.checkoutNote, 'Gift wrap');
+      expect(store.checkoutNote, isEmpty);
       fail = false;
-      await checkout.submit(ApiCheckout.requestId(), 'bankTransfer');
+      await checkout.submit(
+        ApiCheckout.requestId(),
+        'bankTransfer',
+        orderNote: 'Gift wrap',
+      );
       expect(store.checkoutNote, isEmpty);
     },
   );
@@ -192,7 +210,7 @@ void main() {
   );
 
   testWidgets(
-    'merged overview refreshes the saved default and retains totals and note',
+    'merged overview refreshes default and does not reuse a previous order note',
     (tester) async {
       final store = LenlabStore(
         repository: MockLenlabRepository(latency: Duration.zero),
@@ -227,7 +245,26 @@ void main() {
       );
       expect(find.text('Tổng quan đơn hàng'), findsOneWidget);
       expect(find.text('Thanh toán'), findsOneWidget);
+      final field = find.byKey(const ValueKey('order-note'));
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      await tester.enterText(field, 'First order only');
+      await tester.pumpAndSettle();
       expect(store.checkoutNote, 'Gift wrap');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        CustomerScope(
+          store: store,
+          child: MaterialApp(
+            theme: P2.theme(),
+            home: PaymentMethodPage(
+              overview: true,
+              addressSource: _Addresses(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
     },
   );
 

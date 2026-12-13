@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lenlab_customer/shared/widgets/original_price.dart';
 
 import '../../favorites/presentation/favorite_button.dart';
 
@@ -11,6 +12,7 @@ import 'detail_styles.dart';
 import 'widgets/detail_overlay_button.dart';
 import 'widgets/detail_action_bar.dart';
 import 'widgets/detail_reviews.dart';
+import 'widgets/product_description.dart';
 import 'widgets/detail_related.dart';
 import 'widgets/merino_variant_sheet.dart';
 import 'widgets/variant_picker.dart';
@@ -30,7 +32,6 @@ class ProductDetailPage extends StatefulWidget {
 class _ProductDetailPageState extends State<ProductDetailPage> {
   String color = 'Kem', size = '180cm';
   int quantity = 1;
-  bool expanded = false;
   bool choosingVariant = false;
   bool reviewsLoaded = false;
   int imageIndex = 0;
@@ -464,13 +465,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                           : selectedApiVariant!.oldPrice)
                                     : p.oldPrice)
                                 case final oldPrice?)
-                              Text(
+                              OriginalPrice(
                                 money(oldPrice).replaceAll('đ', '₫'),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: detailText,
-                                  decoration: TextDecoration.lineThrough,
-                                ),
                               ),
                             if (p.id == 'merino')
                               Container(
@@ -648,35 +644,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          p.description.isEmpty
-                              ? 'Sản phẩm len thủ công từ LENLAB.'
-                              : p.description,
-                          textAlign: TextAlign.justify,
-                          maxLines: expanded ? null : 7,
-                          overflow: expanded
-                              ? TextOverflow.visible
-                              : TextOverflow.ellipsis,
-                          style: detailSerif(
-                            16,
-                            weight: FontWeight.w400,
-                            height: 26 / 16,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => setState(() => expanded = !expanded),
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            alignment: Alignment.centerLeft,
-                          ),
-                          child: Text(
-                            expanded ? 'Thu gọn' : 'Xem thêm...',
-                            style: const TextStyle(
-                              color: detailText,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                        ProductDescription(
+                          key: ValueKey(p.id),
+                          description: p.description,
+                          detail: apiMode ? p.detail : '',
                         ),
                         const SizedBox(height: 24),
                         const Divider(color: Color(0x0DFFFFFF), height: 1),

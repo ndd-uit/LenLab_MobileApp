@@ -216,6 +216,8 @@ void main() {
       tester.getCenter(find.text('Lưu QR')).dy,
       lessThan(tester.getCenter(find.text('Ngân hàng mẫu')).dy),
     );
+    expect(find.text('Mở ngân hàng'), findsNothing);
+    expect(find.text('Lưu QR'), findsOneWidget);
     final qrImage = tester.widget<Image>(find.byType(Image));
     expect(qrImage.width, inInclusiveRange(240, 260));
     expect(qrImage.height, qrImage.width);

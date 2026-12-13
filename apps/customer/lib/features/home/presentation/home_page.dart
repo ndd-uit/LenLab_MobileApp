@@ -10,6 +10,8 @@ import '../../../shared/widgets/catalog_products.dart';
 
 import '../../catalog/presentation/widgets/catalog_grid.dart';
 import '../../catalog/presentation/widgets/catalog_product_card.dart';
+import 'widgets/home_collections.dart';
+import 'widgets/home_extras.dart';
 import '../data/home_content.dart';
 import 'widgets/home_header.dart';
 import 'widgets/api_banners.dart';
@@ -28,6 +30,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final offersKey = GlobalKey<HomeOffersState>();
   final bannerKey = GlobalKey<ApiBannersState>();
   final categoriesKey = GlobalKey<HomeApiCategoriesState>();
   final productsKey = GlobalKey<CatalogProductsState>();
@@ -41,6 +44,8 @@ class _HomePageState extends State<HomePage> {
       child: CustomerRefresh(
         onRefresh: () async {
           await Future.wait([
+            if (offersKey.currentState != null)
+              offersKey.currentState!.reload(),
             if (bannerKey.currentState != null)
               bannerKey.currentState!.reload(),
             if (categoriesKey.currentState != null)
@@ -53,6 +58,7 @@ class _HomePageState extends State<HomePage> {
           key: const ValueKey('home-scroll'),
           physics: const AlwaysScrollableScrollPhysics(),
           child: HomeContent(
+            offersKey: offersKey,
             bannerKey: bannerKey,
             categoriesKey: categoriesKey,
             productsKey: productsKey,
@@ -69,10 +75,12 @@ class HomeContent extends StatelessWidget {
   const HomeContent({
     super.key,
     this.copyrightYear,
+    this.offersKey,
     this.bannerKey,
     this.categoriesKey,
     this.productsKey,
   });
+  final GlobalKey<HomeOffersState>? offersKey;
   final GlobalKey<ApiBannersState>? bannerKey;
   final GlobalKey<HomeApiCategoriesState>? categoriesKey;
   final GlobalKey<CatalogProductsState>? productsKey;
@@ -89,41 +97,38 @@ class HomeContent extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           children: [
+            if (CustomerScope.of(context).repository is! MockLenlabRepository)
+              HomeOffers(key: offersKey),
             const HomeSectionHeading('Sản phẩm nổi bật', route: '/products'),
             const SizedBox(height: 4),
             CatalogProducts(
               key: productsKey,
-              builder: (context, products) => CatalogGrid(
-                children: [
-                  for (final item
-                      in CustomerScope.of(context).repository
-                              is MockLenlabRepository
-                          ? homeFeaturedItems
-                          : products
-                                .where(
-                                  (product) =>
-                                      purchasableProduct(
-                                        products,
-                                        product.id,
-                                      ) !=
-                                      null,
-                                )
-                                .take(4)
-                                .map((p) => HomeFeaturedItem(p.id)))
-                    if (purchasableProduct(products, item.productId)
-                        case final product?)
-                      CatalogProductCard.featured(
-                        key: ValueKey('home-product-${product.id}'),
-                        product: product,
-                        badge: item.badge == null
-                            ? null
-                            : HomeFeaturedBadge(
-                                label: item.badge!,
-                                sale: item.sale,
-                              ),
-                      ),
-                ],
-              ),
+              builder: (context, products) =>
+                  CustomerScope.of(context).repository is! MockLenlabRepository
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        HomeCollections(products: products),
+                        HomeRecentProducts(products: products),
+                      ],
+                    )
+                  : CatalogGrid(
+                      children: [
+                        for (final item in homeFeaturedItems)
+                          if (purchasableProduct(products, item.productId)
+                              case final product?)
+                            CatalogProductCard(
+                              key: ValueKey('home-product-${product.id}'),
+                              product: product,
+                              badge: item.badge == null
+                                  ? null
+                                  : HomeFeaturedBadge(
+                                      label: item.badge!,
+                                      sale: item.sale,
+                                    ),
+                            ),
+                      ],
+                    ),
             ),
             if (CustomerScope.of(context).repository
                 is MockLenlabRepository) ...[
@@ -132,7 +137,8 @@ class HomeContent extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: 8),
                 child: HomeCampaign(),
               ),
-            ],
+            ] else
+              const HomeAssistant(),
             const SizedBox(height: 15.25),
           ],
         ),

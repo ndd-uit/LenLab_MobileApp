@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/qr_download.dart';
 import '../../../../app/customer_scope.dart';
@@ -188,82 +187,6 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
     }
   }
 
-  Future<void> openBankApp() async {
-    final app = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Chọn app ngân hàng của bạn',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final bank in const [
-              ('mb', 'MB Bank'),
-              ('bidv', 'BIDV SmartBanking'),
-              ('icb', 'VietinBank iPay'),
-              ('acb', 'ACB ONE'),
-              ('ocb', 'OCB OMNI'),
-            ])
-              ListTile(
-                leading: const Icon(Icons.account_balance_outlined),
-                title: Text(bank.$2),
-                onTap: () => Navigator.pop(context, bank.$1),
-              ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Text(
-                'Nếu không mở được app, hãy tải QR rồi chọn ảnh trong app ngân hàng.',
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (app == null || !mounted) return;
-    final receiver = switch (widget.bank.toUpperCase()) {
-      'MB' || 'MBBANK' => 'mb',
-      'VCB' || 'VIETCOMBANK' => 'vcb',
-      'BIDV' => 'bidv',
-      'ICB' || 'VIETINBANK' => 'icb',
-      'ACB' => 'acb',
-      'OCB' => 'ocb',
-      _ => null,
-    };
-    if (receiver == null) {
-      setState(
-        () =>
-            feedback = 'Ngân hàng nhận chưa hỗ trợ mở app. Bạn hãy tải ảnh QR.',
-      );
-      return;
-    }
-    final uri = Uri.https('dl.vietqr.io', '/pay', {
-      'app': app,
-      'ba': '${widget.account}@$receiver',
-      'am': widget.amount.round().toString(),
-      'tn': widget.reference,
-      'bn': widget.holder,
-      'url': 'https://www.vietqr.io/deeplink',
-    });
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (mounted && !opened)
-        setState(
-          () => feedback = 'Không mở được app ngân hàng. Bạn hãy tải ảnh QR.',
-        );
-    } catch (_) {
-      if (mounted)
-        setState(
-          () => feedback = 'Không mở được app ngân hàng. Bạn hãy tải ảnh QR.',
-        );
-    }
-    // Opening another app never confirms payment. Poll the backend on resume.
-  }
-
   Future<void> copy(String label, String value) async {
     String message;
     try {
@@ -439,21 +362,6 @@ class _BankTransferPaymentDialogState extends State<BankTransferPaymentDialog>
                             : const Icon(Icons.download_outlined),
                         label: Text(downloading ? 'Đang tải…' : 'Lưu QR'),
                       ),
-                      if (defaultTargetPlatform == TargetPlatform.android)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: P2.brown,
-                            iconSize: 16,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            textStyle: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          onPressed: openBankApp,
-                          icon: const Icon(Icons.account_balance_outlined),
-                          label: const Text('Mở ngân hàng'),
-                        ),
                     ],
                   ),
                   if (feedback != null) ...[

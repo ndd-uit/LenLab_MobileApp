@@ -161,7 +161,12 @@ void main() {
       expect(api.requestIds[0], api.requestIds[1]);
       expect(api.rows.length, 4);
       expect(find.text('Mũ xanh còn hàng.'), findsOneWidget);
-      expect(find.text('Màu nào?'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is SelectableText && w.data == 'Màu nào?',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -341,7 +346,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Mũ len xanh'), findsOneWidget);
-      expect(find.text('Từ 66.000₫'), findsOneWidget);
+      expect(find.text('Từ 66.000đ'), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('chat-product-hat')),
       );
@@ -394,7 +399,17 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.send);
       await tester.pump();
       expect(api.sends, 1);
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('Trợ lý đang trả lời…'), findsOneWidget);
+      expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      expect(find.text('Màu nào?'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.text('Trợ lý đang trả lời…'),
+        ),
+        findsOneWidget,
+      );
       api.wait!.complete();
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(input).controller!.text, 'Màu nào?');

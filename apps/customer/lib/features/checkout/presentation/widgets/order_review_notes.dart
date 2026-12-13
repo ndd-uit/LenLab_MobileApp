@@ -5,13 +5,9 @@ import '../order_review_styles.dart';
 import 'order_review_section.dart';
 
 class OrderReviewNotes extends StatelessWidget {
-  const OrderReviewNotes({
-    super.key,
-    required this.controller,
-    required this.onChanged,
-  });
+  const OrderReviewNotes({super.key, required this.controller, this.onChanged});
   final TextEditingController controller;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onChanged;
   @override
   Widget build(BuildContext context) => OrderReviewSection(
     child: Column(
