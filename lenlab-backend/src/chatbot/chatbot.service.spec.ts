@@ -1,3 +1,4 @@
+import { careFaq } from './guidance.js';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatbotService } from './chatbot.service.js';
@@ -125,6 +126,183 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  const careCases = [
+    [
+      'Nên phơi áo len thế nào để không bị giãn?',
+      'shop ơi phơi áo len thế nào ạ?',
+      'phoi do len sao cho đúng?',
+    ],
+    [
+      'Có nên dùng máy sấy cho đồ len?',
+      'shop ơi sấy đồ len thế nào ạ?',
+      'say ao len sao cho đúng?',
+    ],
+    [
+      'Cất áo len lâu ngày thế nào?',
+      'shop ơi cất áo len thế nào ạ?',
+      'bao quan ao len sao cho đúng?',
+    ],
+    [
+      'Làm sao xử lý chỗ len bị xù?',
+      'shop ơi xử lý len bị xù thế nào ạ?',
+      'tay xu len sao cho đúng?',
+    ],
+    [
+      'Làm gì khi áo len bị móc sợi?',
+      'shop ơi áo len bị móc sợi thế nào ạ?',
+      'ao len bi rut soi sao cho đúng?',
+    ],
+    [
+      'Có nên vắt xoắn khăn len không?',
+      'shop ơi vắt khăn len thế nào ạ?',
+      'vat ao len sao cho đúng?',
+    ],
+    [
+      'Vệ sinh túi móc thế nào?',
+      'shop ơi vệ sinh túi móc thế nào ạ?',
+      'lam sach tui len sao cho đúng?',
+    ],
+    [
+      'Vệ sinh thú bông len thế nào?',
+      'shop ơi vệ sinh thú bông thế nào ạ?',
+      'giat thu bong sao cho đúng?',
+    ],
+    [
+      'Đo vòng đầu để chọn mũ thế nào?',
+      'shop ơi đo vòng đầu thế nào ạ?',
+      'do size mu sao cho đúng?',
+    ],
+    [
+      'Chọn cỡ áo khi mua online thế nào?',
+      'shop ơi đo áo len thế nào ạ?',
+      'so size ao sao cho đúng?',
+    ],
+    [
+      'Làm sao biết túi có vừa điện thoại?',
+      'shop ơi túi có vừa điện thoại thế nào ạ?',
+      'do tui dien thoai sao cho đúng?',
+    ],
+    [
+      'Mới học móc len nên bắt đầu từ đâu?',
+      'shop ơi mới học móc len thế nào ạ?',
+      'bat dau hoc moc sao cho đúng?',
+    ],
+    [
+      'Chọn cỡ kim móc theo sợi thế nào?',
+      'shop ơi chọn cỡ kim móc thế nào ạ?',
+      'chon kim theo soi sao cho đúng?',
+    ],
+    [
+      'Ghim đánh dấu mũi dùng để làm gì?',
+      'shop ơi ghim đánh dấu mũi dùng thế nào ạ?',
+      'ghim mui de lam gi sao cho đúng?',
+    ],
+    [
+      'Đan len và móc len khác nhau thế nào?',
+      'shop ơi đan len và móc len thế nào ạ?',
+      'phan biet dan va moc sao cho đúng?',
+    ],
+    [
+      'Vì sao cần đan thử một ô nhỏ?',
+      'shop ơi đan thử một ô thế nào ạ?',
+      'moc thu mot o sao cho đúng?',
+    ],
+    [
+      'Vì sao cùng mã màu sợi vẫn có thể lệch tông?',
+      'shop ơi lệch màu sợi thế nào ạ?',
+      'lo nhuom sao cho đúng?',
+    ],
+    [
+      'Đọc nhãn cuộn len như thế nào?',
+      'shop ơi đọc nhãn len thế nào ạ?',
+      'doc nhan cuon len sao cho đúng?',
+    ],
+    [
+      'Vì sao ảnh sản phẩm có thể khác màu thực tế?',
+      'shop ơi màu trên ảnh thế nào ạ?',
+      'mau thuc te sao cho đúng?',
+    ],
+    [
+      'Vì sao chọn màu rồi không chọn được size?',
+      'shop ơi không chọn được size thế nào ạ?',
+      'khong chon duoc kich thuoc sao cho đúng?',
+    ],
+  ];
+  for (const [question, ...phrases] of careCases) {
+    it.each([question, ...phrases])(
+      'answers ' + question + ' for %s without a model call',
+      async (message) => {
+        const t = setup();
+        const result = await t.service.processMessage('a', { message });
+        expect(result.source).toBe('faq');
+        expect(result.reply).toBe(
+          careFaq.find((row) => row.question === question)?.answer,
+        );
+        expect(t.plan).not.toHaveBeenCalled();
+      },
+    );
+  }
+  it.each([
+    'móc khóa',
+    'áo len',
+    'khăn',
+    'mũ',
+    'túi',
+    'thú bông',
+    'kim móc',
+    'tất len',
+    'găng tay',
+    'sợi',
+  ])(
+    'changes the budget without changing %s or repeating sold-out cards',
+    async (kind) => {
+      const t = setup();
+      t.state.history = [
+        { sender_type: 'bot', content: 'Chưa có mẫu phù hợp' },
+        { sender_type: 'user', content: 'mua ' + kind + ' dưới 30k' },
+      ];
+      t.state.products = [
+        { ...hat, name: kind + ' A' },
+        {
+          ...hat,
+          id: 'sold',
+          name: kind + ' B',
+          product_variants: [{ name: 'B', price: 40000, stock: 0 }],
+        },
+      ];
+      const r = await t.service.processMessage('a', {
+        message: 'vậy 70k thì sao',
+      });
+      expect(r.products.map((p) => p.id)).toEqual(['hat']);
+    },
+  );
+  it.each([
+    'móc khóa',
+    'áo len',
+    'khăn',
+    'mũ',
+    'túi',
+    'thú bông',
+    'kim móc',
+    'tất len',
+    'găng tay',
+    'sợi',
+  ])('changes from %s to another kind with a fresh budget', async (kind) => {
+    const t = setup();
+    const next = kind === 'túi' ? 'khăn' : 'túi';
+    t.state.history = [
+      { sender_type: 'bot', content: 'Không có mẫu' },
+      { sender_type: 'user', content: kind + ' dưới 20k' },
+    ];
+    t.state.products = [
+      { ...hat, name: kind + ' cũ' },
+      { ...hat, id: 'next', name: next + ' mới' },
+    ];
+    const r = await t.service.processMessage('a', {
+      message: 'đổi sang ' + next + ' dưới 100k',
+    });
+    expect(r.products.map((p) => p.id)).toEqual(['next']);
+  });
   it('keeps the shopping purpose, changes budget and kind, recalls a card across FAQ', async () => {
     const t = setup();
     t.state.faq = [

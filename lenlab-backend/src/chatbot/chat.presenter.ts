@@ -1,3 +1,4 @@
+import { guidance } from './guidance.js';
 import { matchesKind } from './shopping-fallback.js';
 import type { ChatAnswer } from './chatbot-context.js';
 import { normalized, type ChatProductCard } from './chatbot-context.js';
@@ -14,6 +15,8 @@ const followUp = {
 
 // Choose styling advice by verified product name, never by untrusted model prose.
 function reason(product: ChatProductCard, gift: boolean) {
+  const advice = guidance.get(product.name);
+  if (advice) return advice.reason;
   const name = normalized(product.name);
   if (name.includes('moc khoa') && name.includes('heo hong'))
     return 'Hình heo hồng hợp với người thích phụ kiện dễ thương, có thể treo lên balô.';

@@ -1,3 +1,4 @@
+import { guidance } from './guidance.js';
 import { deliveredCount } from '../products/delivered-sales.js';
 export interface ChatTurn {
   role: 'user' | 'model';
@@ -82,7 +83,8 @@ function options(row: any) {
     Array.isArray(row.product_variants) ? row.product_variants : []
   ).filter(
     (v: any) =>
-      v.is_sellable !== false && v.price != null &&
+      v.is_sellable !== false &&
+      v.price != null &&
       v.stock != null &&
       Number.isFinite(Number(v.price)) &&
       Number(v.price) >= 0 &&
@@ -108,6 +110,7 @@ export function catalogContext(rows: any[]) {
       id: row.id,
       name: String(row.name).slice(0, 255),
       category: row.categories?.name ?? null,
+      advice: guidance.get(row.name),
       description: String(row.description ?? '')
         .replace(/<[^>]*>/g, ' ')
         .slice(0, 300),

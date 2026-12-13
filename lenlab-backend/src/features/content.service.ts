@@ -1,3 +1,4 @@
+import { additionalFaq } from '../chatbot/guidance.js';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service.js';
 @Injectable()
@@ -22,11 +23,22 @@ export class ContentService {
       .order('created_at');
     if (error)
       throw new ServiceUnavailableException('Không thể tải câu hỏi thường gặp');
+    const rows = [
+      ...(data ?? []),
+      ...additionalFaq(data ?? []).map(
+        ({ id, category, question, answer }) => ({
+          id,
+          category,
+          question,
+          answer,
+        }),
+      ),
+    ];
     const keyword = q?.trim().toLowerCase();
     return keyword
-      ? (data ?? []).filter((item) =>
+      ? rows.filter((item) =>
           `${item.question} ${item.answer}`.toLowerCase().includes(keyword),
         )
-      : (data ?? []);
+      : rows;
   }
 }

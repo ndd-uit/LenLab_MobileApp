@@ -1,3 +1,4 @@
+import { guidance } from './guidance.js';
 import { GoogleGenAI } from '@google/genai';
 import {
   Injectable,
@@ -44,17 +45,38 @@ export function rankDocuments(rows: DocumentRow[], query: string) {
         ),
     ),
   ];
-  return rows
-    .map((doc) => {
-      const title = new Set(normalized(doc.title).split(' '));
-      const body = new Set(normalized(doc.body).split(' '));
+  const frequency = new Map<string, number>();
+  const phrase = normalized(query);
+  const indexed = rows.map((doc) => {
+    const title = new Set(normalized(doc.title).split(' '));
+    const info = doc.kind === 'product' ? guidance.get(doc.title) : undefined;
+    const text = normalized(
+      [doc.title, doc.body, info?.tags, info?.reason].join(' '),
+    );
+    const body = new Set(text.split(' '));
+    for (const w of words)
+      if (body.has(w)) frequency.set(w, (frequency.get(w) ?? 0) + 1);
+    return { doc, text, title, body };
+  });
+  return indexed
+    .map(({ doc, text, title, body }) => {
+      const exactPhrase =
+        words.length &&
+        phrase.includes(' ') &&
+        (' ' + text + ' ').includes(' ' + phrase + ' ')
+          ? 0.35
+          : 0;
       const lexical =
-        words.reduce(
-          (s, w) => s + (title.has(w) ? 1 : body.has(w) ? 0.55 : 0),
-          0,
-        ) / Math.max(1, words.length);
+        words.reduce((s, w) => {
+          if (!body.has(w)) return s;
+          // Distinctive terms such as "hoodie" should outweigh common words like "phối".
+          const rarity = Math.log(
+            (1 + rows.length) / (1 + (frequency.get(w) ?? 0)),
+          );
+          return s + (title.has(w) ? 1 : 0.55) + 0.16 * rarity;
+        }, 0) / Math.max(1, words.length);
       const semantic = Math.max(0, (doc.similarity ?? 0) - 0.45);
-      return { doc, score: lexical + semantic * 2 };
+      return { doc, score: exactPhrase + lexical + semantic * 2 };
     })
     .filter((r) => r.score > 0.15)
     .sort((a, b) => b.score - a.score)

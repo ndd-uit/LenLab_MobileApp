@@ -1,3 +1,4 @@
+import { additionalFaq } from './guidance.js';
 import { ChatKnowledge } from './chat-knowledge.js';
 import { preferences, continuation } from './chat-memory.js';
 import {
@@ -115,7 +116,9 @@ export class ChatbotService {
     signal: AbortSignal,
     receipt?: { requestId: string; ownerId: string },
   ): Promise<ChatResponse> {
-    const faq = await this.repository.faq(signal);
+    const existing = await this.repository.faq(signal);
+    const tips = additionalFaq(existing);
+    const faq = [...existing, ...tips];
     const gift =
       /\b(qua tang|lam qua|mua qua|tang cho|tang ban|tang me|tang bo|tang dong nghiep|tang nguoi yeu|tang sinh nhat|qua cho|qua sinh nhat)\b/.test(
         normalized(message),
@@ -134,9 +137,12 @@ export class ChatbotService {
       );
     const match = greeting
       ? { answer: 'Chào bạn! Bạn muốn tìm món gì ở LENLAB hôm nay?' }
-      : buying || direct
-        ? undefined
-        : faqMatch(message, faq);
+      : (faq.find((row) => normalized(row.question) === normalized(message)) ??
+        (buying || direct ? undefined : faqMatch(message, faq)) ??
+        (!gift &&
+        !/\b(mua|tim|duoi|goi y|bao nhieu|tam gia)\b/.test(normalized(message))
+          ? faqMatch(message, tips)
+          : undefined));
     let answer: ChatAnswer;
     let products: Awaited<ReturnType<ChatRepository['cards']>> = [];
     if (match) {

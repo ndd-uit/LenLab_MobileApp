@@ -69,7 +69,7 @@ describe('Knowledge sync', () => {
   });
   it('finds a related document without an exact keyword', () => {
     const semantic = { ...doc, similarity: 0.85 };
-    expect(rankDocuments([doc, semantic], 'trang trí balo')).toEqual([
+    expect(rankDocuments([doc, semantic], 'phụ kiện cặp sách')).toEqual([
       semantic,
     ]);
   });
