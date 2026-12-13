@@ -1,3 +1,4 @@
+import { matchesKind } from './shopping-fallback.js';
 import type { ChatAnswer } from './chatbot-context.js';
 import { normalized, type ChatProductCard } from './chatbot-context.js';
 
@@ -20,7 +21,7 @@ function reason(product: ChatProductCard, gift: boolean) {
     return gift
       ? 'Món quà nhỏ dễ dùng hằng ngày, không cần đoán size.'
       : 'Bạn có thể gắn lên túi để tạo điểm nhấn nhỏ.';
-  if (name.includes('thu bong'))
+  if (matchesKind(name, 'thú bông'))
     return 'Hợp với người thích những món dễ thương để trang trí góc riêng.';
   if (name.includes('tui'))
     return name.includes('hoa')

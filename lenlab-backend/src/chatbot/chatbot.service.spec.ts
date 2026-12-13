@@ -139,7 +139,7 @@ describe('grounded chatbot', () => {
       'Áo len cổ lọ',
       'Áo len xanh',
       'Khăn len',
-      'Mũ trắng',
+      'Thỏ bông quàng khăn hồng',
     ].map((name, i) => ({
       ...hat,
       id: 'p' + i,
@@ -466,6 +466,42 @@ describe('grounded chatbot', () => {
       expect(result.products).toEqual([]);
     },
   );
+  it.each([
+    ['khăn len dưới 200k', 'scarf'],
+    ['thu bong duoi 180k', 'toy'],
+  ])('distinguishes accessories from toys for %s', async (message, id) => {
+    const t = setup();
+    t.state.products = [
+      { ...hat, name: 'Thỏ bông quàng khăn hồng', id: 'toy' },
+      { ...hat, name: 'Khăn len', id: 'scarf' },
+    ];
+    const answer = await t.service.processMessage('qa', { message });
+    expect(answer.products.map((p) => p.id)).toEqual([id]);
+  });
+  it.each([
+    ['đen', 'M', 100000, 1],
+    ['đen', 'L', 100000, 0],
+    ['trắng', 'L', 90000, 1],
+    ['trắng', 'L', 89999, 0],
+  ])('matches the same live option %s %s %i', async (color, size, cap, n) => {
+    const t = setup();
+    t.state.products = [
+      {
+        ...hat,
+        name: 'Áo len',
+        product_variants: [
+          { name: 'A', color: 'đen', size: 'M', price: 100000, stock: 1 },
+          { name: 'B', color: 'trắng', size: 'L', price: 90000, stock: 1 },
+          { name: 'C', color: 'đen', size: 'L', price: 90000, stock: 0 },
+        ],
+      },
+    ];
+    const r = await t.service.processMessage('qa', {
+      message: 'Áo len ' + color + ' size ' + size + ' tối đa ' + cap + 'đ',
+    });
+    expect(r.products).toHaveLength(Number(n));
+    if (n) expect(r.products[0].variants).toMatchObject([{ color, size }]);
+  });
   it('never combines color and size across options in fallback', async () => {
     const t = setup();
     t.state.products = [

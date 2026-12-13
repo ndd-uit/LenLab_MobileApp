@@ -1,4 +1,7 @@
-import { deliveredStatuses, salesProjection } from '../products/delivered-sales.js';
+import {
+  deliveredStatuses,
+  salesProjection,
+} from '../products/delivered-sales.js';
 import {
   BadRequestException,
   Injectable,
@@ -156,6 +159,8 @@ export class ChatRepository {
       .gt('product_variants.stock', 0)
       .gte('product_variants.price', minPrice)
       .lte('product_variants.price', maxPrice);
+    // Toy names typically start with the animal (thỏ bông, gấu bông…).
+    if (query === 'thú bông') query = 'bông';
     if (query)
       request = request.ilike('name', `%${query.replace(/[\\%_]/g, '\\$&')}%`);
     const { data, error } = await request

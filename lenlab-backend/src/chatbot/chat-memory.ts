@@ -27,7 +27,13 @@ export function continuation(
     /\b(luc nay|vua roi|vua goi y|khi nay)\b/.test(text) &&
     /\b(gia|bao nhieu)\b/.test(text);
   const purpose = memory.purpose && text.includes(memory.purpose);
-  if (!more && !priceOnly && !recall && !purpose) return;
+  const optionRequest =
+    (memory.size || memory.color) &&
+    /\b(size|mau|con khong|con hang|kich thuoc)\b/.test(text) &&
+    !/\b(phoi|hop voi|so sanh|khong lay|khong muon|khong thich|doi tra|giao hang)\b/.test(
+      text,
+    );
+  if (!more && !priceOnly && !recall && !purpose && !optionRequest) return;
   const seen = new Set<string>();
   for (const t of history.slice().reverse()) {
     if (t.role === 'model') {
@@ -49,6 +55,7 @@ export function continuation(
     seen,
     priceOnly,
     purpose,
+    optionRequest,
     priced:
       cap === undefined
         ? undefined
@@ -106,6 +113,11 @@ export function preferences(history: ChatTurn[], message: string) {
     const color = text.match(
       /\b(?:mau |tong |thich )?(hong|xanh reu|xanh dam|trang|den|nau dat|do)\b/,
     )?.[1];
+    const explicitColor = raw
+      .toLowerCase()
+      .match(
+        /(?:^|\s)(đen|trắng|đỏ|be|kem|xám|hồng|xanh rêu|xanh đậm|nâu đất)(?=\s|[?.!,]|$)/,
+      )?.[1];
     const size = text.match(/\bsize (s|m|l|xl|xxl)\b/)?.[1];
     if (recipient) state.recipient = recipient;
     if (
@@ -113,6 +125,7 @@ export function preferences(history: ChatTurn[], message: string) {
       (!['do', 'trang', 'den'].includes(color) || text.includes('mau ' + color))
     )
       state.color = color;
+    if (explicitColor) state.color = normalized(explicitColor);
     if (size) state.size = size;
 
     const simple = text.match(

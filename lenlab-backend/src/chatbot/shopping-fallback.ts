@@ -23,18 +23,27 @@ const productKinds = [
   'kim móc',
 ];
 
+export function matchesKind(name: string, kind: string) {
+  const title = normalized(name);
+  const type = normalized(kind);
+  // A scarf worn by a toy is not a scarf for sale.
+  if (/^(?:thu|tho|gau|cuu|meo|cho|heo) bong\b/.test(title))
+    return type === 'thu bong';
+  return (' ' + title + ' ').includes(' ' + type + ' ');
+}
+
 // Match complete, unconstrained requests only. Keep color, budget, exclusions
 // and contextual follow-ups on the normal planning path.
 export function directProductQuery(message: string) {
   const kind = normalized(message)
     .replace(/^(?:thoi )?(?:doi|chuyen) sang /, '')
-    .replace(/^khan len$/, 'khan')
     .replace(
       /^(?:(?:toi|minh|em|anh|chi|t) )?(?:dang )?(?:muon |can )?(?:mua|tim mua|xem) /,
       '',
     )
     .replace(/^(?:mot |1 )?(?:chiec|cai) /, '')
-    .replace(/ (?:nhe|a|voi)$/, '');
+    .replace(/ (?:nhe|a|voi)$/, '')
+    .replace(/^khan len$/, 'khan');
   return productKinds.find((name) => normalized(name) === kind);
 }
 
@@ -160,7 +169,7 @@ export function shoppingFallback(
     const ranked = rows
       .flatMap((row) => {
         const name = normalized(row.name);
-        if (kind && !(' ' + name + ' ').includes(' ' + kind + ' ')) return [];
+        if (kind && !matchesKind(name, kind)) return [];
         if (avoid && (' ' + name + ' ').includes(' ' + avoid + ' ')) return [];
         const matches = row.options.filter(
           (v: { color?: string; size?: string; priceVnd: number }) =>

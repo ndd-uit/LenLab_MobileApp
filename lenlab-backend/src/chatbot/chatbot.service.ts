@@ -22,6 +22,7 @@ import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
 import {
   mentionedKind,
+  matchesKind,
   budgetRequest,
   directProductQuery,
   shoppingFallback,
@@ -161,10 +162,7 @@ export class ChatbotService {
           ? mentionedKind(normalized(message))
           : undefined);
       const sameKind = (name: string) =>
-        !requested ||
-        (' ' + normalized(name) + ' ').includes(
-          ' ' + normalized(requested) + ' ',
-        );
+        !requested || matchesKind(name, requested);
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
 
       const changing =
@@ -254,10 +252,27 @@ export class ChatbotService {
         calls.map((call) => this.tools.execute(call, faq, signal, docs)),
       );
       const cap = priced?.maxPrice ?? memory.maxPrice;
+      const constrained = requested && (memory.color || memory.size);
+      const matchesOption = (
+        name: string,
+        v: { color?: string | null; size?: string | null },
+        price: number,
+      ) =>
+        (cap === undefined || price <= cap) &&
+        (!memory.size || normalized(v.size ?? '') === memory.size) &&
+        (!memory.color ||
+          (' ' + normalized(v.color || name) + ' ').includes(
+            ' ' + memory.color + ' ',
+          ));
       for (const result of results) {
         result.products = result.products.filter(
           (item) =>
             sameKind(item.name) &&
+            (!constrained ||
+              item.options.some(
+                (v: { color?: string; size?: string; priceVnd: number }) =>
+                  matchesOption(item.name, v, v.priceVnd),
+              )) &&
             (!follow?.recall ||
               !follow.seen.size ||
               follow.seen.has(item.id)) &&
@@ -334,7 +349,7 @@ export class ChatbotService {
       if (gift && memory.recipient && !answer.ask) answer.ask = 'none';
       if (gift && (!answer.mode || answer.mode === 'clarify'))
         answer.mode = 'gift';
-      if (follow?.recall) answer.mode = 'detail';
+      if (follow?.recall || constrained) answer.mode = 'detail';
       if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = (
         await this.repository.cards(answer.productIds, signal)
@@ -343,7 +358,35 @@ export class ChatbotService {
         products = products.filter((p) => p.price <= cap);
         if (answer.ask === 'budget') answer.ask = 'none';
       }
-      if (alternative && !priced && !products.length) {
+      if (constrained) {
+        products = products.flatMap((p) => {
+          const variants = p.variants.filter((v: (typeof p.variants)[number]) =>
+            matchesOption(p.name, v, v.price),
+          );
+          const prices = variants.map(
+            (v: (typeof p.variants)[number]) => v.price,
+          );
+          return variants.length
+            ? [
+                {
+                  ...p,
+                  variants,
+                  price: Math.min(...prices),
+                  maxPrice: Math.max(...prices),
+                },
+              ]
+            : [];
+        });
+      }
+      if (constrained && !products.length) {
+        answer = {
+          reply:
+            'Mình chưa tìm thấy mẫu ' +
+            requested +
+            ' còn hàng khớp lựa chọn này. Bạn muốn thử màu hoặc kích thước khác không?',
+          productIds: [],
+        };
+      } else if (alternative && !priced && !products.length) {
         answer = {
           reply:
             'Mình chưa tìm thấy mẫu ' +
@@ -363,9 +406,7 @@ export class ChatbotService {
           priced.amount,
           priced.strict,
           catalogContext(alternatives)
-            .filter((p) =>
-              normalized(p.name).includes(normalized(priced.query)),
-            )
+            .filter((p) => sameKind(p.name))
             .filter((p) => !lastIds.includes(p.id))
             .map((p) => p.minPriceVnd),
           Boolean(alternative || lastIds.length),
