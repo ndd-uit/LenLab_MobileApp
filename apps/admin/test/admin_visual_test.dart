@@ -413,6 +413,15 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(AdminApp(session: await createSession()));
       await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        final context = tester.element(find.byType(Scaffold));
+        await Future.wait(
+          tester
+              .widgetList<Image>(find.byType(Image))
+              .map((img) => precacheImage(img.image, context)),
+        );
+      });
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(Scaffold),
