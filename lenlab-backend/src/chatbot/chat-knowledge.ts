@@ -41,6 +41,11 @@ export function rankDocuments(rows: DocumentRow[], query: string) {
               'ban',
               'gi',
               'mot',
+              'shop',
+              'dang',
+              'lien',
+              'quan',
+              'mon',
             ].includes(w),
         ),
     ),
@@ -51,7 +56,14 @@ export function rankDocuments(rows: DocumentRow[], query: string) {
     const title = new Set(normalized(doc.title).split(' '));
     const info = doc.kind === 'product' ? guidance.get(doc.title) : undefined;
     const text = normalized(
-      [doc.title, doc.body, info?.tags, info?.reason].join(' '),
+      [
+        doc.title,
+        doc.body,
+        info?.kind,
+        info?.colors.join(' '),
+        info?.features.join(' '),
+        info?.tags,
+      ].join(' '),
     );
     const body = new Set(text.split(' '));
     for (const w of words)

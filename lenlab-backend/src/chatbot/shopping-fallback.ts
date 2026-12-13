@@ -1,3 +1,16 @@
+import { guidance } from './guidance.js';
+export function matchesColor(
+  name: string,
+  color: string | null | undefined,
+  wanted: string,
+) {
+  const values = color
+    ? [color]
+    : [name, ...(guidance.get(name)?.colors ?? [])];
+  return values.some((value) =>
+    (' ' + normalized(value) + ' ').includes(' ' + wanted + ' '),
+  );
+}
 import {
   normalized,
   type ChatAnswer,
@@ -26,6 +39,7 @@ const productKinds = [
 export function matchesKind(name: string, kind: string) {
   const title = normalized(name);
   const type = normalized(kind);
+  if (normalized(guidance.get(name)?.kind ?? '') === type) return true;
   // A scarf worn by a toy is not a scarf for sale.
   if (/^(?:thu|tho|gau|cuu|meo|cho|heo) bong\b/.test(title))
     return type === 'thu bong';
@@ -48,6 +62,17 @@ export function directProductQuery(message: string) {
 }
 
 export function mentionedKind(text: string) {
+  if (/\b(?:dan|moc) khan (?:soc|bang soi)\b/.test(text)) return 'sợi';
+  if (/\bpha soi\b/.test(text) && !/\bcuon\b/.test(text)) return;
+  if (/\bnon len\b/.test(text)) return 'mũ';
+  if (/\b(tho|gau|cuu) (?:bong|quang|khan|tai)\b/.test(text)) return 'thú bông';
+  if (/\b(ao khoac|cardigan|ao (?:co chu v|cuc|hai tui))\b/.test(text))
+    return 'áo khoác len';
+  if (
+    /\b(ao (?:co lo|co cao|co gap|giu am|xanh|dai tay)|ao len)\b/.test(text) &&
+    !/\b(ao len va|voi ao len)\b/.test(text)
+  )
+    return 'áo len';
   const matches = productKinds.filter((k) =>
     (' ' + text + ' ').includes(' ' + normalized(k) + ' '),
   );
@@ -74,6 +99,11 @@ export function budgetRequest(
   | { query: string; amount: number; strict: boolean; maxPrice: number }
   | undefined {
   const text = shoppingText(message)
+    .replace(/^(?:thoi )?(?:minh |toi |em )?(?:chuyen|doi) sang /, '')
+    .replace(
+      / (?:nhe )?(?:shop )?(?:co gi|co mau nao|duoc khong|thi sao)(?: khong)?$/,
+      '',
+    )
     .replace(
       /^(?:vay |the )?(?:tang len |nang len |giam xuong |ha xuong |doi thanh )?(?=\d)/,
       '',
@@ -142,7 +172,8 @@ export function shoppingFallback(
         /\b(mu|tui|khan|gang tay|tat len|ao khoac len|ao len|moc khoa|thu bong|soi|beanie|kim moc)\b/g,
       )
       ?.filter((x) => x !== avoid) ?? [];
-  const kind = types.at(-1);
+  const kind =
+    !avoid && !follow ? (mentionedKind(text) ?? types.at(-1)) : types.at(-1);
   if (!gift && !kind && !/\b(goi y|tu van|phu kien|san pham)\b/.test(text))
     return;
   const price = [
@@ -175,10 +206,7 @@ export function shoppingFallback(
           (v: { color?: string; size?: string; priceVnd: number }) =>
             (cap === undefined || v.priceVnd <= cap) &&
             (!size || normalized(v.size ?? '') === size) &&
-            (!color ||
-              (' ' + normalized(v.color || name) + ' ').includes(
-                ' ' + color + ' ',
-              )),
+            (!color || matchesColor(row.name, v.color, color)),
         );
         if (!matches.length) return [];
         const priority =

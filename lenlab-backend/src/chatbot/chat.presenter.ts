@@ -97,7 +97,11 @@ export function presentProductAnswer(
 ): ChatAnswer {
   const hasPriceClaim =
     /\d[\d.,\s]*(?:đ|₫|vnd|đồng|nghìn|ngàn|triệu|k\b)/iu.test(answer.reply);
-  if (!productLookup && !answer.productIds.length && !hasPriceClaim)
+  const promise =
+    /\b(bao hanh|sua chua|nhan sua|sua mien phi|cam ket|dam bao|chac chan|hoan tien|doi tra|mien phi|giao trong|sua tai|den cua hang|mang .*den shop)\b/.test(
+      normalized(answer.reply),
+    );
+  if (!productLookup && !answer.productIds.length && !hasPriceClaim && !promise)
     return answer;
   const approvedFaq = [
     ...new Map(faq.map((item) => [item.question, item])).values(),
@@ -108,7 +112,7 @@ export function presentProductAnswer(
         ? approvedFaq
             .map((item) => item.question + '\n' + item.answer)
             .join('\n\n')
-        : 'Mình chưa có dữ liệu đã xác minh để trả lời số tiền này. Bạn vui lòng liên hệ Trung tâm hỗ trợ nhé.',
+        : 'Mình chưa có dữ liệu đã xác minh để trả lời yêu cầu này. Bạn vui lòng liên hệ Trung tâm hỗ trợ nhé.',
       productIds: [],
     };
   const advising =
@@ -123,9 +127,11 @@ export function presentProductAnswer(
       .slice(0, 3)
       .map(
         (variant: ChatProductCard['variants'][number]) =>
-          [variant.name, variant.color, variant.size]
-            .filter(Boolean)
-            .join(' · ') +
+          [
+            ...new Set(
+              [variant.name, variant.color, variant.size].filter(Boolean),
+            ),
+          ].join(' · ') +
           ': ' +
           money(variant.price),
       )

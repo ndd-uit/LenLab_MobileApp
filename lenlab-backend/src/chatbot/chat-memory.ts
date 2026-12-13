@@ -19,7 +19,19 @@ export function continuation(
     /^(?:con |co |cho (?:toi|minh) xem )?(?:mau |cai |mon |loai |san pham )?(?:nao )?khac(?: nua| di)?(?: khong| k| ko| khong a)?$/.test(
       text,
     );
+  // A new amount can be embedded in a sentence referring to the previous item.
+  const hasAmount = /\b\d+\s*(?:k|ngan|nghin|trieu|d|dong|vnd)\b/.test(text);
+  const refersBack =
+    /\b(cung loai|loai (?:hang )?(?:vua|do|nay|ay)|mon (?:ay|do|nay|vua)|van (?:muon|can)|giong vay|ngan sach moi|nang ngan sach)\b/.test(
+      text,
+    );
   const priceOnly =
+    (hasAmount &&
+      refersBack &&
+      !mentionedKind(text) &&
+      !/\b(giao hang|phi ship|don hang|voucher|doi sang|chuyen sang|loai khac)\b/.test(
+        text,
+      )) ||
     /^(?:vay |the )?(?:tang len |nang len |giam xuong |ha xuong |doi thanh |tam |duoi |toi da |khoang )?\d+\s*(?:k|ngan|nghin|trieu|d|dong|vnd)?(?: thi sao| duoc khong| co gi| thoi)?$/.test(
       text,
     );
@@ -115,7 +127,9 @@ export function preferences(history: ChatTurn[], message: string) {
     }
     if (
       !excluded &&
-      (/\b(doi sang|thoi gio|bat dau lai|bo qua yeu cau)\b/.test(text) ||
+      (/\b(doi sang|chuyen sang|thoi gio|bat dau lai|bo qua yeu cau)\b/.test(
+        text,
+      ) ||
         (kind && state.kind && normalized(kind) !== normalized(state.kind)))
     )
       state = { excluded: [] };

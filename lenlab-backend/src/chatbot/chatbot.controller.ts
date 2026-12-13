@@ -29,7 +29,9 @@ export class ChatbotController {
   @Public()
   @Post('message')
   @UseGuards(ThrottlerGuard)
-  @ApiOperation({ summary: 'Tư vấn LENLAB với Gemini và tìm kiếm kết hợp (RAG)' })
+  @ApiOperation({
+    summary: 'Tư vấn LENLAB với Gemini, RAG và bộ lọc theo thuộc tính',
+  })
   @ApiResponse({ status: 200, description: 'Phản hồi từ AI' })
   sendMessage(@Body() dto: ChatMessageDto, @Req() request: Request) {
     return this.chatbotService.processMessage(null, dto, `guest:${request.ip}`);

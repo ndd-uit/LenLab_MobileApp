@@ -1,158 +1,264 @@
 // Attach editorial advice only to matching live titles. Never supply prices or stock here.
-const entries: [string, string, string][] = [
-  [
-    'Ghim đánh dấu mũi nhiều màu',
-    'đan móc, người mới, đếm vòng',
-    'Bạn mới móc thú có thể kẹp ghim vào mũi đầu để dễ nhận ra lúc hết vòng.',
-  ],
-  [
-    'Thỏ bông quàng khăn hồng',
-    'quà sinh nhật, bàn học, dễ thương',
-    'Đôi tai dài và khăn hồng hợp để tặng người thích trang trí góc học tập.',
-  ],
-  [
-    'Gấu bông quàng khăn xanh',
-    'quà tốt nghiệp, bàn làm việc, thú bông',
-    'Dáng gấu ngồi với khăn xanh hợp để đặt cạnh sách hoặc làm quà tốt nghiệp.',
-  ],
-  [
-    'Sợi milk cotton màu phấn 50 g',
-    'tập móc, hoa len, thú mini',
-    'Hai tông màu phấn dễ phối khi bạn tập móc hoa hoặc làm thú nhỏ.',
-  ],
-  [
-    'Áo khoác len vặn thừng',
-    'cardigan, mặc nhiều lớp, đi làm',
-    'Cổ chữ V và hàng cúc giúp bạn dễ khoác ngoài áo thun khi đi làm.',
-  ],
-  [
-    'Kim móc len cán gỗ',
-    'người mới học móc, dụng cụ, tập móc',
-    'Nếu mới tập móc, bạn nên đối chiếu cỡ kim với gợi ý trên nhãn cuộn sợi.',
-  ],
-  [
-    'Túi đựng điện thoại đeo chéo',
-    'đi dạo, rảnh tay, đựng điện thoại',
-    'Dây đeo chéo giúp bạn rảnh tay khi đi dạo. Nhớ so kích thước túi với điện thoại.',
-  ],
-  [
-    'Móc khóa hoa hướng dương',
-    'quà tốt nghiệp, treo balo, hoa vàng',
-    'Bông hướng dương vàng làm điểm nhấn trên balô tối màu, hợp làm quà chúc mừng.',
-  ],
-  [
-    'Mũ móc vành lượn sóng',
-    'du lịch, đi biển, váy hoa',
-    'Vành lượn sóng hợp với váy mùa hè. Bạn nên đo vòng đầu trước khi chọn cỡ.',
-  ],
-  [
-    'Túi rút móc hoa nổi',
-    'đựng tai nghe, quà nhỏ, dây rút',
-    'Miệng túi rút gọn hợp để gom tai nghe và đồ nhỏ trong túi xách.',
-  ],
-  [
-    'Túi đeo vai hoa cúc',
-    'đi cà phê, nữ tính, đeo vai',
-    'Hoa cúc trắng trên nền kem dễ phối với váy trơn khi đi cà phê.',
-  ],
-  [
-    'Móc khóa dâu tây',
-    'trái cây, treo balo, quà bạn bè',
-    'Quả dâu đỏ giúp bạn dễ nhận ra chùm chìa khóa trong túi.',
-  ],
-  [
-    'Móc khóa heo hồng',
-    'quà dễ thương, treo balo, con vật',
-    'Hình heo hồng hợp với người thích phụ kiện ngộ nghĩnh để treo balô.',
-  ],
-  [
-    'Túi móc màu nâu đất',
-    'vintage, đi chơi, tông đất',
-    'Các ô hoa kem trên nền nâu hợp với trang phục màu đất hoặc quần jeans.',
-  ],
-  [
-    'Mũ len xanh rêu',
-    'đi lạnh, phối nâu, xanh rêu',
-    'Màu xanh rêu đi cùng áo khoác nâu hoặc kem rất hài hòa.',
-  ],
-  [
-    'Áo len xanh đậm',
-    'tối giản, đi làm, dài tay',
-    'Áo xanh đậm dễ phối với quần sáng màu đi làm. Bạn nên kiểm tra số đo trước khi đặt.',
-  ],
-  [
-    'Tất len cổ cao',
-    'giữ ấm chân, giày thấp cổ, xám than',
-    'Đi cùng giày thấp cổ sẽ để lộ phần gân xám than ở cổ tất.',
-  ],
-  [
-    'Mũ len màu be phong cách Hàn Quốc',
-    'phong cách Hàn, tối giản, tông be',
-    'Vành gập rộng màu be giúp làm sáng bộ đồ tối màu.',
-  ],
-  [
-    'Móc khóa cà rốt mini',
-    'treo balo, quà nhỏ, màu cam',
-    'Cà rốt màu cam nổi bật trên balô trơn, hợp làm quà nhỏ không cần chọn size.',
-  ],
-  [
-    'Khăn len Merino thủ công',
-    'giữ ấm cổ, quà cho bố mẹ, du lịch',
-    'Bạn có thể quàng khăn ngoài áo khoác trơn khi đi vùng lạnh, không cần biết size áo người nhận.',
-  ],
-  [
-    'Túi tote len hoa cúc',
-    'đi học, túi vai, họa tiết hoa',
-    'Hai quai dài và hàng hoa cúc nhiều màu hợp với áo thun trơn khi đi học.',
-  ],
-  [
-    'Combo sợi len loang màu pastel',
-    'đan khăn, phối màu, người thích đan len',
-    'Tông pastel loang màu hợp với người muốn tự đan khăn sọc.',
-  ],
-  [
-    'Cừu bông len thủ công cỡ L',
-    'trang trí phòng, quà sinh nhật, thú bông',
-    'Cừu trắng cỡ L hợp làm điểm nhấn trên ghế hoặc ở góc phòng.',
-  ],
-  [
-    'Khăn len cashmere mùa thu',
-    'giữ ấm cổ, đi Đà Lạt, màu be',
-    'Khăn be nhạt dễ phối với áo khoác sẫm khi đi Đà Lạt.',
-  ],
-  [
-    'Túi móc màu kem có quai xách',
-    'đi tiệc, cầm tay, thanh lịch',
-    'Quai xách và đáy bo tròn hợp với váy liền khi bạn muốn cầm túi trên tay.',
-  ],
-  [
-    'Găng tay len đan xám nhạt',
-    'giữ ấm tay, đi lạnh, tay áo',
-    'Phần cổ tay dài có thể luồn vào tay áo để che khoảng hở khi trời lạnh.',
-  ],
-  [
-    'Găng tay len xám đậm',
-    'giữ ấm tay, trung tính, mùa đông',
-    'Tông xám đậm dễ phối với áo khoác và khăn màu trung tính.',
-  ],
-  [
-    'Áo len cổ lọ đan tay',
-    'giữ ấm cổ, áo cổ cao, mùa lạnh',
-    'Cổ gập che vùng cổ khi trời lạnh. Bạn nên chọn màu và size cùng lúc.',
-  ],
-  [
-    'Mũ len beanie trắng',
-    'mũ trắng, phối đồ, đi chơi',
-    'Màu trắng tạo điểm sáng khi phối cùng áo khoác đen hoặc xanh đậm.',
-  ],
-  [
-    'Mũ len beanie xám',
-    'mũ xám, trung tính, đi học',
-    'Gân to và màu xám hợp với hoodie hoặc áo khoác đi học.',
-  ],
+const entries = [
+  {
+    title: 'Ghim đánh dấu mũi nhiều màu',
+    kind: 'dụng cụ',
+    colors: ['nhiều màu'],
+    features: ['đếm hàng', 'ghim cài', 'đầu vòng', 'tăng giảm mũi'],
+    tags: 'đan móc, người mới, đếm vòng',
+    reason:
+      'Bạn mới móc thú có thể kẹp ghim vào mũi đầu để dễ nhận ra lúc hết vòng.',
+  },
+  {
+    title: 'Thỏ bông quàng khăn hồng',
+    kind: 'thú bông',
+    colors: ['trắng', 'hồng'],
+    features: ['thỏ tai dài', 'khăn hồng', 'má hồng'],
+    tags: 'quà sinh nhật, bàn học, dễ thương',
+    reason:
+      'Đôi tai dài và khăn hồng hợp để tặng người thích trang trí góc học tập.',
+  },
+  {
+    title: 'Gấu bông quàng khăn xanh',
+    kind: 'thú bông',
+    colors: ['nâu', 'xanh dương'],
+    features: ['gấu ngồi', 'khăn xanh', 'tai tròn'],
+    tags: 'quà tốt nghiệp, bàn làm việc, thú bông',
+    reason:
+      'Dáng gấu ngồi với khăn xanh hợp để đặt cạnh sách hoặc làm quà tốt nghiệp.',
+  },
+  {
+    title: 'Sợi milk cotton màu phấn 50 g',
+    kind: 'sợi',
+    colors: ['hồng', 'xanh nhạt'],
+    features: ['milk cotton', 'móc hoa', 'làm thú nhỏ', '50 g'],
+    tags: 'tập móc, hoa len, thú mini',
+    reason: 'Hai tông màu phấn dễ phối khi bạn tập móc hoa hoặc làm thú nhỏ.',
+  },
+  {
+    title: 'Áo khoác len vặn thừng',
+    kind: 'áo khoác len',
+    colors: [],
+    features: ['cardigan', 'cổ chữ V', 'cúc nâu', 'hai túi trước'],
+    tags: 'cardigan, mặc nhiều lớp, đi làm',
+    reason: 'Cổ chữ V và hàng cúc giúp bạn dễ khoác ngoài áo thun khi đi làm.',
+  },
+  {
+    title: 'Kim móc len cán gỗ',
+    kind: 'kim móc',
+    colors: [],
+    features: ['cán gỗ', 'đầu kim loại'],
+    tags: 'người mới học móc, dụng cụ, tập móc',
+    reason:
+      'Nếu mới tập móc, bạn nên đối chiếu cỡ kim với gợi ý trên nhãn cuộn sợi.',
+  },
+  {
+    title: 'Túi đựng điện thoại đeo chéo',
+    kind: 'túi',
+    colors: ['xanh navy'],
+    features: ['đựng điện thoại', 'đeo chéo', 'nắp gập', 'cúc gỗ'],
+    tags: 'đi dạo, rảnh tay, đựng điện thoại',
+    reason:
+      'Dây đeo chéo giúp bạn rảnh tay khi đi dạo. Nhớ so kích thước túi với điện thoại.',
+  },
+  {
+    title: 'Móc khóa hoa hướng dương',
+    kind: 'móc khóa',
+    colors: ['vàng', 'nâu', 'xanh'],
+    features: ['hoa hướng dương', 'lá xanh', 'nhụy nâu'],
+    tags: 'quà tốt nghiệp, treo balo, hoa vàng',
+    reason:
+      'Bông hướng dương vàng làm điểm nhấn trên balô tối màu, hợp làm quà chúc mừng.',
+  },
+  {
+    title: 'Mũ móc vành lượn sóng',
+    kind: 'mũ',
+    colors: ['kem', 'caramel'],
+    features: ['vành lượn sóng', 'vành hoa'],
+    tags: 'du lịch, đi biển, váy hoa',
+    reason:
+      'Vành lượn sóng hợp với váy mùa hè. Bạn nên đo vòng đầu trước khi chọn cỡ.',
+  },
+  {
+    title: 'Túi rút móc hoa nổi',
+    kind: 'túi',
+    colors: [],
+    features: ['hoa nổi', 'dây rút', 'tai nghe'],
+    tags: 'đựng tai nghe, quà nhỏ, dây rút',
+    reason: 'Miệng túi rút gọn hợp để gom tai nghe và đồ nhỏ trong túi xách.',
+  },
+  {
+    title: 'Túi đeo vai hoa cúc',
+    kind: 'túi',
+    colors: ['kem', 'trắng'],
+    features: ['đeo vai', 'quai ngắn', 'sáu bông cúc'],
+    tags: 'đi cà phê, nữ tính, đeo vai',
+    reason: 'Hoa cúc trắng trên nền kem dễ phối với váy trơn khi đi cà phê.',
+  },
+  {
+    title: 'Móc khóa dâu tây',
+    kind: 'móc khóa',
+    colors: ['đỏ', 'xanh'],
+    features: ['trái cây', 'dâu tây', 'hạt nhỏ'],
+    tags: 'trái cây, treo balo, quà bạn bè',
+    reason: 'Quả dâu đỏ giúp bạn dễ nhận ra chùm chìa khóa trong túi.',
+  },
+  {
+    title: 'Móc khóa heo hồng',
+    kind: 'móc khóa',
+    colors: ['hồng'],
+    features: ['heo', 'mũi tròn'],
+    tags: 'quà dễ thương, treo balo, con vật',
+    reason:
+      'Hình heo hồng hợp với người thích phụ kiện ngộ nghĩnh để treo balô.',
+  },
+  {
+    title: 'Túi móc màu nâu đất',
+    kind: 'túi',
+    colors: ['nâu đất', 'kem'],
+    features: ['ô hoa kem', 'hai quai dài'],
+    tags: 'vintage, đi chơi, tông đất',
+    reason:
+      'Các ô hoa kem trên nền nâu hợp với trang phục màu đất hoặc quần jeans.',
+  },
+  {
+    title: 'Mũ len xanh rêu',
+    kind: 'mũ',
+    colors: ['xanh rêu'],
+    features: ['gân dọc', 'vành gập'],
+    tags: 'đi lạnh, phối nâu, xanh rêu',
+    reason: 'Màu xanh rêu đi cùng áo khoác nâu hoặc kem rất hài hòa.',
+  },
+  {
+    title: 'Áo len xanh đậm',
+    kind: 'áo len',
+    colors: ['xanh đậm'],
+    features: ['dài tay', 'gân dọc', 'gấu áo bo gọn'],
+    tags: 'tối giản, đi làm, dài tay',
+    reason:
+      'Áo xanh đậm dễ phối với quần sáng màu đi làm. Bạn nên kiểm tra số đo trước khi đặt.',
+  },
+  {
+    title: 'Tất len cổ cao',
+    kind: 'tất len',
+    colors: ['xám than'],
+    features: ['cổ cao', 'gót định hình'],
+    tags: 'giữ ấm chân, giày thấp cổ, xám than',
+    reason: 'Đi cùng giày thấp cổ sẽ để lộ phần gân xám than ở cổ tất.',
+  },
+  {
+    title: 'Mũ len màu be phong cách Hàn Quốc',
+    kind: 'mũ',
+    colors: ['be'],
+    features: ['Hàn Quốc', 'vành gập bản rộng'],
+    tags: 'phong cách Hàn, tối giản, tông be',
+    reason: 'Vành gập rộng màu be giúp làm sáng bộ đồ tối màu.',
+  },
+  {
+    title: 'Móc khóa cà rốt mini',
+    kind: 'móc khóa',
+    colors: ['cam', 'xanh'],
+    features: ['cà rốt', 'khoen kim loại'],
+    tags: 'treo balo, quà nhỏ, màu cam',
+    reason:
+      'Cà rốt màu cam nổi bật trên balô trơn, hợp làm quà nhỏ không cần chọn size.',
+  },
+  {
+    title: 'Khăn len Merino thủ công',
+    kind: 'khăn',
+    colors: [],
+    features: ['Merino', 'dệt thủ công', 'tự nhiên'],
+    tags: 'giữ ấm cổ, quà cho bố mẹ, du lịch',
+    reason:
+      'Bạn có thể quàng khăn ngoài áo khoác trơn khi đi vùng lạnh, không cần biết size áo người nhận.',
+  },
+  {
+    title: 'Túi tote len hoa cúc',
+    kind: 'túi',
+    colors: ['be'],
+    features: ['tote', 'ba hàng hoa cúc', 'hai quai dài'],
+    tags: 'đi học, túi vai, họa tiết hoa',
+    reason:
+      'Hai quai dài và hàng hoa cúc nhiều màu hợp với áo thun trơn khi đi học.',
+  },
+  {
+    title: 'Combo sợi len loang màu pastel',
+    kind: 'sợi',
+    colors: ['pastel'],
+    features: ['combo', 'loang màu', 'bộ sợi', 'đan khăn sọc'],
+    tags: 'đan khăn, phối màu, người thích đan len',
+    reason: 'Tông pastel loang màu hợp với người muốn tự đan khăn sọc.',
+  },
+  {
+    title: 'Cừu bông len thủ công cỡ L',
+    kind: 'thú bông',
+    colors: ['trắng', 'kem'],
+    features: ['cừu', 'tai rủ', 'cỡ L'],
+    tags: 'trang trí phòng, quà sinh nhật, thú bông',
+    reason: 'Cừu trắng cỡ L hợp làm điểm nhấn trên ghế hoặc ở góc phòng.',
+  },
+  {
+    title: 'Khăn len cashmere mùa thu',
+    kind: 'khăn',
+    colors: ['be nhạt'],
+    features: ['cashmere', 'mùa thu', 'viền gọn'],
+    tags: 'giữ ấm cổ, đi Đà Lạt, màu be',
+    reason: 'Khăn be nhạt dễ phối với áo khoác sẫm khi đi Đà Lạt.',
+  },
+  {
+    title: 'Túi móc màu kem có quai xách',
+    kind: 'túi',
+    colors: ['kem'],
+    features: ['quai xách', 'quai ngắn', 'đáy bo tròn'],
+    tags: 'đi tiệc, cầm tay, thanh lịch',
+    reason:
+      'Quai xách và đáy bo tròn hợp với váy liền khi bạn muốn cầm túi trên tay.',
+  },
+  {
+    title: 'Găng tay len đan xám nhạt',
+    kind: 'găng tay',
+    colors: ['xám nhạt'],
+    features: ['cổ tay dài', 'năm ngón', 'đan gân'],
+    tags: 'giữ ấm tay, đi lạnh, tay áo',
+    reason:
+      'Phần cổ tay dài có thể luồn vào tay áo để che khoảng hở khi trời lạnh.',
+  },
+  {
+    title: 'Găng tay len xám đậm',
+    kind: 'găng tay',
+    colors: ['xám đậm'],
+    features: ['năm ngón', 'pha sợi sáng', 'bo gân'],
+    tags: 'giữ ấm tay, trung tính, mùa đông',
+    reason: 'Tông xám đậm dễ phối với áo khoác và khăn màu trung tính.',
+  },
+  {
+    title: 'Áo len cổ lọ đan tay',
+    kind: 'áo len',
+    colors: [],
+    features: ['cổ lọ', 'cổ cao', 'cổ gập', 'giữ ấm cổ'],
+    tags: 'giữ ấm cổ, áo cổ cao, mùa lạnh',
+    reason:
+      'Cổ gập che vùng cổ khi trời lạnh. Bạn nên chọn màu và size cùng lúc.',
+  },
+  {
+    title: 'Mũ len beanie trắng',
+    kind: 'mũ',
+    colors: ['trắng'],
+    features: ['beanie', 'gân nhỏ', 'vành gập rộng'],
+    tags: 'mũ trắng, phối đồ, đi chơi',
+    reason: 'Màu trắng tạo điểm sáng khi phối cùng áo khoác đen hoặc xanh đậm.',
+  },
+  {
+    title: 'Mũ len beanie xám',
+    kind: 'mũ',
+    colors: ['xám'],
+    features: ['beanie', 'gân to', 'hoodie'],
+    tags: 'mũ xám, trung tính, đi học',
+    reason: 'Gân to và màu xám hợp với hoodie hoặc áo khoác đi học.',
+  },
 ];
 export const guidance = new Map(
-  entries.map(([title, tags, reason]) => [title, { tags, reason }]),
+  entries.map(({ title, ...info }) => [title, info]),
 );
 export const careFaq = [
   {

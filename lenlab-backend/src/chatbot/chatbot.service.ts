@@ -1,3 +1,5 @@
+import { careIntent } from './care-intent.js';
+import { relevantIds } from './relevance.js';
 import { additionalFaq } from './guidance.js';
 import { ChatKnowledge } from './chat-knowledge.js';
 import { preferences, continuation } from './chat-memory.js';
@@ -24,6 +26,7 @@ import { ChatTools } from './chat.tools.js';
 import {
   mentionedKind,
   matchesKind,
+  matchesColor,
   budgetRequest,
   directProductQuery,
   shoppingFallback,
@@ -138,6 +141,7 @@ export class ChatbotService {
     const match = greeting
       ? { answer: 'Chào bạn! Bạn muốn tìm món gì ở LENLAB hôm nay?' }
       : (faq.find((row) => normalized(row.question) === normalized(message)) ??
+        careIntent(message, faq) ??
         (buying || direct ? undefined : faqMatch(message, faq)) ??
         (!gift &&
         !/\b(mua|tim|duoi|goi y|bao nhieu|tam gia)\b/.test(normalized(message))
@@ -266,10 +270,7 @@ export class ChatbotService {
       ) =>
         (cap === undefined || price <= cap) &&
         (!memory.size || normalized(v.size ?? '') === memory.size) &&
-        (!memory.color ||
-          (' ' + normalized(v.color || name) + ' ').includes(
-            ' ' + memory.color + ' ',
-          ));
+        (!memory.color || matchesColor(name, v.color, memory.color));
       for (const result of results) {
         result.products = result.products.filter(
           (item) =>
@@ -358,6 +359,14 @@ export class ChatbotService {
       if (follow?.purpose && memory.gift && answer.productIds.length)
         answer.mode = 'gift';
       if (follow?.recall || constrained) answer.mode = 'detail';
+      if (
+        !query &&
+        !changing &&
+        !gift &&
+        answer.mode !== 'compare' &&
+        calls.some((c) => c.name === 'searchProducts')
+      )
+        answer.productIds = relevantIds(message, candidates, answer.productIds);
       if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = (
         await this.repository.cards(answer.productIds, signal)
