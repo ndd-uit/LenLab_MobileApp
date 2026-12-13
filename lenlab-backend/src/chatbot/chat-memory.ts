@@ -1,27 +1,87 @@
 import { normalized, type ChatTurn } from './chatbot-context.js';
-import { budgetRequest, directProductQuery } from './shopping-fallback.js';
+import {
+  budgetRequest,
+  directProductQuery,
+  mentionedKind,
+  shoppingText,
+} from './shopping-fallback.js';
+
+// Resolve only focused follow-ups. Leave open questions to Gemini and retrieval.
+export function continuation(
+  history: ChatTurn[],
+  message: string,
+  memory: ReturnType<typeof preferences>,
+) {
+  const text = shoppingText(message);
+  const kind = memory.kind && directProductQuery(memory.kind);
+  if (!kind) return;
+  const more =
+    /^(?:con |co |cho (?:toi|minh) xem )?(?:mau |cai |mon |loai |san pham )?(?:nao )?khac(?: nua| di)?(?: khong| k| ko| khong a)?$/.test(
+      text,
+    );
+  const priceOnly =
+    /^(?:vay |the )?(?:tang len |nang len |giam xuong |ha xuong |doi thanh |tam |duoi |toi da |khoang )?\d+\s*(?:k|ngan|nghin|trieu|d|dong|vnd)?(?: thi sao| duoc khong| co gi| thoi)?$/.test(
+      text,
+    );
+  const recall =
+    /\b(luc nay|vua roi|vua goi y|khi nay)\b/.test(text) &&
+    /\b(gia|bao nhieu)\b/.test(text);
+  const purpose = memory.purpose && text.includes(memory.purpose);
+  if (!more && !priceOnly && !recall && !purpose) return;
+  const seen = new Set<string>();
+  for (const t of history.slice().reverse()) {
+    if (t.role === 'model') {
+      const ids = t.text.split('\nID sản phẩm đã gợi ý: ')[1];
+      if (ids) for (const id of ids.split(', ')) seen.add(id);
+      if (recall && seen.size) break;
+    } else if (
+      mentionedKind(normalized(t.text)) ||
+      (memory.purpose && normalized(t.text).includes(memory.purpose))
+    )
+      break;
+  }
+  const cap = memory.maxPrice;
+  const strict = memory.strict ?? false;
+  return {
+    query: kind,
+    more,
+    recall,
+    seen,
+    priceOnly,
+    purpose,
+    priced:
+      cap === undefined
+        ? undefined
+        : { query: kind, maxPrice: cap, strict, amount: cap + Number(strict) },
+  };
+}
 
 // Rebuild only from the caller's bounded history. Do not copy customer text into the index.
 export function preferences(history: ChatTurn[], message: string) {
   let state: {
     kind?: string;
+    purpose?: string;
     recipient?: string;
     color?: string;
     size?: string;
     maxPrice?: number;
+    strict?: boolean;
     excluded: string[];
     gift?: boolean;
   } = { excluded: [] };
   const turns = history.filter((t) => t.role === 'user').map((t) => t.text);
   for (const raw of [...turns, message]) {
-    const text = normalized(raw);
+    const text = shoppingText(raw);
+    const purpose = text.match(
+      /\b(?:treo|gan|moc) (?:len |vao )?(balo|ba lo|tui xach|chia khoa)\b/,
+    )?.[0];
     const priced = budgetRequest(raw);
     const kind =
       priced?.query ??
       directProductQuery(raw) ??
-      text.match(
-        /\b(ao len|mu len|tui|khan|moc khoa|thu bong|gang tay|tat len)\b/,
-      )?.[1];
+      (purpose
+        ? 'móc khóa'
+        : normalized(mentionedKind(text) ?? '') || undefined);
     const excluded = text.match(
       /\b(?:khong lay|khong muon|khong thich|tru|bo qua) (mu|ao len|khan|tui|moc khoa|thu bong)\b/,
     )?.[1];
@@ -37,7 +97,9 @@ export function preferences(history: ChatTurn[], message: string) {
     )
       state = { excluded: [] };
     if (kind && !excluded) state.kind = kind;
-    if (/\b(tang|lam qua|mua qua)\b/.test(text)) state.gift = true;
+    if (purpose && !excluded) state.purpose = purpose;
+    if (/\b(tang (?!len\b)|lam qua|mua qua|qua tang)\b/.test(text))
+      state.gift = true;
     const recipient = text.match(
       /\b(?:cho|tang) (ban gai|ban trai|me|bo|chi|em|nguoi yeu|dong nghiep)\b/,
     )?.[1];
@@ -53,7 +115,10 @@ export function preferences(history: ChatTurn[], message: string) {
       state.color = color;
     if (size) state.size = size;
 
-    const simple = text.match(/\b(duoi )?(\d+)\s*(k|nghin|ngan|chuc|trieu)\b/);
+    const simple = text.match(
+      /\b(duoi )?(\d+)\s*(k|nghin|ngan|chuc|trieu|d|dong|vnd)\b/,
+    );
+    if (priced || simple) state.strict = priced?.strict ?? Boolean(simple?.[1]);
     if (priced) state.maxPrice = priced.maxPrice;
     else if (simple)
       state.maxPrice =
@@ -62,7 +127,9 @@ export function preferences(history: ChatTurn[], message: string) {
             ? 1000000
             : simple[3] === 'chuc'
               ? 10000
-              : 1000) -
+              : ['d', 'dong', 'vnd'].includes(simple[3])
+                ? 1
+                : 1000) -
         (simple[1] ? 1 : 0);
     if (text.includes('khong gioi han')) delete state.maxPrice;
   }

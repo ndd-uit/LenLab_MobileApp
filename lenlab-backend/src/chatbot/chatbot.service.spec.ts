@@ -125,6 +125,80 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('keeps the shopping purpose, changes budget and kind, recalls a card across FAQ', async () => {
+    const t = setup();
+    t.state.faq = [
+      { question: 'Chính sách đổi trả thế nào?', answer: 'Liên hệ hỗ trợ' },
+    ];
+    t.state.products = [
+      'Móc khóa hoa',
+      'Móc khóa dâu',
+      'Móc khóa cà rốt',
+      'Móc khóa heo',
+      'Găng tay len',
+      'Áo len cổ lọ',
+      'Áo len xanh',
+      'Khăn len',
+      'Mũ trắng',
+    ].map((name, i) => ({
+      ...hat,
+      id: 'p' + i,
+      name,
+      product_variants: [
+        {
+          name: 'A',
+          stock: 1,
+          price: [23, 29, 45, 55, 89, 350, 390, 180, 119][i] * 1000,
+        },
+      ],
+    }));
+    const messages = [
+      'Mình muốn mua quà tặng bạn gái dưới 50k, để treo balo',
+      'còn cái khác k',
+      'tăng lên 100k thì sao',
+      'Thôi đổi sang áo len tầm 50k',
+      'vậy 400k thì sao',
+      'có mẫu khác không',
+      'Đổi sang khăn len dưới 200k',
+      'Chính sách đổi trả thế nào?',
+      'cái khăn lúc nãy giá bao nhiêu?',
+    ];
+    const expected = [
+      ['p0', 'p1', 'p2'],
+      [],
+      ['p3'],
+      [],
+      ['p5'],
+      ['p6'],
+      ['p7'],
+      [],
+      ['p7'],
+    ];
+    for (const [i, message] of messages.entries()) {
+      const r = await t.service.processMessage('qa', { message });
+      const ids = r.products.map((p) => p.id);
+      expect(ids, message + ' ' + r.reply).toEqual(expected[i]);
+      if (i === 1) expect(r.reply).toContain('55.000đ');
+      if (i === 3) expect(r.reply).toContain('350.000đ');
+      if (i === 7) expect(r.source).toBe('faq');
+      t.state.history.unshift(
+        { sender_type: 'bot', content: r.reply, product_ids: ids },
+        { sender_type: 'user', content: message },
+      );
+    }
+  });
+  it('rejects an unrelated hat from a semantic scarf search', async () => {
+    const t = setup();
+    t.generateAnswer.mockResolvedValueOnce({
+      reply: 'ok',
+      productIds: ['hat'],
+      mode: 'recommend',
+    });
+    const r = await t.service.processMessage('qa', {
+      message: 'tư vấn khăn len đi chơi',
+    });
+    expect(r.products).toEqual([]);
+  });
   it('grounds a gift follow-up in semantic matches and known preferences', async () => {
     const t = setup();
     const search = vi.fn(async () => [

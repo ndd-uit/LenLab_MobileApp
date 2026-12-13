@@ -1,5 +1,5 @@
 import { ChatKnowledge } from './chat-knowledge.js';
-import { preferences } from './chat-memory.js';
+import { preferences, continuation } from './chat-memory.js';
 import {
   ConflictException,
   Optional,
@@ -21,7 +21,7 @@ import {
 import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
 import {
-  alternativeRequest,
+  mentionedKind,
   budgetRequest,
   directProductQuery,
   shoppingFallback,
@@ -145,13 +145,26 @@ export class ChatbotService {
         userId && !direct
           ? await this.repository.recentHistory(userId, signal)
           : [];
-      const alternative = alternativeRequest(message, history);
-      const priced =
-        alternative?.priced ??
-        budget ??
-        (!direct ? budgetRequest(message, history) : undefined);
-      const query = alternative?.query ?? direct ?? priced?.query;
       const memory = preferences(history, message);
+      const follow = continuation(history, message, memory);
+      const alternative = follow?.more ? follow : undefined;
+      const priced =
+        budget ??
+        follow?.priced ??
+        (!direct ? budgetRequest(message, history) : undefined);
+      const query = direct ?? follow?.query ?? priced?.query;
+      const requested =
+        query ??
+        (!/\b(khong lay|khong muon|khong thich|tru|phoi|thay cho|hop voi|ngoai)\b/.test(
+          normalized(message),
+        )
+          ? mentionedKind(normalized(message))
+          : undefined);
+      const sameKind = (name: string) =>
+        !requested ||
+        (' ' + normalized(name) + ' ').includes(
+          ' ' + normalized(requested) + ' ',
+        );
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
 
       const changing =
@@ -160,9 +173,19 @@ export class ChatbotService {
           normalized(message),
         );
       const fallback = shoppingFallback(
-        query ?? message,
+        follow
+          ? [
+              follow.priceOnly ? 'một mẫu' : '',
+              follow.query,
+              memory.color,
+              memory.size && 'size ' + memory.size,
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : (query ?? message),
         query ? [] : history,
         changing,
+        follow?.purpose ? 3 : 2,
       );
       let local = !!query;
       const calls = query
@@ -234,6 +257,10 @@ export class ChatbotService {
       for (const result of results) {
         result.products = result.products.filter(
           (item) =>
+            sameKind(item.name) &&
+            (!follow?.recall ||
+              !follow.seen.size ||
+              follow.seen.has(item.id)) &&
             !lastIds.includes(item.id) &&
             !memory.excluded.some((kind) =>
               (' ' + normalized(item.name) + ' ').includes(' ' + kind + ' '),
@@ -253,9 +280,13 @@ export class ChatbotService {
             .map((item) => [item.id, item]),
         ).values(),
       ];
+      // A changed budget should surface fresh options first, but never hide all matches.
+      const fresh = follow?.priceOnly
+        ? candidates.filter((p) => !follow.seen.has(p.id))
+        : [];
       const generated =
         local && fallback
-          ? fallback(candidates)
+          ? fallback(fresh.length ? fresh : candidates)
           : await this.gemini
               .generateAnswer(
                 message,
@@ -303,13 +334,16 @@ export class ChatbotService {
       if (gift && memory.recipient && !answer.ask) answer.ask = 'none';
       if (gift && (!answer.mode || answer.mode === 'clarify'))
         answer.mode = 'gift';
+      if (follow?.recall) answer.mode = 'detail';
       if (changing && answer.productIds.length) answer.mode = 'alternative';
-      products = await this.repository.cards(answer.productIds, signal);
+      products = (
+        await this.repository.cards(answer.productIds, signal)
+      ).filter((p) => sameKind(p.name));
       if (cap !== undefined) {
         products = products.filter((p) => p.price <= cap);
         if (answer.ask === 'budget') answer.ask = 'none';
       }
-      if (alternative && !products.length) {
+      if (alternative && !priced && !products.length) {
         answer = {
           reply:
             'Mình chưa tìm thấy mẫu ' +
@@ -332,7 +366,9 @@ export class ChatbotService {
             .filter((p) =>
               normalized(p.name).includes(normalized(priced.query)),
             )
+            .filter((p) => !lastIds.includes(p.id))
             .map((p) => p.minPriceVnd),
+          Boolean(alternative || lastIds.length),
         );
       } else
         answer = presentProductAnswer(

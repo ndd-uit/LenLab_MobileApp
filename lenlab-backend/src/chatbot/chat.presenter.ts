@@ -56,6 +56,7 @@ export function noBudgetMatch(
   amount: number,
   strict: boolean,
   prices: number[],
+  more = false,
 ): ChatAnswer {
   const target = (strict ? 'dưới ' : 'trong ngân sách ') + money(amount);
   const closest = prices.filter((price) =>
@@ -72,11 +73,13 @@ export function noBudgetMatch(
     reply:
       'Mình chưa tìm thấy ' +
       query +
-      ' ' +
+      (more ? ' nào khác ' : ' ') +
       target +
       '.' +
       hint +
-      ' Bạn muốn xem phụ kiện trong tầm giá này không?',
+      (closest.length
+        ? ' Bạn muốn tăng ngân sách để xem mẫu đó hay đổi loại sản phẩm?'
+        : ' Bạn muốn xem loại sản phẩm khác cùng tầm giá không?'),
     productIds: [],
   };
 }
@@ -138,10 +141,7 @@ export function presentProductAnswer(
       const advice = reason(product, answer.mode === 'gift');
       const uniqueAdvice = usedReasons.has(advice) ? '' : advice;
       usedReasons.add(advice);
-      return [
-        product.name + ' — ' + price,
-        (uniqueAdvice + saving).trim(),
-      ]
+      return [product.name + ' — ' + price, (uniqueAdvice + saving).trim()]
         .filter(Boolean)
         .join('\n');
     }

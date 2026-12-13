@@ -27,6 +27,8 @@ const productKinds = [
 // and contextual follow-ups on the normal planning path.
 export function directProductQuery(message: string) {
   const kind = normalized(message)
+    .replace(/^(?:thoi )?(?:doi|chuyen) sang /, '')
+    .replace(/^khan len$/, 'khan')
     .replace(
       /^(?:(?:toi|minh|em|anh|chi|t) )?(?:dang )?(?:muon |can )?(?:mua|tim mua|xem) /,
       '',
@@ -36,7 +38,20 @@ export function directProductQuery(message: string) {
   return productKinds.find((name) => normalized(name) === kind);
 }
 
-function shoppingText(message: string) {
+export function mentionedKind(text: string) {
+  const matches = productKinds.filter((k) =>
+    (' ' + text + ' ').includes(' ' + normalized(k) + ' '),
+  );
+  const unique = matches.filter(
+    (k) =>
+      !matches.some(
+        (other) => other !== k && normalized(other).includes(normalized(k)),
+      ),
+  );
+  return unique.length === 1 ? unique[0] : undefined;
+}
+
+export function shoppingText(message: string) {
   return normalized(message.replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')).replace(
     /\b(\d+)\s*chuc(?:\s+(?:ngan|nghin|k))?\b/g,
     (_, n) => String(Number(n) * 10) + 'k',
@@ -49,7 +64,12 @@ export function budgetRequest(
 ):
   | { query: string; amount: number; strict: boolean; maxPrice: number }
   | undefined {
-  const text = shoppingText(message);
+  const text = shoppingText(message)
+    .replace(
+      /^(?:vay |the )?(?:tang len |nang len |giam xuong |ha xuong |doi thanh )?(?=\d)/,
+      '',
+    )
+    .replace(/ (?:thi sao|duoc khong|co gi)$/, '');
   const match = text.match(
     /^(.*?)(?:voi )?(?:muc )?(?:tam gia |tam |gia |khoang |ngan sach |toi da |duoi )?(\d+)\s*(k|ngan|nghin|trieu|d|dong|vnd)?(?: khong| k| thoi| nhe| a)?$/,
   );
@@ -79,35 +99,11 @@ export function budgetRequest(
   return { query, amount, strict, maxPrice: strict ? amount - 1 : amount };
 }
 
-// Only carry the last shopping request across consecutive "another one" turns.
-export function alternativeRequest(message: string, history: ChatTurn[]) {
-  const another = (text: string) =>
-    /^(?:con |cho (?:toi|minh) xem )?(?:mau |cai |mon |loai |san pham )?(?:nao )?khac(?: nua| di)?(?: khong| k| ko| khong a)?$/.test(
-      normalized(text),
-    );
-  if (!another(message)) return;
-  const seen = new Set<string>();
-  for (let i = history.length - 1; i >= 0; i--) {
-    const turn = history[i];
-    if (turn.role === 'model') {
-      const ids = turn.text.split('\nID sản phẩm đã gợi ý: ')[1];
-      if (ids) for (const id of ids.split(', ')) seen.add(id);
-      continue;
-    }
-    if (another(turn.text)) continue;
-    if (!seen.size) return;
-    const priced = budgetRequest(turn.text, history.slice(0, i));
-    const query =
-      priced?.query ?? directProductQuery(turn.text.replace(/^tìm /i, ''));
-    if (query) return { query, priced, seen };
-    return;
-  }
-}
-
 export function shoppingFallback(
   message: string,
   history: ChatTurn[],
   changing: boolean,
+  limit = 2,
 ) {
   const current = shoppingText(message);
   if (
@@ -196,7 +192,7 @@ export function shoppingFallback(
       if (other > 1) ranked.splice(1, 0, ...ranked.splice(other, 1));
     }
     const ids = ranked
-      .slice(0, /\b(mot mon|1 mon|mot mau)\b/.test(text) ? 1 : 2)
+      .slice(0, /\b(mot mon|1 mon|mot mau)\b/.test(text) ? 1 : limit)
       .map((r) => r.id);
     return {
       productIds: ids,
