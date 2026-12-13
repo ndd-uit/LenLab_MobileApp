@@ -95,15 +95,28 @@ class ApiAdminOrdersSource extends ChangeNotifier
     final image =
         images.where((item) => item['is_primary'] == true).firstOrNull ??
         images.firstOrNull;
-    final variant = line['variant'] as String;
+    final snapshot = line['variant_snapshot'] as Map?;
+    final variant =
+        snapshot?['name'] as String? ??
+        line['variant'] as String? ??
+        'Tiêu chuẩn';
+    final options = [
+      snapshot?['color'],
+      snapshot?['size'],
+    ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
     final variants = (product?['product_variants'] as List? ?? const [])
         .whereType<Map>();
-    final match = variants.where((item) => item['name'] == variant).firstOrNull;
+    final id = line['product_variant_id'];
+    final match = variants
+        .where(
+          (item) => id == null ? item['name'] == variant : item['id'] == id,
+        )
+        .firstOrNull;
     return AdminOrderLine(
-      sku: match?['sku'] as String? ?? '',
+      sku: snapshot?['sku'] as String? ?? match?['sku'] as String? ?? '',
       name: product?['name'] as String? ?? 'Sản phẩm',
-      imageUrl: image?['url'] as String?,
-      variant: variant,
+      imageUrl: line['image_snapshot'] as String? ?? image?['url'] as String?,
+      variant: options.isEmpty ? variant : options,
       quantity: (line['quantity'] as num).toInt(),
       unitPrice: (line['unit_price'] as num).toInt(),
     );

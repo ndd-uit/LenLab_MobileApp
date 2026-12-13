@@ -1,3 +1,4 @@
+import { ProductExcelController } from './product-excel.controller.js';
 import { Module } from '@nestjs/common';
 import { AdminController } from './admin.controller.js';
 import { AdminService } from './admin.service.js';
@@ -9,7 +10,12 @@ import { ErpService } from './erp.service.js';
 
 @Module({
   imports: [FeaturesModule],
-  controllers: [AdminController, AdminCatalogController, ErpController],
+  controllers: [
+    ProductExcelController,
+    AdminController,
+    AdminCatalogController,
+    ErpController,
+  ],
   providers: [AdminService, AdminCatalogService, ErpService],
   exports: [AdminService],
 })

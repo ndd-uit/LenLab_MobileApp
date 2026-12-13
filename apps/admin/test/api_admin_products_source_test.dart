@@ -34,7 +34,13 @@ void main() {
                   'status': 'active',
                   'product_variants': [
                     {'name': 'Tiêu chuẩn', 'sku': 'TEST', 'stock': 2},
-                    {'name': 'Màu cam', 'sku': 'TEST2', 'stock': 7},
+                    {
+                      'name': 'Màu cam',
+                      'sku': 'TEST2',
+                      'stock': 7,
+                      'is_sellable': false,
+                      'price': 1000,
+                    },
                   ],
                 },
               ];
@@ -52,6 +58,8 @@ void main() {
     final old = items.items.single;
     expect(old.category.label, 'Danh mục thử');
     expect(old.stock, 9);
+    expect(old.availableStock, 2);
+    expect(old.price, 20000);
     expect(old.canEditStock, isFalse);
     await source.save(
       AdminProduct(

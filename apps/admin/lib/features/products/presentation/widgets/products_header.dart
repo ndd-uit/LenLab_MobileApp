@@ -9,12 +9,15 @@ class ProductsHeader extends StatelessWidget {
     this.onMenu,
     this.onAdd,
     this.onCategories,
+    this.onImport,
+    this.onExport,
     this.hasBulkHide = false,
     this.live = false,
   });
   final VoidCallback? onMenu;
   final VoidCallback? onAdd;
   final VoidCallback? onCategories;
+  final VoidCallback? onImport, onExport;
   final bool hasBulkHide;
   final bool live;
 
@@ -79,6 +82,18 @@ class ProductsHeader extends StatelessWidget {
                 18,
                 const Color(0xFFEF4444),
               ),
+            if (onImport != null)
+              OutlinedButton.icon(
+                onPressed: onImport,
+                icon: const Icon(Icons.upload_file_outlined, size: 18),
+                label: const Text('Nhập Excel'),
+              ),
+            if (onExport != null)
+              OutlinedButton.icon(
+                onPressed: onExport,
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Xuất Excel'),
+              ),
             _action(
               'Thêm mới',
               'imgContainer11',
@@ -95,7 +110,7 @@ class ProductsHeader extends StatelessWidget {
           ],
         );
         final header =
-            constraints.maxWidth >= 850 &&
+            constraints.maxWidth >= (onImport == null ? 850 : 1030) &&
                 MediaQuery.textScalerOf(context).scale(14) <= 16
             ? Row(
                 children: [

@@ -147,7 +147,7 @@ class ApiAdminProductsSource extends ChangeNotifier
           ? '/admin/manage/categories'
           : '/admin/manage/categories/${Uri.encodeComponent(original.id)}',
       method: original == null ? 'POST' : 'PATCH',
-      body: {'name': name, if (icon != null) 'icon': icon},
+      body: {'name': name, 'icon': ?icon},
     ),
   );
 
@@ -258,8 +258,9 @@ class ApiAdminProductsSource extends ChangeNotifier
         _writing ||
         products == null ||
         _snapshotToken != api.token ||
-        _snapshotRevision != revision)
+        _snapshotRevision != revision) {
       return null;
+    }
     return filterAdminProducts(products, query);
   }
 
@@ -270,6 +271,9 @@ class ApiAdminProductsSource extends ChangeNotifier
         .where((v) => v['name'] == 'Tiêu chuẩn')
         .firstOrNull;
     final sample = standard ?? variants.firstOrNull;
+    final availableStock = variants
+        .where((v) => v['is_sellable'] != false && (v['stock'] as num) > 0)
+        .fold<int>(0, (sum, v) => sum + (v['stock'] as num).toInt());
     final stock = variants.length == 1 && standard != null
         ? (standard['stock'] as num).toInt()
         : variants.fold<int>(
@@ -326,6 +330,7 @@ class ApiAdminProductsSource extends ChangeNotifier
           .singleOrNull,
       firstLabel: row['option_label_1'] as String? ?? 'Màu sắc',
       secondLabel: row['option_label_2'] as String? ?? 'Kích thước',
+      availableStock: availableStock,
       variantCount: variants.length,
       variantSkus: List.unmodifiable(
         variants.map((v) => v['sku'] as String? ?? ''),
@@ -335,7 +340,7 @@ class ApiAdminProductsSource extends ChangeNotifier
       visible: row['status'] == 'active',
       canChangeVisibility:
           row['status'] == 'active' || row['status'] == 'hidden',
-      stockTone: productStockTone(stock),
+      stockTone: productStockTone(availableStock),
       description: row['description'] as String? ?? '',
       detail: row['detail'] as String? ?? '',
       thumbnail: ProductThumbnail.pending,
@@ -400,6 +405,14 @@ class ApiAdminProductsSource extends ChangeNotifier
       method: 'POST',
       body: {'ids': ids.toList(growable: false)},
     ),
+  );
+
+  Future<void> importWorkbook(
+    Map<String, dynamic> data,
+    int expectedRevision,
+  ) => _write(
+    expectedRevision,
+    () => api.request('/admin/manage/excel/import', method: 'POST', body: data),
   );
 
   Future<void> _write(

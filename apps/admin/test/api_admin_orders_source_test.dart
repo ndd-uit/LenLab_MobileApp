@@ -152,6 +152,15 @@ void main() {
                   {
                     'products': product,
                     'variant': variant,
+                    if (variant == 'Removed') ...{
+                      'variant_snapshot': {
+                        'name': 'Removed',
+                        'sku': 'EX-001',
+                        'color': 'Kem',
+                        'size': 'L',
+                      },
+                      'image_snapshot': 'old-image',
+                    },
                     'quantity': 1,
                     'unit_price': 100,
                   },
@@ -168,7 +177,9 @@ void main() {
       expect(order.email, 'buyer@example.test');
       expect(order.lines.first.imageUrl, 'cover');
       expect(order.lines.first.sku, 'L001');
-      expect(order.lines.last.sku, isEmpty);
+      expect(order.lines.last.sku, 'EX-001');
+      expect(order.lines.last.variant, 'Kem · L');
+      expect(order.lines.last.imageUrl, 'old-image');
       expect(order.subtotal, 200);
     },
   );

@@ -26,6 +26,22 @@ export class SupabaseService {
     }
   }
 
+  async catalogImageBytes(value: string): Promise<Buffer> {
+    const url = new URL(value);
+    const prefix = '/storage/v1/object/public/lenlab-images/';
+    if (url.origin !== new URL(this.supabaseUrl).origin ||
+        !url.pathname.startsWith(prefix) || url.username || url.password) {
+      throw new Error('Unsupported catalog image');
+    }
+    const path = decodeURIComponent(url.pathname.slice(prefix.length));
+    if (path.split('/').some(part => !part || part === '.' || part === '..' || part.includes('\\'))) {
+      throw new Error('Invalid catalog path');
+    }
+    const { data, error } = await this.client.storage.from('lenlab-images').download(path);
+    if (error || !data || data.size > 5 * 1024 * 1024) throw new Error('Invalid image');
+    return Buffer.from(await data.arrayBuffer());
+  }
+
   isLocalPublicImageUrl(value: string) {
     try {
       const image = new URL(value);

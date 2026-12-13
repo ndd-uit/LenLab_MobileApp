@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/admin_destination.dart';
 import '../../app/admin_scope.dart';
 import '../../features/products/presentation/product_editor.dart';
+import '../../features/products/presentation/product_excel_dialog.dart';
 import '../../features/products/presentation/catalog_options_dialog.dart';
 import '../../features/products/data/api_admin_products_source.dart';
 import '../../features/banners/admin_banners_content.dart';
@@ -181,6 +182,20 @@ class AdminShell extends StatelessWidget {
                                     hasBulkHide:
                                         productsSource
                                             is ApiAdminProductsSource,
+                                    onImport:
+                                        productsSource is ApiAdminProductsSource
+                                        ? () => showProductImport(
+                                            scaffoldContext,
+                                            productsSource,
+                                          )
+                                        : null,
+                                    onExport:
+                                        productsSource is ApiAdminProductsSource
+                                        ? () => downloadProducts(
+                                            scaffoldContext,
+                                            productsSource,
+                                          )
+                                        : null,
                                     onCategories:
                                         productsSource is ApiAdminProductsSource
                                         ? () => manageCatalogOptions(

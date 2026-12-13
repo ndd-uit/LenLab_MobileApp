@@ -24,6 +24,9 @@ class AdminApi extends ChangeNotifier {
     Object? body,
     bool authenticated = true,
   }) async {
+    final timeout = path.startsWith('/admin/manage/excel/')
+        ? const Duration(minutes: 3)
+        : const Duration(seconds: 40);
     final captured = token;
     final revision = _sessionRevision;
     if (authenticated && captured == null)
@@ -36,8 +39,8 @@ class AdminApi extends ChangeNotifier {
         });
       if (body != null) req.body = jsonEncode(body);
       final response = await http.Response.fromStream(
-        await client.send(req).timeout(const Duration(seconds: 40)),
-      ).timeout(const Duration(seconds: 40));
+        await client.send(req).timeout(timeout),
+      ).timeout(timeout);
       if (authenticated) {
         if (captured != token || revision != _sessionRevision) {
           throw Exception('Phiên đăng nhập đã thay đổi.');

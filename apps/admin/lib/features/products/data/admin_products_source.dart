@@ -50,6 +50,7 @@ class AdminProduct {
     this.oldPrice,
     this.firstLabel = 'Màu sắc',
     this.secondLabel = 'Kích thước',
+    this.availableStock,
     this.variantCount = 1,
     this.variantSkus = const [],
     this.description = '',
@@ -60,6 +61,7 @@ class AdminProduct {
   final int price, stock;
   final int? maximumPrice, oldPrice;
   final String firstLabel, secondLabel;
+  final int? availableStock;
   final int variantCount;
   final List<String> variantSkus;
   final ProductCategory category;

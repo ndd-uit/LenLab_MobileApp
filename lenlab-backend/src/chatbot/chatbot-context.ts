@@ -1,3 +1,4 @@
+import { deliveredCount } from '../products/delivered-sales.js';
 export interface ChatTurn {
   role: 'user' | 'model';
   text: string;
@@ -47,7 +48,7 @@ export interface ChatResponse {
 }
 
 export const chatProductFields =
-  'id,name,description,status,type,categories(name),product_variants(name,price,stock,color,size,is_sellable),product_images(id,url,is_primary,sort_order)';
+  'id,name,description,status,type,avg_rating,categories(name),product_variants(name,price,old_price,stock,color,size,is_sellable),product_images(id,url,is_primary,sort_order)';
 
 export function normalized(value: string): string {
   return value
@@ -140,12 +141,15 @@ export function productCard(row: any) {
     image: images[0]?.url ?? '',
     price: Math.min(...prices),
     maxPrice: Math.max(...prices),
+    avgRating: Number(row.avg_rating ?? 0),
+    deliveredCount: deliveredCount(row.sales),
     category: row.categories?.name ?? '',
     variants: available.map((v: any) => ({
       name: v.name,
       color: v.color ?? null,
       size: v.size ?? null,
       price: Number(v.price),
+      ...(v.old_price > v.price ? { oldPrice: Number(v.old_price) } : {}),
       stock: Number(v.stock),
     })),
   };

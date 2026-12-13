@@ -8,6 +8,8 @@ import { DemoStore } from '../common/demo/demo-store.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { QueryProductsDto } from './dto/product.dto.js';
 
+import { deliveredCount, deliveredStatuses, salesProjection } from './delivered-sales.js';
+
 function storefrontProduct(row: any) {
   const variants = (row.product_variants ?? []).filter((v: any) => v.is_sellable !== false);
   const available = variants.filter((v: any) => v.stock > 0);
@@ -15,8 +17,8 @@ function storefrontProduct(row: any) {
   const price = prices.length ? Math.min(...prices) : row.price;
   const originals = new Set(available.filter((v: any) => Number(v.price) === price)
     .map((v: any) => v.old_price ?? null));
-  const { matching, ...product } = row;
-  return { ...product, product_variants: variants, price,
+  const { matching, sales, ...product } = row;
+  return { ...product, delivered_count: deliveredCount(sales), product_variants: variants, price,
     old_price: originals.size === 1 ? [...originals][0] : null,
     maximum_price: prices.length ? Math.max(...prices) : price,
     stock: available.reduce((sum:number,v:any)=>sum+Number(v.stock),0) };
@@ -55,16 +57,16 @@ export class ProductsService {
     }
 
     try {
-      const filtered = query.minPrice != null || query.maxPrice != null;
       let qb = this.supabase.client
         .from('products')
         .select(
           '*, categories(id, name, slug, icon), product_variants(id, name, sku, price, old_price, stock, image_id, is_sellable, color, size), product_images(id, url, is_primary, sort_order)' +
-            (filtered ? ', matching:product_variants!inner()' : ''),
+            ', matching:product_variants!inner(),' + salesProjection,
           { count: 'exact' },
         )
         .eq('status', 'active')
-        .or('type.eq.physical,type.is.null');
+        .in('sales.orders.status', deliveredStatuses)
+      .or('type.eq.physical,type.is.null');
 
       if (query.keyword) {
         qb = qb.ilike('name', `%${query.keyword}%`);
@@ -72,11 +74,10 @@ export class ProductsService {
       if (query.category) {
         qb = qb.eq('category_id', query.category);
       }
-      if (filtered) {
-        qb = qb.gt('matching.stock', 0).eq('matching.is_sellable', true);
-        if (query.minPrice != null) qb = qb.gte('matching.price', query.minPrice);
-        if (query.maxPrice != null) qb = qb.lte('matching.price', query.maxPrice);
-      }
+      // Filter parents before count/range, while preserving sold-out choices for the picker.
+      qb = qb.gt('matching.stock', 0).eq('matching.is_sellable', true);
+      if (query.minPrice != null) qb = qb.gte('matching.price', query.minPrice);
+      if (query.maxPrice != null) qb = qb.lte('matching.price', query.maxPrice);
       if (query.sortBy === 'price') {
         // The legacy products.price is not the selling price. Sort before paging.
         const page = query.page || 1;
@@ -138,9 +139,10 @@ export class ProductsService {
 
     const { data: product, error } = await this.supabase.client
       .from('products')
-      .select('*, categories(id, name), product_variants(*), product_images(*)')
+      .select('*, categories(id, name), product_variants(*), product_images(*),' + salesProjection)
       .eq('id', id)
       .eq('status', 'active')
+      .in('sales.orders.status', deliveredStatuses)
       .or('type.eq.physical,type.is.null')
       .maybeSingle();
 

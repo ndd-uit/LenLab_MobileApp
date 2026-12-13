@@ -1,3 +1,4 @@
+import { deliveredStatuses, salesProjection } from '../products/delivered-sales.js';
 import {
   BadRequestException,
   Injectable,
@@ -173,7 +174,8 @@ export class ChatRepository {
     if (!ids.length) return [];
     const { data, error } = await this.supabase.client
       .from('products')
-      .select(chatProductFields)
+      .select(`${chatProductFields},${salesProjection}` as const)
+      .in('sales.orders.status', deliveredStatuses)
       .in('id', ids)
       .eq('status', 'active')
       .or('type.eq.physical,type.is.null')

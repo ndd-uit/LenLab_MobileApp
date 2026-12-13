@@ -138,41 +138,47 @@ class _ProductsTableState extends State<ProductsTable> {
                             : productMoney(product.price),
                         weight: FontWeight.w500,
                       ),
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: switch (product.stockTone) {
-                              ProductStockTone.available => const Color(
-                                0xFFDCFCE7,
-                              ),
-                              ProductStockTone.warning => const Color(
-                                0xFFFEF9C3,
-                              ),
-                              ProductStockTone.empty => const Color(0xFFFEE2E2),
-                            },
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            '${product.stock}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 16 / 12,
-                              fontWeight: FontWeight.w500,
+                      Tooltip(
+                        message:
+                            'Có thể bán: ${product.availableStock ?? product.stock} · Tổng tồn: ${product.stock}',
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
                               color: switch (product.stockTone) {
                                 ProductStockTone.available => const Color(
-                                  0xFF166534,
+                                  0xFFDCFCE7,
                                 ),
                                 ProductStockTone.warning => const Color(
-                                  0xFF854D0E,
+                                  0xFFFEF9C3,
                                 ),
                                 ProductStockTone.empty => const Color(
-                                  0xFF991B1B,
+                                  0xFFFEE2E2,
                                 ),
                               },
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '${product.availableStock ?? product.stock}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 16 / 12,
+                                fontWeight: FontWeight.w500,
+                                color: switch (product.stockTone) {
+                                  ProductStockTone.available => const Color(
+                                    0xFF166534,
+                                  ),
+                                  ProductStockTone.warning => const Color(
+                                    0xFF854D0E,
+                                  ),
+                                  ProductStockTone.empty => const Color(
+                                    0xFF991B1B,
+                                  ),
+                                },
+                              ),
                             ),
                           ),
                         ),
