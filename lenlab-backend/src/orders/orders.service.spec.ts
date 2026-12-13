@@ -15,6 +15,11 @@ describe('checkout', () => {
     expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_items');
     await expect(service.createOrder('u',{...input,items:[input.direct]})).rejects.toThrow(BadRequestException);
     expect(rpc).toHaveBeenCalledOnce();
+    await service.createOrder('u',{...input,requestId:'next',voucherCode:'LEN50',expectedDiscount:50000});
+    expect(rpc).toHaveBeenLastCalledWith('checkout_direct_order',expect.objectContaining({
+      p_voucher:'LEN50',p_expected_discount:50000,p_variant:'v',p_quantity:1
+    }));
+    await expect(service.createOrder('u',{...input,expectedDiscount:50000})).rejects.toThrow(BadRequestException);
   });
   it('delegates checkout to one database transaction', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: { id: 'order-1' }, error: null });

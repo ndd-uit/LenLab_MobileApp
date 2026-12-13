@@ -15,7 +15,7 @@ export enum PaymentMethod {
 }
 
 export class CreateOrderDto {
-  @ApiPropertyOptional({type: SelectedCartItemDto,description:'Mua ngay, id là ID phân loại'})
+  @ApiPropertyOptional({type: SelectedCartItemDto,description:'Mua ngay theo ID phân loại. Gửi voucherCode nếu có và expectedDiscount bằng số tiền giảm đã xem trước, mặc định gửi 0.'})
   @IsOptional() @ValidateNested() @Type(() => SelectedCartItemDto)
   direct?: SelectedCartItemDto;
 

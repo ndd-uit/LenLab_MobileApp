@@ -29,8 +29,8 @@ export class OrdersService {
   async createOrder(userId: string, dto: CreateOrderDto) {
     if (dto.paymentMethod === PaymentMethod.BANK_TRANSFER) this.paymentsService.bankConfig();
     if (dto.paymentMethod === PaymentMethod.VNPAY) throw new BadRequestException('VNPay đã ngừng hỗ trợ');
-    if (dto.direct && (!dto.requestId || Array.isArray(dto.direct) || dto.items || dto.voucherCode ||
-        dto.expectedDiscount !== 0 || this.demoMode.enabled)) {
+    if (dto.direct && (!dto.requestId || Array.isArray(dto.direct) || dto.items || !Number.isFinite(dto.expectedDiscount) ||
+        (!dto.voucherCode && dto.expectedDiscount !== 0) || this.demoMode.enabled)) {
       throw new BadRequestException('Đơn mua ngay chỉ nhận một phân loại và không dùng giỏ hàng');
     }
     if (this.demoMode.enabled) {
@@ -78,7 +78,8 @@ export class OrdersService {
     const { data: createdOrder, error } = await this.supabase.client.rpc(dto.direct ? 'checkout_direct_order' : dto.items ? 'checkout_selected_order' : 'checkout_order', {
       p_user: userId, p_code: orderCode, p_name: dto.recipientName, p_phone: dto.phone,
       p_address: dto.address, p_method: dto.paymentMethod,
-      ...(dto.direct ? { p_variant: dto.direct.id, p_quantity: dto.direct.quantity, p_price: dto.direct.unitPrice } : {p_voucher: dto.voucherCode ?? null}),
+      ...(dto.direct ? { p_variant: dto.direct.id, p_quantity: dto.direct.quantity, p_price: dto.direct.unitPrice,
+        ...(dto.voucherCode ? {p_voucher: dto.voucherCode, p_expected_discount: dto.expectedDiscount} : {}) } : {p_voucher: dto.voucherCode ?? null}),
       p_note: dto.note ?? null,
       ...(dto.items ? { p_items: dto.items, p_expected_discount: dto.expectedDiscount } : {}),
     });
