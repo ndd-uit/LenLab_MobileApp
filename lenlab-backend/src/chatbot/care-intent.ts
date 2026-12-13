@@ -8,7 +8,11 @@ const topics: [string, RegExp, RegExp][] = [
     /\b(gau|tho|thu bong|nhoi bong|cuu bong)\b/,
     /\b(giat|ngam|ve sinh|lam sach|vet ban)\b/,
   ],
-  ['care-7', /\btui\b/, /\b(lau|giat|lam sach|vet ban|ve sinh)\b/],
+  [
+    'care-7',
+    /\btui\b/,
+    /\b(lau|giat|lam sach|vet ban|ban chai|cha manh|ve sinh)\b/,
+  ],
   [
     'care-2',
     /\b(len|ao|khan|vai det)\b/,
@@ -23,9 +27,13 @@ const topics: [string, RegExp, RegExp][] = [
   [
     'care-3',
     /\b(len|ao)\b/,
-    /\b(cat do|cat ao|cat giu|xep do|trong tu|treo lau|bao quan)\b/,
+    /\b(gap hay treo|gap do|gap ao|gap hoac treo|cat do|cat ao|cat giu|xep do|trong tu|treo lau|bao quan)\b/,
   ],
-  ['care-4', /\b(len|ao|vai)\b/, /\b(cuc long|lay xu|tay xu|xu long|bi xu)\b/],
+  [
+    'care-4',
+    /\b(len|ao|vai)\b/,
+    /\b(cuc xu|but xu|lay xu|cuc long|tay xu|xu long|bi xu)\b/,
+  ],
   [
     'care-5',
     /\b(ao|len|soi|chi)\b/,
@@ -47,10 +55,11 @@ const topics: [string, RegExp, RegExp][] = [
     /\b(dan|knitting)\b/,
     /\b(moc|crochet|dau cong)\b.*\b(khac|khac nhau|phan biet)\b|\b(phan biet|khac gi).*\b(moc|crochet|que dan)\b/,
   ],
+  ['care-14', /\b(moc|dan)\b/, /\b(dem tu dau|quen .*moc|quen .*hang)\b/],
   [
     'care-12',
     /\b(moc|crochet)\b/,
-    /\b(moi hoc|lan dau|bat dau|chua biet|moi tap)\b/,
+    /\b(moi hoc|moi tap|moi bat dau|lan dau|bat dau (?!lai)|chua biet)\b/,
   ],
   [
     'care-13',
@@ -59,8 +68,8 @@ const topics: [string, RegExp, RegExp][] = [
   ],
   [
     'care-14',
-    /\b(kep|ghim)\b/,
-    /\b(mui dau|dau vong|het vong|chuyen .*ghim|danh dau .*vong)\b/,
+    /\b(kep|ghim|moc)\b/,
+    /\b(dem tu dau|quen .*moc|mui dau|dau vong|het vong|chuyen .*ghim|danh dau .*vong)\b/,
   ],
   [
     'care-16',
@@ -94,10 +103,12 @@ export function careIntent(
 ) {
   const text = normalized(message);
   if (
-    /\b(phoi voi|phoi do voi|tim mua|muon mua|dat mua|goi y|duoi \d|gia bao nhieu)\b/.test(
+    /\b(phoi voi|phoi do voi|tim mua|muon mua|mua ca|du mua|moc khoa|them vao gio|mua kim|mua soi|con hang|gia ban|\d+ ?k\b|tang ban|dat mua|goi y|duoi \d|gia bao nhieu)\b/.test(
       text,
     )
   )
+    return;
+  if (/\b\d+\s*(?:cm|phan)\b/.test(text) && /\b(vanh|mu|non)\b/.test(text))
     return;
   const topic = topics.find(
     ([, subject, action]) => subject.test(text) && action.test(text),

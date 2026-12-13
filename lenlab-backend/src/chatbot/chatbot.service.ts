@@ -1,3 +1,5 @@
+import { supportIntent } from './support-intent.js';
+import { catalogAdvice } from './catalog-advisor.js';
 import { careIntent } from './care-intent.js';
 import { relevantIds } from './relevance.js';
 import { additionalFaq } from './guidance.js';
@@ -31,7 +33,11 @@ import {
   directProductQuery,
   shoppingFallback,
 } from './shopping-fallback.js';
-import { noBudgetMatch, presentProductAnswer } from './chat.presenter.js';
+import {
+  groundedIntro,
+  noBudgetMatch,
+  presentProductAnswer,
+} from './chat.presenter.js';
 
 /** Coordinates read-only tools, the provider and owned history. No database queries here. */
 @Injectable()
@@ -119,6 +125,12 @@ export class ChatbotService {
     signal: AbortSignal,
     receipt?: { requestId: string; ownerId: string },
   ): Promise<ChatResponse> {
+    const originalMessage = message;
+    // Avoid interpreting the colloquial first-person pronoun as the bag category.
+    message = message.replace(
+      /^tui (?=muốn|cần|thích|đang|muon|can|thich|dang)/i,
+      'tôi ',
+    );
     const existing = await this.repository.faq(signal);
     const tips = additionalFaq(existing);
     const faq = [...existing, ...tips];
@@ -141,6 +153,7 @@ export class ChatbotService {
     const match = greeting
       ? { answer: 'Chào bạn! Bạn muốn tìm món gì ở LENLAB hôm nay?' }
       : (faq.find((row) => normalized(row.question) === normalized(message)) ??
+        supportIntent(message, faq) ??
         careIntent(message, faq) ??
         (buying || direct ? undefined : faqMatch(message, faq)) ??
         (!gift &&
@@ -149,13 +162,26 @@ export class ChatbotService {
           : undefined));
     let answer: ChatAnswer;
     let products: Awaited<ReturnType<ChatRepository['cards']>> = [];
-    if (match) {
+    const reset =
+      /\b(bat dau lai|bo qua yeu cau|thoi gio|doi sang|chuyen sang)\b/;
+    const recent =
+      userId && !direct && !match && !reset.test(normalized(message))
+        ? await this.repository.recentHistory(userId, signal)
+        : [];
+    const boundary = recent
+      .map((t) => t.role === 'user' && reset.test(normalized(t.text)))
+      .lastIndexOf(true);
+    const history = recent.slice(Math.max(0, boundary));
+    const advice =
+      !match && !direct
+        ? await catalogAdvice(this.repository, history, message, signal)
+        : undefined;
+    if (advice) {
+      answer = advice.answer;
+      products = advice.products;
+    } else if (match) {
       answer = { reply: match.answer, productIds: [] };
     } else {
-      const history =
-        userId && !direct
-          ? await this.repository.recentHistory(userId, signal)
-          : [];
       const memory = preferences(history, message);
       const follow = continuation(history, message, memory);
       const alternative = follow?.more ? follow : undefined;
@@ -164,8 +190,17 @@ export class ChatbotService {
         follow?.priced ??
         (!direct ? budgetRequest(message, history) : undefined);
       const query = direct ?? follow?.query ?? priced?.query;
+      const need = normalized(message);
+      const purposeKind = /\b(lanh chan|giu am chan)\b/.test(need)
+        ? 'tất len'
+        : /\b(lanh tay|giu am tay)\b/.test(need)
+          ? 'găng tay'
+          : /\btreo .* (cap|ba lo|balo)\b/.test(need)
+            ? 'móc khóa'
+            : undefined;
       const requested =
         query ??
+        purposeKind ??
         (!/\b(khong lay|khong muon|khong thich|tru|phoi|thay cho|hop voi|ngoai)\b/.test(
           normalized(message),
         )
@@ -245,6 +280,15 @@ export class ChatbotService {
         ) {
           calls.push({ name: 'searchProducts', args: { query: '' } });
         }
+      }
+      if (
+        purposeKind &&
+        calls.length < 3 &&
+        !calls.some(
+          (c) => c.name === 'searchProducts' && c.args.query === purposeKind,
+        )
+      ) {
+        calls.push({ name: 'searchProducts', args: { query: purposeKind } });
       }
       const docs =
         !query &&
@@ -367,6 +411,16 @@ export class ChatbotService {
         calls.some((c) => c.name === 'searchProducts')
       )
         answer.productIds = relevantIds(message, candidates, answer.productIds);
+      if (purposeKind && !answer.productIds.length && candidates.length) {
+        const relevant = candidates.find(
+          (c) =>
+            !memory.color ||
+            c.options.some((v: { color?: string }) =>
+              matchesColor(c.name, v.color, memory.color!),
+            ),
+        );
+        if (relevant) answer.productIds = [relevant.id];
+      }
       if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = (
         await this.repository.cards(answer.productIds, signal)
@@ -394,6 +448,15 @@ export class ChatbotService {
             : [];
         });
       }
+      const top = candidates.find((p) => p.id === products[0]?.id);
+      const intro =
+        top &&
+        !local &&
+        generated.productIds[0] === top.id &&
+        answer.mode !== 'detail' &&
+        answer.mode !== 'compare'
+          ? groundedIntro(generated.reply, top.name, top.description, message)
+          : undefined;
       if (constrained && !products.length) {
         answer = {
           reply:
@@ -439,6 +502,7 @@ export class ChatbotService {
           results.flatMap((result) =>
             'faq' in result ? (result.faq ?? []) : [],
           ),
+          intro,
         );
     }
     const source = match ? 'faq' : 'gemini';
@@ -456,7 +520,7 @@ export class ChatbotService {
     const messages = userId
       ? await this.repository.savePair(
           userId,
-          message,
+          originalMessage,
           answer.reply,
           answer.productIds,
           signal,

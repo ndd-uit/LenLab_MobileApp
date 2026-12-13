@@ -51,7 +51,7 @@ function reason(product: ChatProductCard, gift: boolean) {
   return '';
 }
 
-const money = (value: number) =>
+export const money = (value: number) =>
   new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) +
   'đ';
 
@@ -88,12 +88,62 @@ export function noBudgetMatch(
   };
 }
 
-/** Product claims are rendered from the freshly read database, never copied from model prose. */
+// The model can personalize the introduction, not quote stock, price or policies.
+export function groundedIntro(
+  text: string,
+  name: string,
+  description: string,
+  request: string,
+) {
+  const advice = guidance.get(name);
+  const s = normalized(text);
+  if (
+    text.length > 190 ||
+    text.length < 24 ||
+    /[0-9₫$%:/@\n?]/.test(text) ||
+    /\b(gia|dong|tien|trieu|nghin|ngan|re hon|dat hon|con hang|het hang|ton kho|size|mau|kich co|bao hanh|hoan|doi tra|ship|giao|mien phi|khuyen mai|dat hang|chac chan|cam ket|dam bao|an toan|khong xu|chat lieu|nguyen chat|nhan tin|lien he)\b/.test(
+      s,
+    )
+  )
+    return;
+  const words = (v: string) =>
+    new Set(
+      normalized(v)
+        .split(' ')
+        .filter(
+          (w) =>
+            w.length > 1 &&
+            !/^(ban|cua|minh|voi|hop|cho|san|pham|mot|roi|nhung|cung|rat|khi|nen|nay|lam|cac|mau|shop|hay|mon|thi|nay|co|the)$/.test(
+              w,
+            ),
+        ),
+    );
+  const facts = words(
+    [name, description, advice?.tags, advice?.reason].join(' '),
+  );
+  const needs = words(request);
+  const terms = [...words(text)];
+  if (
+    terms.filter((w) => facts.has(w)).length >= 3 &&
+    terms.some((w) => needs.has(w))
+  )
+    return text.trim();
+}
+
+export function variantLabel(v: {
+  name: string;
+  color?: string | null;
+  size?: string | null;
+}) {
+  const attrs = [v.color, v.size].filter(Boolean);
+  return attrs.length ? attrs.join(' · ') : v.name;
+}
 export function presentProductAnswer(
   answer: ChatAnswer,
   products: ChatProductCard[],
   productLookup: boolean,
   faq: { question: string; answer: string }[],
+  introText?: string,
 ): ChatAnswer {
   const hasPriceClaim =
     /\d[\d.,\s]*(?:đ|₫|vnd|đồng|nghìn|ngàn|triệu|k\b)/iu.test(answer.reply);
@@ -127,13 +177,7 @@ export function presentProductAnswer(
       .slice(0, 3)
       .map(
         (variant: ChatProductCard['variants'][number]) =>
-          [
-            ...new Set(
-              [variant.name, variant.color, variant.size].filter(Boolean),
-            ),
-          ].join(' · ') +
-          ': ' +
-          money(variant.price),
+          variantLabel(variant) + ': ' + money(variant.price),
       )
       .join('; ');
     if (advising) {
@@ -149,7 +193,8 @@ export function presentProductAnswer(
             ' so với món đầu.'
           : '';
       const advice = reason(product, answer.mode === 'gift');
-      const uniqueAdvice = usedReasons.has(advice) ? '' : advice;
+      const uniqueAdvice =
+        (index === 0 && introText) || usedReasons.has(advice) ? '' : advice;
       usedReasons.add(advice);
       return [product.name + ' — ' + price, (uniqueAdvice + saving).trim()]
         .filter(Boolean)
@@ -180,7 +225,7 @@ export function presentProductAnswer(
           : 'Mình gợi ý bạn xem thử những mẫu sau.';
   const reply = lines.length
     ? [
-        intro,
+        introText || intro,
         ...lines,
         advising
           ? question
