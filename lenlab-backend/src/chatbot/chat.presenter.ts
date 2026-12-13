@@ -106,6 +106,7 @@ export function presentProductAnswer(
     };
   const advising =
     answer.mode && answer.mode !== 'detail' && answer.mode !== 'clarify';
+  const usedReasons = new Set<string>();
   const lines = products.map((product, index) => {
     const price =
       product.price === product.maxPrice
@@ -134,9 +135,12 @@ export function presentProductAnswer(
             money(Math.abs(products[0].price - product.price)) +
             ' so với món đầu.'
           : '';
+      const advice = reason(product, answer.mode === 'gift');
+      const uniqueAdvice = usedReasons.has(advice) ? '' : advice;
+      usedReasons.add(advice);
       return [
         product.name + ' — ' + price,
-        reason(product, answer.mode === 'gift') + saving,
+        (uniqueAdvice + saving).trim(),
       ]
         .filter(Boolean)
         .join('\n');

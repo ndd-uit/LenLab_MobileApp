@@ -50,3 +50,11 @@ Không tạo đơn, xác nhận thanh toán, nhận đặt theo mẫu hay tính 
 - Kiểm thử Gemini thật cần khóa hợp lệ và model có quota. Kết quả với provider thay thế trong test không được ghi là đã thử Gemini thật.
 
 Trong lượt kiểm tra DB trước migration, advisor đã có cảnh báo `rls_auto_enable()` cho phép gọi bởi `anon`/`authenticated`; migration chatbot không tạo hoặc thay đổi hàm này. Xem [hướng xử lý cảnh báo hàm SECURITY DEFINER](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable). Các bảng RLS không có policy là mô hình hiện tại chỉ truy cập qua backend service role.
+
+## Tra cứu sản phẩm và FAQ bằng RAG
+
+Áp dụng [chat_knowledge](supabase/migrations/20261213150000_chat_knowledge.sql) trước khi bật tra cứu vector. Backend dùng GEMINI_API_KEY và GEMINI_EMBEDDING_MODEL (mặc định gemini-embedding-2, 768 chiều). Mỗi lần khởi động và sau mỗi 5 phút, backend lập chỉ mục cho sản phẩm đang bán còn hàng và FAQ đang bật khi nội dung thay đổi hoặc thiếu vector. Lịch sử trò chuyện không nằm trong chỉ mục.
+
+Câu hỏi rõ loại hàng hoặc khớp FAQ có thể được xử lý trực tiếp. Với yêu cầu mở, backend kết hợp từ khóa và độ tương đồng vector rồi đọc lại giá, phân loại và tồn kho khi tạo thẻ. Khi dịch vụ embedding lỗi, hệ thống vẫn tìm theo từ khóa. Đặt CHAT_EMBEDDINGS=false để tắt đồng bộ và gọi embedding. Không cần xóa chỉ mục.
+
+Chạy npm test -- src/chatbot để kiểm tra bằng dữ liệu mô phỏng. Sau khi triển khai, thử hỏi về quà treo balo dưới 50k, giữ ấm cổ và chính sách đổi trả. Để kiểm tra câu hỏi tiếp nối, đăng nhập và hỏi thêm “còn cái khác k” sau gợi ý đầu tiên.
