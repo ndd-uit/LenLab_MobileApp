@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { ChatMessageDto } from './dto/chatbot.dto.js';
 import { GeminiService, type GeminiTurn } from './gemini.service.js';
 import {
+  catalogContext,
   faqMatch,
   normalized,
   parseAnswer,
@@ -16,8 +17,12 @@ import {
 } from './chatbot-context.js';
 import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
-import { directProductQuery, shoppingFallback } from './shopping-fallback.js';
-import { presentProductAnswer } from './chat.presenter.js';
+import {
+  budgetRequest,
+  directProductQuery,
+  shoppingFallback,
+} from './shopping-fallback.js';
+import { noBudgetMatch, presentProductAnswer } from './chat.presenter.js';
 
 /** Coordinates read-only tools, the provider and owned history. No database queries here. */
 @Injectable()
@@ -114,7 +119,9 @@ export class ChatbotService {
       /\b(tim|mua|muon|goi y|tu van|phoi|phu hop|mau khac|so sanh|hop voi|chon|ngan sach|duoi|gia|bao nhieu|phan loai|mau|size|san pham nao|xem)\b/.test(
         normalized(message),
       );
-    const direct = directProductQuery(message);
+    const explicit = directProductQuery(message);
+    const budget = budgetRequest(message);
+    const direct = explicit ?? budget?.query;
     const greeting =
       /^(?:hello+|hi|alo|xin chao|chao)(?: ban| shop| lenlab)?$/.test(
         normalized(message),
@@ -133,16 +140,28 @@ export class ChatbotService {
         userId && !direct
           ? await this.repository.recentHistory(userId, signal)
           : [];
+      const priced =
+        budget ?? (!direct ? budgetRequest(message, history) : undefined);
+      const query = direct ?? priced?.query;
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
 
       const changing =
         /\b(mau khac|mon khac|cai khac|khac khong|khac nua|khac di)\b/.test(
           normalized(message),
         );
-      const fallback = shoppingFallback(message, history, changing);
-      let local = !!direct;
-      const calls = direct
-        ? [{ name: 'searchProducts', args: { query: direct } }]
+      const fallback = shoppingFallback(
+        priced?.query ?? message,
+        history,
+        changing,
+      );
+      let local = !!query;
+      const calls = query
+        ? [
+            {
+              name: 'searchProducts',
+              args: { query, ...(priced ? { maxPrice: priced.maxPrice } : {}) },
+            },
+          ]
         : await this.gemini
             .plan(message, history, deadline, turn)
             .catch((error) => {
@@ -189,7 +208,9 @@ export class ChatbotService {
       );
       for (const result of results) {
         result.products = result.products.filter(
-          (item) => !lastIds.includes(item.id),
+          (item) =>
+            !lastIds.includes(item.id) &&
+            (!priced || item.minPriceVnd <= priced.maxPrice),
         );
       }
       const ids = [
@@ -245,17 +266,40 @@ export class ChatbotService {
         answer.mode = 'gift';
       if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = await this.repository.cards(answer.productIds, signal);
-      answer = presentProductAnswer(
-        answer,
-        products,
-        calls.some(
-          (call) =>
-            call.name === 'searchProducts' || call.name === 'getProductOptions',
-        ),
-        results.flatMap((result) =>
-          'faq' in result ? (result.faq ?? []) : [],
-        ),
-      );
+      if (priced) {
+        products = products.filter((p) => p.price <= priced.maxPrice);
+        answer.ask = 'none';
+      }
+      if (priced && !products.length) {
+        const alternatives = await this.repository.searchProducts(
+          priced.query,
+          priced.maxPrice + 1,
+          undefined,
+          signal,
+        );
+        answer = noBudgetMatch(
+          priced.query,
+          priced.amount,
+          priced.strict,
+          catalogContext(alternatives)
+            .filter((p) =>
+              normalized(p.name).includes(normalized(priced.query)),
+            )
+            .map((p) => p.minPriceVnd),
+        );
+      } else
+        answer = presentProductAnswer(
+          answer,
+          products,
+          calls.some(
+            (call) =>
+              call.name === 'searchProducts' ||
+              call.name === 'getProductOptions',
+          ),
+          results.flatMap((result) =>
+            'faq' in result ? (result.faq ?? []) : [],
+          ),
+        );
     }
     const source = match ? 'faq' : 'gemini';
     if (userId && receipt)

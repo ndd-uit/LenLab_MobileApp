@@ -36,12 +36,55 @@ export function directProductQuery(message: string) {
   return productKinds.find((name) => normalized(name) === kind);
 }
 
+function shoppingText(message: string) {
+  return normalized(message.replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')).replace(
+    /\b(\d+)\s*chuc(?:\s+(?:ngan|nghin|k))?\b/g,
+    (_, n) => String(Number(n) * 10) + 'k',
+  );
+}
+
+export function budgetRequest(
+  message: string,
+  history: ChatTurn[] = [],
+):
+  | { query: string; amount: number; strict: boolean; maxPrice: number }
+  | undefined {
+  const text = shoppingText(message);
+  const match = text.match(
+    /^(.*?)(?:voi )?(?:muc )?(?:tam gia |tam |gia |khoang |ngan sach |toi da |duoi )?(\d+)\s*(k|ngan|nghin|trieu|d|dong|vnd)?(?: khong| k| thoi| nhe| a)?$/,
+  );
+  if (!match || (!match[3] && match[2].length < 4)) return;
+  const amount =
+    Number(match[2]) *
+    (match[3] === 'trieu'
+      ? 1000000
+      : ['k', 'ngan', 'nghin'].includes(match[3])
+        ? 1000
+        : 1);
+  if (amount <= 0 || amount > 1_000_000_000) return;
+  const prefix = match[1].trim().replace(/^co /, '');
+  let query = directProductQuery(prefix);
+  if (!prefix) {
+    const previous = history
+      .slice()
+      .reverse()
+      .find((t) => t.role === 'user');
+    if (previous)
+      query =
+        directProductQuery(previous.text) ??
+        budgetRequest(previous.text)?.query;
+  }
+  if (!query) return;
+  const strict = /\bduoi\b/.test(text);
+  return { query, amount, strict, maxPrice: strict ? amount - 1 : amount };
+}
+
 export function shoppingFallback(
   message: string,
   history: ChatTurn[],
   changing: boolean,
 ) {
-  const current = normalized(message.replace(/(\d)[.,](?=\d{3}\b)/g, '$1'));
+  const current = shoppingText(message);
   if (
     /\b(don hang|giao hang|voucher|tra hang|thanh toan|phi ship|dat hang|chuyen khoan|chinh sach|khuyen mai)\b/.test(
       current,
@@ -51,7 +94,7 @@ export function shoppingFallback(
   const previous = history
     .filter((t) => t.role === 'user')
     .slice(-2)
-    .map((t) => normalized(t.text));
+    .map((t) => shoppingText(t.text));
   const follow =
     changing ||
     /^(duoi|chi lay|tam|mau|cho ban|cho me|cho bo|khong lay|dung lay)\b/.test(

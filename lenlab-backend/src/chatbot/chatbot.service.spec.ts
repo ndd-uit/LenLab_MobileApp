@@ -125,6 +125,45 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it.each([
+    'toi muon mua ao len voi tam gia 5 chuc',
+    'áo len tầm 50k',
+    'áo len 50.000đ',
+    '50k',
+  ])(
+    'acknowledges the budget and quotes only live prices: %s',
+    async (message) => {
+      const t = setup();
+      t.state.history = [
+        { sender_type: 'bot', content: 'Ngân sách?' },
+        { sender_type: 'user', content: 'Tôi muốn mua áo len' },
+      ];
+      t.state.products = [
+        {
+          ...hat,
+          name: 'Áo len cổ lọ',
+          product_variants: [
+            { name: 'A', stock: 1, price: 350000 },
+            { name: 'B', stock: 0, price: 100000 },
+          ],
+        },
+      ];
+      const result = await t.service.processMessage('a', { message });
+      expect(result.products).toEqual([]);
+      expect(result.reply).toContain('50.000đ');
+      expect(result.reply).toContain('350.000đ');
+      expect(result.reply).not.toContain('chi tối đa');
+      expect(t.plan).not.toHaveBeenCalled();
+    },
+  );
+  it('suggests affordable products without asking for the same budget', async () => {
+    const t = setup();
+    const result = await t.service.processMessage('a', {
+      message: 'mũ tầm 66k',
+    });
+    expect(result.products.map((p) => p.id)).toEqual(['hat']);
+    expect(result.reply).not.toContain('chi tối đa');
+  });
   it.each(['tôi muốn mua áo len', 'minh muon mua ao len', 'Áo len'])(
     'starts a fresh catalog lookup after a different topic: %s',
     async (message) => {

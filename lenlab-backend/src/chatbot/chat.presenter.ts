@@ -51,6 +51,36 @@ const money = (value: number) =>
   new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value) +
   'đ';
 
+export function noBudgetMatch(
+  query: string,
+  amount: number,
+  strict: boolean,
+  prices: number[],
+): ChatAnswer {
+  const target = (strict ? 'dưới ' : 'trong ngân sách ') + money(amount);
+  const closest = prices.filter((price) =>
+    strict ? price >= amount : price > amount,
+  );
+  const hint = closest.length
+    ? ' Mẫu ' +
+      query +
+      ' gần mức này nhất mình tìm thấy có giá ' +
+      money(Math.min(...closest)) +
+      '.'
+    : '';
+  return {
+    reply:
+      'Mình chưa tìm thấy ' +
+      query +
+      ' ' +
+      target +
+      '.' +
+      hint +
+      ' Bạn muốn xem phụ kiện trong tầm giá này không?',
+    productIds: [],
+  };
+}
+
 /** Product claims are rendered from the freshly read database, never copied from model prose. */
 export function presentProductAnswer(
   answer: ChatAnswer,
