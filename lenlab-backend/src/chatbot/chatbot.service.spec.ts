@@ -125,6 +125,57 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it.each(['tôi muốn mua áo len', 'minh muon mua ao len', 'Áo len'])(
+    'starts a fresh catalog lookup after a different topic: %s',
+    async (message) => {
+      const t = setup();
+      t.state.history = [
+        { sender_type: 'bot', content: 'Bạn muốn chi tối đa bao nhiêu?' },
+        { sender_type: 'user', content: 'trang trí' },
+      ];
+      t.state.products = [
+        hat,
+        { ...hat, id: 'sweater', name: 'Áo len xanh đậm' },
+      ];
+      t.plan.mockResolvedValueOnce([
+        { name: 'searchProducts', args: { query: 'trang trí' } },
+      ]);
+      t.generateAnswer.mockResolvedValueOnce({
+        reply: 'Không có',
+        productIds: [],
+      });
+      const result = await t.service.processMessage('a', { message });
+      expect(
+        t.reads.find((r) => r.table === 'products').filters,
+      ).toContainEqual(['name', '%áo len%']);
+      expect(result.products.map((p) => p.id)).toEqual(['sweater']);
+      expect(result.reply).toContain('Áo len xanh đậm');
+      expect(result.reply).not.toContain('đồ trang trí');
+      expect(t.inserts[0][0].content).toBe(message);
+    },
+  );
+
+  it('does not substitute other products for unavailable sweaters', async () => {
+    const t = setup();
+    t.state.products = [
+      hat,
+      { ...hat, id: 'sweater', name: 'Áo len', product_variants: [] },
+    ];
+    const result = await t.service.processMessage('a', {
+      message: 'tôi muốn mua áo len',
+    });
+    expect(result.products).toEqual([]);
+    expect(result.reply).not.toContain('đồ trang trí');
+  });
+
+  it('greets without looking up products from earlier turns', async () => {
+    const t = setup();
+    const result = await t.service.processMessage('a', { message: 'hellô!' });
+    expect(result.reply).toContain('Chào bạn');
+    expect(result.products).toEqual([]);
+    expect(t.plan).not.toHaveBeenCalled();
+  });
+
   it('suggests available gifts even when the model searches for a literal occasion', async () => {
     const t = setup();
     t.plan.mockResolvedValueOnce([

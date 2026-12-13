@@ -16,7 +16,7 @@ import {
 } from './chatbot-context.js';
 import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
-import { shoppingFallback } from './shopping-fallback.js';
+import { directProductQuery, shoppingFallback } from './shopping-fallback.js';
 import { presentProductAnswer } from './chat.presenter.js';
 
 /** Coordinates read-only tools, the provider and owned history. No database queries here. */
@@ -114,15 +114,25 @@ export class ChatbotService {
       /\b(tim|mua|muon|goi y|tu van|phoi|phu hop|mau khac|so sanh|hop voi|chon|ngan sach|duoi|gia|bao nhieu|phan loai|mau|size|san pham nao|xem)\b/.test(
         normalized(message),
       );
-    const match = buying ? undefined : faqMatch(message, faq);
+    const direct = directProductQuery(message);
+    const greeting =
+      /^(?:hello+|hi|alo|xin chao|chao)(?: ban| shop| lenlab)?$/.test(
+        normalized(message),
+      );
+    const match = greeting
+      ? { answer: 'Chào bạn! Bạn muốn tìm món gì ở LENLAB hôm nay?' }
+      : buying || direct
+        ? undefined
+        : faqMatch(message, faq);
     let answer: ChatAnswer;
     let products: Awaited<ReturnType<ChatRepository['cards']>> = [];
     if (match) {
       answer = { reply: match.answer, productIds: [] };
     } else {
-      const history = userId
-        ? await this.repository.recentHistory(userId, signal)
-        : [];
+      const history =
+        userId && !direct
+          ? await this.repository.recentHistory(userId, signal)
+          : [];
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
 
       const changing =
@@ -130,15 +140,17 @@ export class ChatbotService {
           normalized(message),
         );
       const fallback = shoppingFallback(message, history, changing);
-      let local = false;
-      const calls = await this.gemini
-        .plan(message, history, deadline, turn)
-        .catch((error) => {
-          if (!fallback || !(error instanceof ServiceUnavailableException))
-            throw error;
-          local = true;
-          return [{ name: 'searchProducts', args: { query: '' } }];
-        });
+      let local = !!direct;
+      const calls = direct
+        ? [{ name: 'searchProducts', args: { query: direct } }]
+        : await this.gemini
+            .plan(message, history, deadline, turn)
+            .catch((error) => {
+              if (!fallback || !(error instanceof ServiceUnavailableException))
+                throw error;
+              local = true;
+              return [{ name: 'searchProducts', args: { query: '' } }];
+            });
       const lastIds = changing
         ? (history
             .slice()
@@ -226,6 +238,7 @@ export class ChatbotService {
       ) {
         answer = fallback?.(candidates) ?? answer;
       }
+      if (direct && !answer.productIds.length) answer.ask = 'none';
       if (gift && answer.productIds.length && !answer.ask)
         answer.ask = 'recipient';
       if (gift && (!answer.mode || answer.mode === 'clarify'))

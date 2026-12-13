@@ -7,6 +7,35 @@ import {
 
 type Candidate = ReturnType<typeof catalogContext>[number];
 
+const productKinds = [
+  'áo len',
+  'áo khoác len',
+  'mũ',
+  'mũ len',
+  'túi',
+  'khăn',
+  'găng tay',
+  'tất len',
+  'móc khóa',
+  'thú bông',
+  'sợi',
+  'beanie',
+  'kim móc',
+];
+
+// Match complete, unconstrained requests only. Keep color, budget, exclusions
+// and contextual follow-ups on the normal planning path.
+export function directProductQuery(message: string) {
+  const kind = normalized(message)
+    .replace(
+      /^(?:(?:toi|minh|em|anh|chi|t) )?(?:dang )?(?:muon |can )?(?:mua|tim mua|xem) /,
+      '',
+    )
+    .replace(/^(?:mot |1 )?(?:chiec|cai) /, '')
+    .replace(/ (?:nhe|a|voi)$/, '');
+  return productKinds.find((name) => normalized(name) === kind);
+}
+
 export function shoppingFallback(
   message: string,
   history: ChatTurn[],
@@ -37,7 +66,7 @@ export function shoppingFallback(
   const types =
     text
       .match(
-        /\b(mu|tui|khan|gang tay|tat len|ao len|moc khoa|thu bong|soi|beanie)\b/g,
+        /\b(mu|tui|khan|gang tay|tat len|ao khoac len|ao len|moc khoa|thu bong|soi|beanie|kim moc)\b/g,
       )
       ?.filter((x) => x !== avoid) ?? [];
   const kind = types.at(-1);
