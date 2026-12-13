@@ -1,3 +1,4 @@
+import { ChatKnowledge } from './chat-knowledge.js';
 import { Module } from '@nestjs/common';
 import { ChatbotController } from './chatbot.controller.js';
 import { ChatbotService } from './chatbot.service.js';
@@ -33,6 +34,7 @@ import { ChatTools } from './chat.tools.js';
   ],
   controllers: [ChatbotController],
   providers: [
+    ChatKnowledge,
     ChatbotService,
     GeminiService,
     ChatRepository,
