@@ -79,23 +79,39 @@ export function preferences(history: ChatTurn[], message: string) {
   const turns = history.filter((t) => t.role === 'user').map((t) => t.text);
   for (const raw of [...turns, message]) {
     const text = shoppingText(raw);
-    const purpose = text.match(
-      /\b(?:treo|gan|moc) (?:len |vao )?(balo|ba lo|tui xach|chia khoa)\b/,
-    )?.[0];
+    const craft =
+      !/\b(khong|tru|bo qua)\b/.test(text) && !mentionedKind(text)
+        ? text.match(
+            /\b(?:thich|hay|dam me|tap|tu) (?:dan moc|dan|moc) (?:len|soi)\b/,
+          )?.[0]
+        : undefined;
+    const purpose =
+      craft ??
+      text.match(
+        /\b(?:treo|gan|moc) (?:len |vao )?(balo|ba lo|tui xach|chia khoa)\b/,
+      )?.[0];
     const priced = budgetRequest(raw);
     const kind =
       priced?.query ??
       directProductQuery(raw) ??
       (purpose
-        ? 'móc khóa'
+        ? craft
+          ? 'sợi'
+          : 'móc khóa'
         : normalized(mentionedKind(text) ?? '') || undefined);
     const excluded = text.match(
       /\b(?:khong lay|khong muon|khong thich|tru|bo qua) (mu|ao len|khan|tui|moc khoa|thu bong)\b/,
     )?.[1];
     if (excluded) {
       state.excluded.push(excluded);
-      if (state.kind && normalized(state.kind).startsWith(excluded))
+      if (state.kind && normalized(state.kind).startsWith(excluded)) {
         delete state.kind;
+        delete state.purpose;
+        delete state.color;
+        delete state.size;
+      }
+      const replacement = mentionedKind(text.replace(excluded, ''));
+      if (replacement) state.kind = replacement;
     }
     if (
       !excluded &&
@@ -105,7 +121,7 @@ export function preferences(history: ChatTurn[], message: string) {
       state = { excluded: [] };
     if (kind && !excluded) state.kind = kind;
     if (purpose && !excluded) state.purpose = purpose;
-    if (/\b(tang (?!len\b)|lam qua|mua qua|qua tang)\b/.test(text))
+    if (/\b(tang (?!len\b)|lam qua|mua qua|qua tang|qua cho)\b/.test(text))
       state.gift = true;
     const recipient = text.match(
       /\b(?:cho|tang) (ban gai|ban trai|me|bo|chi|em|nguoi yeu|dong nghiep)\b/,

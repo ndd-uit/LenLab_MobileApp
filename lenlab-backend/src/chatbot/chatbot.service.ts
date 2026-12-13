@@ -349,19 +349,20 @@ export class ChatbotService {
       if (gift && memory.recipient && !answer.ask) answer.ask = 'none';
       if (gift && (!answer.mode || answer.mode === 'clarify'))
         answer.mode = 'gift';
+      if (follow?.purpose && memory.gift && answer.productIds.length)
+        answer.mode = 'gift';
       if (follow?.recall || constrained) answer.mode = 'detail';
       if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = (
         await this.repository.cards(answer.productIds, signal)
       ).filter((p) => sameKind(p.name));
-      if (cap !== undefined) {
-        products = products.filter((p) => p.price <= cap);
-        if (answer.ask === 'budget') answer.ask = 'none';
-      }
-      if (constrained) {
+      if (constrained || cap !== undefined) {
         products = products.flatMap((p) => {
-          const variants = p.variants.filter((v: (typeof p.variants)[number]) =>
-            matchesOption(p.name, v, v.price),
+          const variants = p.variants.filter(
+            (v: (typeof p.variants)[number]) =>
+              constrained
+                ? matchesOption(p.name, v, v.price)
+                : cap === undefined || v.price <= cap,
           );
           const prices = variants.map(
             (v: (typeof p.variants)[number]) => v.price,

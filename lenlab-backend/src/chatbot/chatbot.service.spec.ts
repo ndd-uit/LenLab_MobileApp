@@ -502,6 +502,32 @@ describe('grounded chatbot', () => {
     expect(r.products).toHaveLength(Number(n));
     if (n) expect(r.products[0].variants).toMatchObject([{ color, size }]);
   });
+  it('quotes only eligible options for a budget even when other options are in stock', async () => {
+    const t = setup();
+    t.state.products = [
+      {
+        ...hat,
+        name: 'Túi hoa',
+        product_variants: [
+          { name: 'A', price: 89000, stock: 1 },
+          { name: 'B', price: 99000, stock: 1 },
+        ],
+      },
+    ];
+    const r = await t.service.processMessage('qa', {
+      message: 'túi tối đa 89.000đ',
+    });
+    expect(r.products[0].maxPrice).toBe(89000);
+    expect(r.reply).not.toContain('99.000');
+  });
+  it('remembers knitting as a hobby while shopping for gifts', async () => {
+    const t = setup();
+    t.state.products = [hat, { ...hat, id: 'yarn', name: 'Sợi milk cotton' }];
+    const r = await t.service.processMessage('qa', {
+      message: 'Tư vấn quà cho mẹ khoảng 200k, mẹ thích đan len',
+    });
+    expect(r.products.map((p) => p.id)).toEqual(['yarn']);
+  });
   it('never combines color and size across options in fallback', async () => {
     const t = setup();
     t.state.products = [
