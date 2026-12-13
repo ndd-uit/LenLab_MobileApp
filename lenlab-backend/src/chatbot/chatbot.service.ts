@@ -1,5 +1,8 @@
+import { ChatKnowledge } from './chat-knowledge.js';
+import { preferences } from './chat-memory.js';
 import {
   ConflictException,
+  Optional,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -35,6 +38,7 @@ export class ChatbotService {
     private readonly repository: ChatRepository,
     private readonly gemini: GeminiService,
     private readonly tools: ChatTools,
+    @Optional() private readonly knowledge?: ChatKnowledge,
   ) {}
 
   private async withinCapacity<T>(key: string, action: () => Promise<T>) {
@@ -147,6 +151,7 @@ export class ChatbotService {
         budget ??
         (!direct ? budgetRequest(message, history) : undefined);
       const query = alternative?.query ?? direct ?? priced?.query;
+      const memory = preferences(history, message);
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
 
       const changing =
@@ -210,15 +215,30 @@ export class ChatbotService {
           calls.push({ name: 'searchProducts', args: { query: '' } });
         }
       }
+      const docs =
+        !query &&
+        this.knowledge &&
+        calls.some((c) => c.name !== 'getProductOptions')
+          ? await this.knowledge.search(
+              [memory.kind, memory.recipient, memory.color, message]
+                .filter(Boolean)
+                .join(' '),
+              signal,
+            )
+          : [];
       // One plan, at most 3 read-only operations, one final answer. No agent loop.
       const results = await Promise.all(
-        calls.map((call) => this.tools.execute(call, faq, signal)),
+        calls.map((call) => this.tools.execute(call, faq, signal, docs)),
       );
+      const cap = priced?.maxPrice ?? memory.maxPrice;
       for (const result of results) {
         result.products = result.products.filter(
           (item) =>
             !lastIds.includes(item.id) &&
-            (!priced || item.minPriceVnd <= priced.maxPrice),
+            !memory.excluded.some((kind) =>
+              (' ' + normalized(item.name) + ' ').includes(' ' + kind + ' '),
+            ) &&
+            (cap === undefined || item.minPriceVnd <= cap),
         );
       }
       const ids = [
@@ -239,7 +259,11 @@ export class ChatbotService {
           : await this.gemini
               .generateAnswer(
                 message,
-                JSON.stringify({ currency: 'VND', toolResults: results }),
+                JSON.stringify({
+                  preferences: memory,
+                  currency: 'VND',
+                  toolResults: results,
+                }),
                 history,
                 ids,
                 deadline,
@@ -267,16 +291,23 @@ export class ChatbotService {
       ) {
         answer = fallback?.(candidates) ?? answer;
       }
+      if (
+        (answer.ask === 'budget' && cap !== undefined) ||
+        (answer.ask === 'recipient' && memory.recipient) ||
+        (answer.ask === 'color' && memory.color)
+      )
+        answer.ask = 'none';
       if (direct && !answer.productIds.length) answer.ask = 'none';
-      if (gift && answer.productIds.length && !answer.ask)
+      if (gift && !memory.recipient && answer.productIds.length && !answer.ask)
         answer.ask = 'recipient';
+      if (gift && memory.recipient && !answer.ask) answer.ask = 'none';
       if (gift && (!answer.mode || answer.mode === 'clarify'))
         answer.mode = 'gift';
       if (changing && answer.productIds.length) answer.mode = 'alternative';
       products = await this.repository.cards(answer.productIds, signal);
-      if (priced) {
-        products = products.filter((p) => p.price <= priced.maxPrice);
-        answer.ask = 'none';
+      if (cap !== undefined) {
+        products = products.filter((p) => p.price <= cap);
+        if (answer.ask === 'budget') answer.ask = 'none';
       }
       if (alternative && !products.length) {
         answer = {

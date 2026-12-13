@@ -125,6 +125,81 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('grounds a gift follow-up in semantic matches and known preferences', async () => {
+    const t = setup();
+    const search = vi.fn(async () => [
+      { kind: 'product', source_id: 'hat', title: hat.name },
+    ]);
+    Object.assign(t.service, { knowledge: { search } });
+    vi.spyOn(t.repository, 'searchProducts').mockResolvedValue([]);
+    t.state.history = [
+      { sender_type: 'bot', content: 'Thích kiểu nào?' },
+      { sender_type: 'user', content: 'Quà tặng bạn gái dưới 150k' },
+    ];
+    t.generateAnswer.mockResolvedValueOnce({
+      reply: 'Gợi ý',
+      productIds: ['hat', 'fake'],
+      mode: 'recommend',
+      ask: 'budget',
+    });
+    const result = await t.service.processMessage('a', {
+      message: 'kiểu nhẹ nhàng để đi chơi',
+    });
+    expect(search).toHaveBeenCalledOnce();
+    expect(
+      JSON.parse(t.generateAnswer.mock.calls[0][1]).preferences,
+    ).toMatchObject({ maxPrice: 149999, recipient: 'ban gai' });
+    expect(result.products.map((p) => p.id)).toEqual(['hat']);
+    expect(result.reply).not.toContain('chi tối đa');
+  });
+  const budgets: [string, number][] = [
+    ['tầm 50k', 50000],
+    ['với tầm giá 5 chục', 50000],
+    ['dưới 100k', 99999],
+    ['tối đa 150 nghìn', 150000],
+    ['khoảng 200.000đ', 200000],
+    ['giá 100000', 100000],
+    ['1 triệu', 1000000],
+    ['ngân sách 250 ngàn', 250000],
+    ['dưới 1 triệu', 999999],
+    ['tầm 75k thôi', 75000],
+  ];
+  for (const kind of [
+    'áo len',
+    'mũ',
+    'túi',
+    'khăn',
+    'găng tay',
+    'tất len',
+    'móc khóa',
+    'thú bông',
+    'sợi',
+    'kim móc',
+  ]) {
+    it.each(budgets)(
+      'keeps ' + kind + ' in budget %s across a change of subject',
+      async (label, cap) => {
+        const t = setup();
+        t.state.history = [
+          { sender_type: 'bot', content: 'Mẫu khác?' },
+          { sender_type: 'user', content: 'mua quà cho mẹ dưới 10k' },
+        ];
+        t.state.products = [cap + 1, cap, cap - 1].map((price, i) => ({
+          ...hat,
+          name: kind + ' ' + i,
+          id: 'item' + i,
+          product_variants: [{ name: 'A', price, stock: i === 2 ? 0 : 1 }],
+        }));
+        const reply = await t.service.processMessage('test', {
+          message: 'tôi muốn mua ' + kind + ' ' + label,
+        });
+        expect(reply.products.map((p) => p.id)).toEqual(['item1']);
+        expect(reply.reply).not.toContain('chi tối đa');
+        expect(t.plan).not.toHaveBeenCalled();
+      },
+    );
+  }
+
   it('keeps the budget and skips all previous cards on consecutive alternative requests', async () => {
     const t = setup();
     t.state.history = [

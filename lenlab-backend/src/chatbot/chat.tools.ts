@@ -1,3 +1,4 @@
+import type { DocumentRow } from './chat-knowledge.js';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Type, type FunctionDeclaration } from '@google/genai';
 import { ChatRepository } from './chat.repository.js';
@@ -55,6 +56,7 @@ export class ChatTools {
     call: ChatToolCall,
     faq: { question: string; answer: string; keywords?: string[] }[],
     signal?: AbortSignal,
+    documents: DocumentRow[] = [],
   ) {
     const args = call.args;
     if (!args || typeof args !== 'object' || Array.isArray(args))
@@ -73,10 +75,33 @@ export class ChatTools {
         max > 1_000_000_000
       )
         return this.invalid();
+      const ids = documents
+        .filter((d) => d.kind === 'product')
+        .slice(0, 8)
+        .map((d) => d.source_id);
+      const [exact, related] = await Promise.all([
+        this.repository.searchProducts(query, min, max, signal),
+        ids.length
+          ? this.repository.products(ids, signal)
+          : Promise.resolve([]),
+      ]);
+      const byId = new Map(related.map((row) => [row.id, row]));
+      const ranked = ids.flatMap((id) => {
+        const row = byId.get(id);
+        if (!row) return [];
+        return [
+          {
+            ...row,
+            product_variants: row.product_variants.filter(
+              (v: { price: number }) => v.price >= min && v.price <= max,
+            ),
+          },
+        ];
+      });
+      const rows = query ? [...exact, ...ranked] : [...ranked, ...exact];
+      const unique = new Map(catalogContext(rows).map((row) => [row.id, row]));
       return {
-        products: catalogContext(
-          await this.repository.searchProducts(query, min, max, signal),
-        ),
+        products: [...unique.values()].slice(0, query ? 12 : 24),
         limited: true,
       };
     }
@@ -96,6 +121,10 @@ export class ChatTools {
     if (call.name === 'lookupFaq') {
       const query = normalized(this.text(args.query, 200));
       const terms = query.split(' ').filter((word) => word.length > 1);
+      const titles = documents
+        .filter((d) => d.kind === 'faq')
+        .slice(0, 3)
+        .map((d) => d.title);
       const matches = faq
         .map((item) => {
           const text = normalized(
@@ -103,8 +132,11 @@ export class ChatTools {
           );
           return {
             item,
-            score: terms.filter((word) => ` ${text} `.includes(` ${word} `))
-              .length,
+            score:
+              (titles.includes(item.question)
+                ? 3 - titles.indexOf(item.question)
+                : 0) +
+              terms.filter((word) => ` ${text} `.includes(` ${word} `)).length,
           };
         })
         .filter((item) => item.score > 0)
