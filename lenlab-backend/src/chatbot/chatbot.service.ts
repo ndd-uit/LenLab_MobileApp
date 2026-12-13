@@ -18,6 +18,7 @@ import {
 import { ChatRepository } from './chat.repository.js';
 import { ChatTools } from './chat.tools.js';
 import {
+  alternativeRequest,
   budgetRequest,
   directProductQuery,
   shoppingFallback,
@@ -140,18 +141,22 @@ export class ChatbotService {
         userId && !direct
           ? await this.repository.recentHistory(userId, signal)
           : [];
+      const alternative = alternativeRequest(message, history);
       const priced =
-        budget ?? (!direct ? budgetRequest(message, history) : undefined);
-      const query = direct ?? priced?.query;
+        alternative?.priced ??
+        budget ??
+        (!direct ? budgetRequest(message, history) : undefined);
+      const query = alternative?.query ?? direct ?? priced?.query;
       const turn: GeminiTurn = { remainingCalls: 6, retried: false };
 
       const changing =
+        !!alternative ||
         /\b(mau khac|mon khac|cai khac|khac khong|khac nua|khac di)\b/.test(
           normalized(message),
         );
       const fallback = shoppingFallback(
-        priced?.query ?? message,
-        history,
+        query ?? message,
+        query ? [] : history,
         changing,
       );
       let local = !!query;
@@ -170,18 +175,21 @@ export class ChatbotService {
               local = true;
               return [{ name: 'searchProducts', args: { query: '' } }];
             });
-      const lastIds = changing
-        ? (history
-            .slice()
-            .reverse()
-            .find(
-              (t) =>
-                t.role === 'model' && t.text.includes('ID sản phẩm đã gợi ý: '),
-            )
-            ?.text.split('ID sản phẩm đã gợi ý: ')
-            .pop()
-            ?.split(', ') ?? [])
-        : [];
+      const lastIds = alternative
+        ? [...alternative.seen]
+        : changing
+          ? (history
+              .slice()
+              .reverse()
+              .find(
+                (t) =>
+                  t.role === 'model' &&
+                  t.text.includes('ID sản phẩm đã gợi ý: '),
+              )
+              ?.text.split('ID sản phẩm đã gợi ý: ')
+              .pop()
+              ?.split(', ') ?? [])
+          : [];
       if (gift) {
         for (const call of calls) {
           if (
@@ -270,7 +278,15 @@ export class ChatbotService {
         products = products.filter((p) => p.price <= priced.maxPrice);
         answer.ask = 'none';
       }
-      if (priced && !products.length) {
+      if (alternative && !products.length) {
+        answer = {
+          reply:
+            'Mình chưa tìm thấy mẫu ' +
+            alternative.query +
+            ' nào khác phù hợp. Bạn muốn thử loại sản phẩm khác không?',
+          productIds: [],
+        };
+      } else if (priced && !products.length) {
         const alternatives = await this.repository.searchProducts(
           priced.query,
           priced.maxPrice + 1,

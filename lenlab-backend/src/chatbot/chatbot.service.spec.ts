@@ -125,6 +125,46 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('keeps the budget and skips all previous cards on consecutive alternative requests', async () => {
+    const t = setup();
+    t.state.history = [
+      {
+        sender_type: 'bot',
+        content: 'Móc khóa dâu tây',
+        product_ids: ['berry'],
+      },
+      { sender_type: 'user', content: 'còn cái khác k' },
+      {
+        sender_type: 'bot',
+        content: 'Móc khóa cà rốt mini',
+        product_ids: ['carrot'],
+      },
+      { sender_type: 'user', content: 'móc khóa tầm 50k' },
+    ];
+    t.state.products = ['carrot', 'berry', 'flower', 'pig'].map((id, i) => ({
+      ...hat,
+      id,
+      name: 'Móc khóa ' + id,
+      product_variants: [
+        { name: 'A', price: [45000, 29000, 23000, 55000][i], stock: 1 },
+      ],
+    }));
+    const reply = await t.service.processMessage('a', {
+      message: 'còn cái khác k',
+    });
+    expect(reply.products.map((p) => p.id)).toEqual(['flower']);
+    expect(reply.reply).not.toContain('chi tối đa');
+    expect(t.plan).not.toHaveBeenCalled();
+    t.state.history.unshift(
+      { sender_type: 'bot', content: reply.reply, product_ids: ['flower'] },
+      { sender_type: 'user', content: 'còn cái khác k' },
+    );
+    const exhausted = await t.service.processMessage('a', {
+      message: 'còn mẫu nào khác không?',
+    });
+    expect(exhausted.products).toEqual([]);
+    expect(exhausted.reply).toContain('móc khóa');
+  });
   it.each([
     'toi muon mua ao len voi tam gia 5 chuc',
     'áo len tầm 50k',

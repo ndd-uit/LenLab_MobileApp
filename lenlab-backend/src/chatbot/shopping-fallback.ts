@@ -79,6 +79,31 @@ export function budgetRequest(
   return { query, amount, strict, maxPrice: strict ? amount - 1 : amount };
 }
 
+// Only carry the last shopping request across consecutive "another one" turns.
+export function alternativeRequest(message: string, history: ChatTurn[]) {
+  const another = (text: string) =>
+    /^(?:con |cho (?:toi|minh) xem )?(?:mau |cai |mon |loai |san pham )?(?:nao )?khac(?: nua| di)?(?: khong| k| ko| khong a)?$/.test(
+      normalized(text),
+    );
+  if (!another(message)) return;
+  const seen = new Set<string>();
+  for (let i = history.length - 1; i >= 0; i--) {
+    const turn = history[i];
+    if (turn.role === 'model') {
+      const ids = turn.text.split('\nID sản phẩm đã gợi ý: ')[1];
+      if (ids) for (const id of ids.split(', ')) seen.add(id);
+      continue;
+    }
+    if (another(turn.text)) continue;
+    if (!seen.size) return;
+    const priced = budgetRequest(turn.text, history.slice(0, i));
+    const query =
+      priced?.query ?? directProductQuery(turn.text.replace(/^tìm /i, ''));
+    if (query) return { query, priced, seen };
+    return;
+  }
+}
+
 export function shoppingFallback(
   message: string,
   history: ChatTurn[],
