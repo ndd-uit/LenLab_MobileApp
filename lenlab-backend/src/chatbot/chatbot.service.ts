@@ -230,6 +230,15 @@ export class ChatbotService {
         changing,
         follow?.purpose ? 3 : 2,
       );
+      // Reserve time for product retrieval and rechecking live cards if a provider stalls.
+      const recoverLookup =
+        !!this.knowledge &&
+        /\b(tim|mua|mau|san pham|mon|goi y|xem|phoi|hop voi|lien quan|tu van|tang|phu kien)\b/.test(
+          need,
+        ) &&
+        !/\b(don hang|doi tra|bao hanh|giao hang|thanh toan|chuyen khoan|khieu nai|huong dan|giat)\b/.test(
+          need,
+        );
       let local = !!query;
       const calls = query
         ? [
@@ -239,9 +248,17 @@ export class ChatbotService {
             },
           ]
         : await this.gemini
-            .plan(message, history, deadline, turn)
+            .plan(
+              message,
+              history,
+              recoverLookup ? deadline - 6500 : deadline,
+              turn,
+            )
             .catch((error) => {
-              if (!fallback || !(error instanceof ServiceUnavailableException))
+              if (
+                (!fallback && !recoverLookup) ||
+                !(error instanceof ServiceUnavailableException)
+              )
                 throw error;
               local = true;
               return [{ name: 'searchProducts', args: { query: '' } }];
@@ -350,9 +367,28 @@ export class ChatbotService {
       const fresh = follow?.priceOnly
         ? candidates.filter((p) => !follow.seen.has(p.id))
         : [];
+      const recover = (error?: unknown): ChatAnswer => {
+        if (recoverLookup && !changing && !query) {
+          const hits = relevantIds(message, candidates, [], true);
+          if (hits.length)
+            return {
+              reply: 'Gợi ý theo mô tả sản phẩm',
+              productIds: hits,
+              mode: 'recommend',
+              ask: 'none',
+            };
+        }
+        if (fallback) return fallback(fresh.length ? fresh : candidates);
+        throw (
+          error ??
+          new ServiceUnavailableException(
+            'Trợ lý đang bận. Bạn thử lại sau nhé.',
+          )
+        );
+      };
       const generated =
-        local && fallback
-          ? fallback(fresh.length ? fresh : candidates)
+        local && (fallback || recoverLookup)
+          ? recover()
           : await this.gemini
               .generateAnswer(
                 message,
@@ -363,16 +399,14 @@ export class ChatbotService {
                 }),
                 history,
                 ids,
-                deadline,
+                recoverLookup ? deadline - 2200 : deadline,
                 turn,
               )
               .catch((error) => {
-                if (
-                  !fallback ||
-                  !(error instanceof ServiceUnavailableException)
-                )
+                if (!(error instanceof ServiceUnavailableException))
                   throw error;
-                return fallback(candidates);
+                local = true;
+                return recover(error);
               });
       answer = parseAnswer(JSON.stringify(generated), ids);
       if (

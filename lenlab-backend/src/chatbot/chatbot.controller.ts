@@ -30,7 +30,8 @@ export class ChatbotController {
   @Post('message')
   @UseGuards(ThrottlerGuard)
   @ApiOperation({
-    summary: 'Tư vấn LENLAB với Gemini, RAG và tư vấn theo phân loại, số lượng',
+    summary:
+      'Tư vấn LENLAB với Gemini, RAG, tìm kiếm dự phòng và tư vấn theo phân loại',
   })
   @ApiResponse({ status: 200, description: 'Phản hồi từ AI' })
   sendMessage(@Body() dto: ChatMessageDto, @Req() request: Request) {

@@ -126,6 +126,33 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it.each(['plan', 'answer'])(
+    'recovers a grounded search after %s fails',
+    async (stage) => {
+      const t = setup();
+      t.state.products = [{ ...hat, name: 'Túi có quai thêu nổi' }];
+      Object.assign(t.service, {
+        knowledge: {
+          search: async () => [{ kind: 'product', source_id: 'hat' }],
+        },
+      });
+      if (stage === 'plan')
+        t.plan.mockRejectedValueOnce(new ServiceUnavailableException());
+      else {
+        t.plan.mockResolvedValueOnce([
+          { name: 'searchProducts', args: { query: '' } },
+        ]);
+        t.generateAnswer.mockRejectedValueOnce(
+          new ServiceUnavailableException(),
+        );
+      }
+      const result = await t.service.processMessage(null, {
+        message: 'Mình tìm món có quai thêu nổi',
+      });
+      expect(result.products.map((p) => p.id)).toEqual(['hat']);
+      expect(result.reply).toContain('66.000đ');
+    },
+  );
   const careCases = [
     [
       'Nên phơi áo len thế nào để không bị giãn?',
