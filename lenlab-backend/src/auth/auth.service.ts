@@ -140,7 +140,7 @@ export class AuthService {
       );
     }
 
-    return this.generateAuthResponse(newUser);
+    return this.generateAuthResponse(newUser, true);
   }
 
   async login(dto: LoginDto) {
@@ -196,9 +196,10 @@ export class AuthService {
     email: string;
     full_name: string;
     role: string;
+    password?: string | null;
     avatar?: string | null;
     phone?: string | null;
-  }) {
+  }, hasPassword = Boolean(user.password)) {
     const payload = {
       sub: user.id,
       email: user.email,
@@ -215,6 +216,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         fullName: user.full_name,
+        hasPassword,
         role: user.role,
         avatar: user.avatar || null,
         phone: user.phone || null,

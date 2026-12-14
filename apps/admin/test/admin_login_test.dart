@@ -144,7 +144,7 @@ void main() {
     },
   );
   testWidgets(
-    'Forgot notice and password visibility keep keyboard form reachable',
+    'Recovery is hidden and password visibility keeps keyboard form reachable',
     (tester) async {
       tester.view.physicalSize = const Size(390, 800);
       tester.view.devicePixelRatio = 1;
@@ -154,14 +154,7 @@ void main() {
       await tester.pumpWidget(const AdminApp());
       await tester.pumpAndSettle();
       expect(find.text('Ghi nhớ đăng nhập'), findsNothing);
-      for (final title in ['Quên mật khẩu?']) {
-        await tester.ensureVisible(find.text(title));
-        await tester.tap(find.text(title));
-        await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsOneWidget);
-        await tester.tap(find.text('Đóng'));
-        await tester.pumpAndSettle();
-      }
+      expect(find.text('Quên mật khẩu?'), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('admin-password')),
         'draft',

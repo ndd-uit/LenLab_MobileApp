@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/admin_destination.dart';
 import '../../app/admin_scope.dart';
+import '../../features/faq/admin_faq_page.dart';
 import '../../features/products/presentation/product_editor.dart';
 import '../../features/products/presentation/product_excel_dialog.dart';
 import '../../features/products/presentation/catalog_options_dialog.dart';
@@ -120,6 +121,15 @@ class AdminShell extends StatelessWidget {
                               percentageCouponSource ??
                               MockAdminPercentageCouponSource(),
                           memory: AdminScope.of(context).voucherSource,
+                          onMenu: compact
+                              ? () => Scaffold.of(scaffoldContext).openDrawer()
+                              : null,
+                        ),
+                      )
+                    : destination == AdminDestination.faq && live
+                    ? Builder(
+                        builder: (scaffoldContext) => AdminFaqPage(
+                          api: session.api!,
                           onMenu: compact
                               ? () => Scaffold.of(scaffoldContext).openDrawer()
                               : null,

@@ -1,5 +1,7 @@
 # 🧶 LENLAB Mobile Backend (NestJS + TypeScript)
 
+Cấu hình `JWT_SECRET` bằng khóa ngẫu nhiên riêng cho từng môi trường. Backend sẽ dừng khi thiếu khóa hoặc dùng giá trị mẫu. Giữ nguyên khóa đang dùng khi triển khai để các phiên đăng nhập hiện tại tiếp tục hoạt động.
+
 Bản build backend chạy bằng `npm run start:prod` sau `npm run build`. Migration [007_erp.sql](database/007_erp.sql) bổ sung ghi chú CSKH, nhật ký kho và bảo vệ đánh giá đã mua hàng.
 
 Phân trang Admin dùng **10 bản ghi/trang**. Sau các migration 001–019, áp dụng [admin_page_size_10](database/20261210030921_admin_page_size_10.sql) để đồng bộ các RPC danh sách đơn hàng, khách hàng và hội thoại với cấu hình `apps/admin/lib/shared/admin_pagination.dart`.

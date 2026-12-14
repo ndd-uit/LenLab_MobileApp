@@ -28,7 +28,8 @@ const shirt = [
 ];
 async function file(rows: unknown[][]) {
   const b = new ExcelJS.Workbook();
-  await b.xlsx.load(Buffer.from(await workbook(categories), 'base64'));
+  const bytes = Buffer.from(await workbook(categories), 'base64');
+  await b.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   const s = b.worksheets[0];
   rows.forEach((r, i) => {
     s.getRow(i + 2).values = r as any[];

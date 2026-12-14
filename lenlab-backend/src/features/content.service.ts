@@ -1,4 +1,4 @@
-import { additionalFaq, currentFaq } from '../chatbot/guidance.js';
+import { readFaqCatalog } from './faq-catalog.js';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service.js';
 @Injectable()
@@ -16,24 +16,15 @@ export class ContentService {
   }
 
   async faq(q?: string) {
-    const { data, error } = await this.db.client
-      .from('faq_items')
-      .select('id,question,answer,category')
-      .eq('is_active', true)
-      .order('created_at');
-    if (error)
-      throw new ServiceUnavailableException('Không thể tải câu hỏi thường gặp');
-    const rows = [
-      ...(data ?? []).map(currentFaq),
-      ...additionalFaq(data ?? []).map(
-        ({ id, category, question, answer }) => ({
-          id,
-          category,
-          question,
-          answer,
-        }),
-      ),
-    ];
+    const catalog = await readFaqCatalog(this.db);
+    const rows = catalog.rows
+      .filter((row) => row.is_active)
+      .map(({ id, category, question, answer }) => ({
+        id,
+        category,
+        question,
+        answer,
+      }));
     const keyword = q?.trim().toLowerCase();
     return keyword
       ? rows.filter((item) =>

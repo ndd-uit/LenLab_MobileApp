@@ -1,5 +1,3 @@
-import '../widgets/admin_list_styles.dart';
-
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
@@ -21,24 +19,3 @@ Widget adminUnavailableIcon(String label, Widget icon) => IconButton(
 
 Widget adminAsset(String name, double width, double height) =>
     P2Asset.node('2026:5862', name, width: width, height: height);
-
-Future<void> adminPendingNotice(
-  BuildContext context,
-  String title,
-  String message,
-) => showDialog<void>(
-  context: context,
-  builder: (dialogContext) => AlertDialog(
-    titlePadding: adminDialogTitlePadding,
-    contentPadding: adminDialogContentPadding,
-    actionsPadding: adminDialogActionsPadding,
-    title: Text(title),
-    content: Text(message),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(dialogContext),
-        child: const Text('Đóng'),
-      ),
-    ],
-  ),
-);

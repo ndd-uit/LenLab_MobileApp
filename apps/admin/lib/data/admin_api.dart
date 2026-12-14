@@ -6,6 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:file_selector/file_selector.dart';
 
 class AdminApi extends ChangeNotifier {
+  // Allow the backend to wake up during login or session restoration.
+  static const _startupTimeout = Duration(seconds: 75);
+
   AdminApi({
     http.Client? client,
     this.baseUrl = const String.fromEnvironment(
@@ -26,6 +29,8 @@ class AdminApi extends ChangeNotifier {
   }) async {
     final timeout = path.startsWith('/admin/manage/excel/')
         ? const Duration(minutes: 3)
+        : path == '/auth/login'
+        ? _startupTimeout
         : const Duration(seconds: 40);
     final captured = token;
     final revision = _sessionRevision;
@@ -123,7 +128,7 @@ class AdminApi extends ChangeNotifier {
           Uri.parse('$baseUrl/users/me'),
           headers: {'Authorization': 'Bearer $accessToken'},
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(_startupTimeout);
     if ([401, 403, 404].contains(response.statusCode)) return null;
     if (response.statusCode != 200) {
       throw Exception('Không thể kiểm tra phiên đăng nhập.');

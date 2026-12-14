@@ -2,7 +2,6 @@ import { supportIntent } from './support-intent.js';
 import { catalogAdvice } from './catalog-advisor.js';
 import { careIntent } from './care-intent.js';
 import { relevantIds } from './relevance.js';
-import { additionalFaq, currentFaq } from './guidance.js';
 import { ChatKnowledge } from './chat-knowledge.js';
 import { preferences, continuation } from './chat-memory.js';
 import {
@@ -131,9 +130,8 @@ export class ChatbotService {
       /^tui (?=muốn|cần|thích|đang|muon|can|thich|dang)/i,
       'tôi ',
     );
-    const existing = (await this.repository.faq(signal)).map(currentFaq);
-    const tips = additionalFaq(existing);
-    const faq = [...existing, ...tips];
+    const faq = await this.repository.faq(signal);
+    const tips = faq.filter(row => row.id.startsWith('care-'));
     const gift =
       /\b(qua tang|lam qua|mua qua|tang cho|tang ban|tang me|tang bo|tang dong nghiep|tang nguoi yeu|tang sinh nhat|qua cho|qua sinh nhat)\b/.test(
         normalized(message),

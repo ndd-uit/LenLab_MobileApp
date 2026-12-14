@@ -11,6 +11,7 @@ describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
+    vi.stubEnv('JWT_SECRET', 'isolated-e2e-test-signing-key-only');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -55,27 +56,29 @@ describe('AppController (e2e)', () => {
     '/admin/erp/inventory',
     '/admin/erp/cases',
     '/admin/erp/media',
-  ])('requires authentication for %s', (path) => {
-    return request(app.getHttpServer()).get(path).expect(401);
+  ])('requires authentication for %s', async (path) => {
+    await request(app.getHttpServer()).get(path).expect(401);
   });
   it('serves the public banner feed without an admin token', async () => {
-    const banner = { id: 'banner-test', title: 'Test banner', image: 'https://example.test/banner.png' };
+    const banner = { id: 'banner-test', title: 'Test banner', image: 'https://example.test/banner.png', link: null };
     const spy = vi.spyOn(app.get(ContentService), 'banners').mockResolvedValue([banner]);
     await request(app.getHttpServer()).get('/content/banners').expect(200, [banner]);
     expect(spy).toHaveBeenCalledOnce();
   });
   it.each(['/blogs', '/library', '/returns'])(
     'keeps the excluded %s API out of the app',
-    (path) => request(app.getHttpServer()).get(path).expect(404),
+    async (path) => {
+      await request(app.getHttpServer()).get(path).expect(404);
+    },
   );
-  it('does not register a customer order cancellation endpoint', () => {
-    return request(app.getHttpServer())
-      .post('/orders/test-order/cancel')
-      .send({ reason: 'Test' })
-      .expect(404);
+  it('requires authentication to cancel an order', async () => {
+    await request(app.getHttpServer())
+      .post('/orders/00000000-0000-4000-8000-000000000001/cancel')
+      .expect(401);
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await app.close();
   });
 });

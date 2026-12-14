@@ -99,7 +99,7 @@ const topics: [string, RegExp, RegExp][] = [
 ];
 export function careIntent(
   message: string,
-  faq: { question: string; answer: string }[],
+  faq: { id?: string; question: string; answer: string }[],
 ) {
   const text = normalized(message);
   if (
@@ -117,6 +117,10 @@ export function careIntent(
   const entry = careFaq.find((x) => x.id === topic[0]);
   return (
     entry &&
-    faq.find((row) => normalized(row.question) === normalized(entry.question))
+    faq.find(
+      (row) =>
+        row.id === entry.id ||
+        normalized(row.question) === normalized(entry.question),
+    )
   );
 }

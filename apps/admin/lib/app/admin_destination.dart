@@ -5,6 +5,7 @@ enum AdminDestination {
   reviews('/reviews', 'Đánh giá'),
   orders('/orders', 'Đơn hàng'),
   conversations('/conversations', 'Hội thoại'),
+  faq('/faq', 'Câu hỏi thường gặp'),
   customers('/customers', 'Khách hàng'),
   percentageCoupon('/vouchers/percentage', 'Mã giảm giá'),
   fixedCoupon('/vouchers/fixed', 'Mã giảm giá'),

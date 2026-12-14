@@ -67,7 +67,7 @@ void main() {
         client: MockClient((request) async {
           expectSync(request.method, 'GET');
           calls.add(request.url.queryParameters);
-          if (gate != null) return gate!.future;
+          if (gate != null) return gate.future;
           if (fail) return http.Response('{"message":"offline"}', 503);
           final page = int.parse(request.url.queryParameters['page']!);
           return response(
@@ -124,7 +124,7 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(tester.widget<Checkbox>(selected).onChanged, isNotNull);
       rows = [order(100), ...rows];
-      final pending = gate!;
+      final pending = gate;
       gate = null;
       pending.complete(
         response(rows.skip(10).take(10).toList(), page: 2, total: rows.length),

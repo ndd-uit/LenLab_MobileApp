@@ -1,3 +1,4 @@
+import { prepareFaqWrite, readFaqCatalog } from '../features/faq-catalog.js';
 import {
   BadRequestException,
   ConflictException,
@@ -144,7 +145,8 @@ export const catalogResources: Record<string, Resource> = {
     },
   },
   faq: {
-    label: 'Câu hỏi cho chatbot',
+    label: 'Câu hỏi thường gặp',
+    noDelete: true,
     table: 'faq_items',
     fields: {
       question: text('Câu hỏi', true),
@@ -184,6 +186,10 @@ export class AdminCatalogService {
     const resource = this.definition(name);
     if (!Number.isInteger(page) || page < 1)
       throw new BadRequestException('Trang không hợp lệ');
+    if (name === 'faq') {
+      const { rows } = await readFaqCatalog(this.db);
+      return { data: rows.slice((page - 1) * 50, page * 50), total: rows.length, page };
+    }
     const select =
       name === 'products'
         ? '*,categories(name),product_variants(*),product_images(*)'
@@ -346,7 +352,11 @@ export class AdminCatalogService {
       expectedVersion = expected_version;
       input = fields;
     }
-    const data = this.validate(resource, input, !id);
+    let data = this.validate(resource, input, !id);
+    const faqId = name === 'faq' ? id : undefined;
+    if (name === 'faq') {
+      ({ id, data } = await prepareFaqWrite(this.db, id, data));
+    }
     if (name === 'variants' && id && data.sku === null) {
       throw new BadRequestException('Không thể để trống SKU của biến thể đã lưu.');
     }
@@ -442,7 +452,7 @@ export class AdminCatalogService {
       }
       throw new NotFoundException();
     }
-    return saved;
+    return faqId ? { ...saved, id: faqId } : saved;
   }
 
   async productVariants(productId: string) {

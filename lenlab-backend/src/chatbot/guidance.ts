@@ -430,7 +430,3 @@ export const careFaq = [
     category: 'products',
   },
 ];
-export function additionalFaq(existing: { question: string }[]) {
-  const titles = new Set(existing.map((r) => r.question.trim().toLowerCase()));
-  return careFaq.filter((r) => !titles.has(r.question.toLowerCase()));
-}

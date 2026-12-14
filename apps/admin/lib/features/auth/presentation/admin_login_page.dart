@@ -276,37 +276,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                                         ? 'Vui lòng nhập mật khẩu.'
                                         : null,
                                   ),
-                                  const SizedBox(height: 12),
-                                  Wrap(
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    spacing: 8,
-                                    children: [
-                                      TextButton(
-                                        onPressed: busy
-                                            ? null
-                                            : () => adminPendingNotice(
-                                                context,
-                                                'Quên mật khẩu?',
-                                                'Khôi phục mật khẩu admin chưa được tích hợp.',
-                                              ),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: P2.ink,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                          ),
-                                        ),
-                                        child: const Text(
-                                          'Quên mật khẩu?',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                   if (notice != null)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 12),

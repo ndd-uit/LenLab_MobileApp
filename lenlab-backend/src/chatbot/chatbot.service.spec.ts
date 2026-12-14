@@ -47,6 +47,7 @@ function setup() {
         read.filters.push([key, value]);
         return query;
       },
+      range: () => query,
       gt: () => query,
       abortSignal: () => query,
       gte: () => query,
@@ -84,7 +85,7 @@ function setup() {
       then: (resolve: any, reject: any) => {
         const data =
           table === 'faq_items'
-            ? state.faq
+            ? state.faq.map((row, index) => ({ id: String(index), is_active: true, ...row }))
             : table === 'products'
               ? state.products
               : state.history;
@@ -1020,6 +1021,18 @@ describe('grounded chatbot', () => {
     expect(t.inserts[0][0].created_at < t.inserts[0][1].created_at).toBe(true);
   });
 
+  it('does not restore a hidden care answer and uses the new content after publishing', async () => {
+    const t = setup();
+    const question = careFaq[0].question;
+    t.state.faq = [{ id: 'custom', question, is_active: false, answer: 'Nội dung chưa công bố.' }];
+    const hidden = await t.service.processMessage('a', { message: question });
+    expect(hidden.reply).not.toContain(t.state.faq[0].answer);
+    expect(hidden.reply).not.toBe(careFaq[0].answer);
+    t.state.faq = [{ id: 'custom', question, is_active: true, answer: 'Phơi ngang trong bóng râm.' }];
+    const published = await t.service.processMessage('b', { message: question });
+    expect(published).toMatchObject({ source: 'faq', reply: t.state.faq[0].answer });
+  });
+
   it('answers an approved FAQ without requiring catalog or Gemini', async () => {
     const t = setup();
     t.state.faq = [
@@ -1069,7 +1082,7 @@ describe('grounded chatbot', () => {
     ];
     const page = await t.service.getChatHistory('a');
     expect(page.messages[0].products).toHaveLength(1);
-    expect(page.messages[0].products[0].price).toBe(70000);
+    expect(page.messages[0].products?.[0]?.price).toBe(70000);
     expect(t.reads[0].filters).toContainEqual(['user_id', 'a']);
   });
 

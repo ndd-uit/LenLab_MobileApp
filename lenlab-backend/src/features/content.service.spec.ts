@@ -12,7 +12,12 @@ it('updates outdated checkout instructions without editing published data', asyn
   const query = {
     select: () => query,
     eq: () => query,
-    order: async () => ({ data: [old], error: null }),
+    order: () => query,
+    range: () => query,
+    abortSignal: async () => ({
+      data: [{ ...old, is_active: true }],
+      error: null,
+    }),
   };
   const service = new ContentService({ client: { from: () => query } } as any);
   const [row] = await service.faq('Đơn hàng của tôi');
@@ -31,7 +36,12 @@ it('preserves published answers, supports filtering and never exposes internal t
   const query = {
     select: () => query,
     eq: () => query,
-    order: async () => ({ data, error: null }),
+    order: () => query,
+    range: () => query,
+    abortSignal: async () => ({
+      data: data.map((row) => ({ ...row, is_active: true })),
+      error: null,
+    }),
   };
   const service = new ContentService({ client: { from: () => query } } as any);
   const rows = await service.faq();

@@ -23,13 +23,23 @@ export class CredentialsService {
     private readonly db: SupabaseService,
     private readonly config: ConfigService,
   ) {}
+  private mailConfig() {
+    const apiKey = this.config.get<string>('RESEND_API_KEY')?.trim();
+    const from = this.config.get<string>('EMAIL_FROM')?.trim();
+    return apiKey && from ? { apiKey, from } : null;
+  }
+
+  recoveryEnabled() {
+    return !!this.mailConfig();
+  }
+
   async forgot(email: string) {
-    const apiKey = this.config.get<string>('RESEND_API_KEY');
-    const from = this.config.get<string>('EMAIL_FROM');
-    if (!apiKey || !from)
+    const mail = this.mailConfig();
+    if (!mail)
       throw new ServiceUnavailableException(
         'Chức năng khôi phục mật khẩu cần được cấu hình dịch vụ email.',
       );
+    const { apiKey, from } = mail;
     const generic = {
       message:
         'Nếu tài khoản dùng mật khẩu tồn tại, hướng dẫn khôi phục sẽ được gửi đến email.',

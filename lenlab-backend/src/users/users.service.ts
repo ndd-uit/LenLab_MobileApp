@@ -21,7 +21,7 @@ export class UsersService {
 
     const { data: user, error } = await this.supabase.client
       .from('users')
-      .select('id, email, full_name, phone, gender, birth_date, avatar, role')
+      .select('id, email, full_name, phone, gender, birth_date, avatar, role, password')
       .eq('id', userId)
       .maybeSingle();
 
@@ -64,6 +64,7 @@ export class UsersService {
       birthday: user.birth_date || null,
       avatar: user.avatar,
       role: user.role,
+      hasPassword: Boolean(user.password),
     };
   }
 }

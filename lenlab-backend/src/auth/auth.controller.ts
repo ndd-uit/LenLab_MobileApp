@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -61,6 +62,12 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Sai tài khoản hoặc mật khẩu' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Public()
+  @Get('capabilities')
+  capabilities() {
+    return { passwordRecovery: this.credentials.recoveryEnabled() };
   }
 
   @Public()

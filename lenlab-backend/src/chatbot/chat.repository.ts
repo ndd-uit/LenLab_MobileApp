@@ -1,3 +1,4 @@
+import { readFaqCatalog } from '../features/faq-catalog.js';
 import {
   deliveredStatuses,
   salesProjection,
@@ -128,16 +129,12 @@ export class ChatRepository {
   }
 
   async faq(signal = AbortSignal.timeout(8000)) {
-    const { data, error } = await this.supabase.client
-      .from('faq_items')
-      .select('question,answer,keywords')
-      .eq('is_active', true)
-      .order('question')
-      .limit(100)
-      .abortSignal(signal);
-    if (error)
-      throw new ServiceUnavailableException('Không thể tải dữ liệu hỗ trợ');
-    return data ?? [];
+    const { rows } = await readFaqCatalog(this.supabase, signal);
+    return rows
+      .filter((row) => row.is_active)
+      .map(({ id, question, answer, keywords }) => ({
+        id, question, answer, keywords: keywords ?? [],
+      }));
   }
 
   async searchProducts(

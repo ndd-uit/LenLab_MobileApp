@@ -22,7 +22,7 @@ class AdminSidebar extends StatelessWidget {
   Widget item(
     AdminDestination destination,
     String label,
-    String asset, {
+    String? asset, {
     bool group = false,
     Widget? trailing,
   }) {
@@ -50,7 +50,18 @@ class AdminSidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
-                AdminSidebarIcon(asset, active: active),
+                if (asset == null)
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Icon(
+                      Icons.help_outline_rounded,
+                      size: 21,
+                      color: active ? sidebarActiveInk : sidebarIconInk,
+                    ),
+                  )
+                else
+                  AdminSidebarIcon(asset, active: active),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -236,6 +247,10 @@ class AdminSidebar extends StatelessWidget {
                   'Mã giảm giá',
                   'imgContainer6',
                 ),
+                if (AdminScope.of(context).api != null) ...[
+                  const SizedBox(height: 4),
+                  item(AdminDestination.faq, AdminDestination.faq.title, null),
+                ],
                 if (AdminScope.of(context).api == null) ...[
                   const Padding(
                     padding: EdgeInsets.fromLTRB(12, 24, 12, 12),
