@@ -138,7 +138,7 @@ export function preferences(history: ChatTurn[], message: string) {
     if (/\b(tang (?!len\b)|lam qua|mua qua|qua tang|qua cho)\b/.test(text))
       state.gift = true;
     const recipient = text.match(
-      /\b(?:cho|tang) (ban gai|ban trai|me|bo|chi|em|nguoi yeu|dong nghiep)\b/,
+      /\b(?:cho|tang|sinh nhat|mung tho|mung tot nghiep) (ban nam|ban nu|ban than|ban gai|ban trai|me|bo|ba|ma|chi|em|anh|nguoi yeu|dong nghiep|co giao|thay giao|ban)\b/,
     )?.[1];
     const color = text.match(
       /\b(?:mau |tong |thich )?(hong|xanh reu|xanh dam|trang|den|nau dat|do)\b/,

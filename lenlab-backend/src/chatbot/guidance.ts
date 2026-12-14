@@ -257,6 +257,14 @@ const entries = [
     reason: 'Gân to và màu xám hợp với hoodie hoặc áo khoác đi học.',
   },
 ];
+export function currentFaq<T extends { answer: string }>(row: T): T {
+  const answer = row.answer.replace(
+    /Mở chi tiết đơn và chọn Kiểm tra thanh toán\./gi,
+    'Mở Đơn hàng của tôi, chọn đơn đã chuyển khoản và xem trạng thái thanh toán trong chi tiết đơn.',
+  );
+  return answer === row.answer ? row : { ...row, answer };
+}
+
 export const guidance = new Map(
   entries.map(({ title, ...info }) => [title, info]),
 );

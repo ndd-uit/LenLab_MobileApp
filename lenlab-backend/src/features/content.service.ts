@@ -1,4 +1,4 @@
-import { additionalFaq } from '../chatbot/guidance.js';
+import { additionalFaq, currentFaq } from '../chatbot/guidance.js';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service.js';
 @Injectable()
@@ -24,7 +24,7 @@ export class ContentService {
     if (error)
       throw new ServiceUnavailableException('Không thể tải câu hỏi thường gặp');
     const rows = [
-      ...(data ?? []),
+      ...(data ?? []).map(currentFaq),
       ...additionalFaq(data ?? []).map(
         ({ id, category, question, answer }) => ({
           id,

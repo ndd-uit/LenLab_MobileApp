@@ -205,7 +205,9 @@ async function lookup(repo: ChatRepository, f: Family, signal: AbortSignal) {
   const ids = catalogContext(rows)
     .filter((p) => !f.filter || f.filter.test(normalized(p.name)))
     .map((p) => p.id);
-  const cards = await repo.cards(ids, signal);
+  return sortedOptions(await repo.cards(ids, signal));
+}
+function sortedOptions(cards: ChatProductCard[]) {
   return cards
     .flatMap((card) => card.variants.map((v: Option) => ({ card, v })))
     .sort((a, b) => a.v.price - b.v.price);
@@ -226,23 +228,61 @@ export async function catalogAdvice(
   const ctx = detailContext(history, raw);
   const t = clean(raw);
   if (
+    /\b(?:tang giam mui|tang mui|giam mui|dem hang moc)\b/.test(t) &&
+    /\b(mon|dung cu|mua|tim|san pham|goi y|dung gi)\b/.test(t) &&
+    !/\b(kim|khong lay|tru|huong dan|cach|bao nhieu|so sanh|loi hon|re hon|goi \d+|chiec)\b/.test(
+      t,
+    )
+  ) {
+    const cap = capOf(t);
+    const marker = (
+      await lookup(
+        repo,
+        { query: 'ghim', pattern: /./, filter: /\b(danh dau|ghim mui)\b/ },
+        signal,
+      )
+    ).find((c) => cap === undefined || c.v.price <= cap);
+    if (marker)
+      return response(
+        'Bạn có thể dùng ' +
+          quote(marker) +
+          '. Kẹp ghim vào đầu hàng hoặc vị trí tăng giảm để dễ nhận ra khi móc vòng tiếp theo.',
+        [marker],
+      );
+    return response(
+      'Mình chưa tìm thấy ghim đánh dấu mũi còn hàng phù hợp với yêu cầu này.',
+    );
+  }
+  if (
     /\b(tote)\b/.test(t) &&
     /deo vai/.test(t) &&
     /hoa cuc/.test(t) &&
-    /cung (mot )?mau|khac nhau/.test(t)
+    /cung (mot )?mau|khac nhau|phan biet|khac gi|giong nhau/.test(t)
   ) {
-    const bags = await lookup(repo, { query: 'hoa cúc', pattern: /./ }, signal);
+    const rows = catalogContext(
+      await repo.searchProducts('hoa cúc', 0, undefined, signal),
+    );
+    const bags = sortedOptions(
+      await repo.cards(
+        rows.map((p) => p.id),
+        signal,
+      ),
+    );
+    const describe = (c: Choice) => {
+      const description = rows
+        .find((p) => p.id === c.card.id)
+        ?.description.trim();
+      return quote(c) + (description ? ' — ' + description : '');
+    };
     const tote = bags.find((c) => normalized(c.card.name).includes('tote'));
     const shoulder = bags.find((c) =>
       normalized(c.card.name).includes('deo vai'),
     );
     if (tote && shoulder && tote.card.id !== shoulder.card.id)
       return response(
-        'Đây là hai mẫu khác nhau. ' +
-          quote(shoulder) +
-          ' là dòng đeo vai, còn ' +
-          quote(tote) +
-          ' là dáng tote.',
+        ['Đây là hai mẫu khác nhau.', describe(shoulder), describe(tote)].join(
+          '\n\n',
+        ),
         [shoulder, tote],
       );
   }

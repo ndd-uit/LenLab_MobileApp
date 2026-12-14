@@ -2,7 +2,7 @@ import { supportIntent } from './support-intent.js';
 import { catalogAdvice } from './catalog-advisor.js';
 import { careIntent } from './care-intent.js';
 import { relevantIds } from './relevance.js';
-import { additionalFaq } from './guidance.js';
+import { additionalFaq, currentFaq } from './guidance.js';
 import { ChatKnowledge } from './chat-knowledge.js';
 import { preferences, continuation } from './chat-memory.js';
 import {
@@ -131,7 +131,7 @@ export class ChatbotService {
       /^tui (?=muốn|cần|thích|đang|muon|can|thich|dang)/i,
       'tôi ',
     );
-    const existing = await this.repository.faq(signal);
+    const existing = (await this.repository.faq(signal)).map(currentFaq);
     const tips = additionalFaq(existing);
     const faq = [...existing, ...tips];
     const gift =
@@ -252,22 +252,40 @@ export class ChatbotService {
           productIds: [],
         };
       };
-      const calls = query
-        ? [
-            {
-              name: 'searchProducts',
-              args: { query, ...(priced ? { maxPrice: priced.maxPrice } : {}) },
-            },
-          ]
-        : await this.gemini
-            .plan(message, history, deadline - 6500, turn)
-            .catch((error) => {
-              if (!(error instanceof ServiceUnavailableException)) throw error;
-              local = true;
-              resolution = 'fallback';
-              if (!fallback && !recoverLookup) return [];
-              return [{ name: 'searchProducts', args: { query: '' } }];
-            });
+      // A standalone catalog discovery request already determines the tool.
+      // Keep planning for follow-ups, mixed intents and ambiguous questions.
+      const discovery =
+        recoverLookup &&
+        !history.length &&
+        !gift &&
+        !changing &&
+        /^(?:co mon nao lien quan|(?:minh |toi |em )?(?:dang )?(?:tim|muon tim|can tim|cho xem|muon xem) (?:mau|mon|san pham))\b/.test(
+          need,
+        ) &&
+        !/\b(so sanh|doi|lich su|chinh sach|phi ship|voucher|va ca)\b/.test(
+          need,
+        );
+      const calls =
+        query || discovery
+          ? [
+              {
+                name: 'searchProducts',
+                args: {
+                  query: query ?? '',
+                  ...(priced ? { maxPrice: priced.maxPrice } : {}),
+                },
+              },
+            ]
+          : await this.gemini
+              .plan(message, history, deadline - 6500, turn)
+              .catch((error) => {
+                if (!(error instanceof ServiceUnavailableException))
+                  throw error;
+                local = true;
+                resolution = 'fallback';
+                if (!fallback && !recoverLookup) return [];
+                return [{ name: 'searchProducts', args: { query: '' } }];
+              });
       const lastIds = alternative
         ? [...alternative.seen]
         : changing
@@ -383,32 +401,43 @@ export class ChatbotService {
               ask: 'none',
             };
         }
-        if (fallback) return fallback(fresh.length ? fresh : candidates);
+        if (fallback) {
+          const recovered = fallback(fresh.length ? fresh : candidates);
+          if (
+            !recovered.productIds.length &&
+            !calls.some(
+              (c) =>
+                c.name === 'searchProducts' || c.name === 'getProductOptions',
+            )
+          )
+            return unavailable();
+          return recovered;
+        }
         return unavailable();
       };
-      const generated =
-        local && (!query || fallback || recoverLookup)
-          ? recover()
-          : await this.gemini
-              .generateAnswer(
-                message,
-                JSON.stringify({
-                  preferences: memory,
-                  currency: 'VND',
-                  toolResults: results,
-                }),
-                history,
-                ids,
-                deadline - 2200,
-                turn,
-              )
-              .catch((error) => {
-                if (!(error instanceof ServiceUnavailableException))
-                  throw error;
-                local = true;
-                resolution = 'fallback';
-                return recover();
-              });
+      const useLocal = local && (!query || fallback || recoverLookup);
+      if (!useLocal) resolution = 'gemini';
+      const generated = useLocal
+        ? recover()
+        : await this.gemini
+            .generateAnswer(
+              message,
+              JSON.stringify({
+                preferences: memory,
+                currency: 'VND',
+                toolResults: results,
+              }),
+              history,
+              ids,
+              deadline - 2200,
+              turn,
+            )
+            .catch((error) => {
+              if (!(error instanceof ServiceUnavailableException)) throw error;
+              local = true;
+              resolution = 'fallback';
+              return recover();
+            });
       answer = parseAnswer(JSON.stringify(generated), ids);
       if (
         gift &&
@@ -432,7 +461,8 @@ export class ChatbotService {
       if (direct && !answer.productIds.length) answer.ask = 'none';
       if (gift && !memory.recipient && answer.productIds.length && !answer.ask)
         answer.ask = 'recipient';
-      if (gift && memory.recipient && !answer.ask) answer.ask = 'none';
+      if (memory.recipient && !answer.ask && (gift || answer.mode === 'gift'))
+        answer.ask = 'none';
       if (gift && (!answer.mode || answer.mode === 'clarify'))
         answer.mode = 'gift';
       if (follow?.purpose && memory.gift && answer.productIds.length)

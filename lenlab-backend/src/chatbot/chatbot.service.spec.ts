@@ -126,6 +126,95 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('finds stitch markers by purpose and checks stock', async () => {
+    const t = setup();
+    t.state.products = [{ ...hat, name: 'Ghim đánh dấu mũi nhiều màu' }];
+    const message = 'Có món nào liên quan đến tăng giảm mũi không?';
+    const result = await t.service.processMessage(null, { message });
+    expect(result.reply).toContain('Kẹp ghim');
+    expect(result.products[0]?.name).toContain('Ghim');
+    t.state.products = [];
+    expect(
+      (await t.service.processMessage(null, { message })).products,
+    ).toHaveLength(0);
+  });
+  it('keeps price comparison for different stitch marker packs', async () => {
+    const t = setup();
+    t.state.products = [
+      {
+        ...hat,
+        name: 'Ghim đánh dấu mũi',
+        product_variants: [
+          { name: 'A', size: '10 chiếc', stock: 5, price: 10000 },
+          { name: 'B', size: '20 chiếc', stock: 5, price: 18000 },
+        ],
+      },
+    ];
+    const result = await t.service.processMessage(null, {
+      message: 'Ghim đánh dấu mũi mua 2 gói 10 cái hay 1 gói 20 cái lợi hơn?',
+    });
+    expect(result.reply).toContain('tiết kiệm 2.000đ');
+  });
+  it('keeps a birthday recipient during provider failures', async () => {
+    const t = setup();
+    t.state.products = [{ ...hat, name: 'Găng tay len xám đậm' }];
+    t.plan.mockRejectedValue(new ServiceUnavailableException());
+    const result = await t.service.processMessage(null, {
+      message:
+        'Sinh nhật bạn nam 20t, hay chạy xe đi học sáng sớm lạnh tay. Em còn có 95k thôi',
+    });
+    expect(result.reply).toContain('Găng tay');
+    expect(result.reply).not.toContain('tặng ai');
+  });
+  it('compares the current bag details and prices', async () => {
+    const t = setup();
+    t.state.products = [
+      {
+        ...hat,
+        name: 'Túi đeo vai hoa cúc',
+        description: 'Quai ngắn, hoa trắng.',
+      },
+      {
+        ...hat,
+        id: 'tote',
+        name: 'Túi tote len hoa cúc',
+        description: 'Hai quai dài, hoa nhiều màu.',
+      },
+    ];
+    const result = await t.service.processMessage(null, {
+      message: 'Túi đeo vai hoa cúc với túi tote hoa cúc có cùng một mẫu ko?',
+    });
+    expect(result.reply).toContain('Quai ngắn, hoa trắng');
+    expect(result.reply).toContain('Hai quai dài, hoa nhiều màu');
+    expect(result.products).toHaveLength(2);
+  });
+  it('avoids obsolete payment controls even for an exact FAQ match', async () => {
+    const t = setup();
+    const message = 'Tôi đã chuyển khoản nhưng đơn vẫn chờ xác nhận thì sao?';
+    t.state.faq = [
+      {
+        question: message,
+        answer: 'Mở chi tiết đơn và chọn Kiểm tra thanh toán.',
+      },
+    ];
+    const result = await t.service.processMessage(null, { message });
+    expect(result.reply).toContain('Đơn hàng của tôi');
+    expect(result.reply).not.toContain('Kiểm tra thanh toán');
+  });
+  it('uses one generation for simple discovery with retrieval', async () => {
+    const t = setup();
+    const search = vi
+      .fn()
+      .mockResolvedValue([{ kind: 'product', source_id: 'hat' }]);
+    Object.assign(t.service, { knowledge: { search } });
+    const result = await t.service.processMessage(null, {
+      message: 'Mình đang tìm mẫu mũ xanh để đi chơi',
+    });
+    expect(t.plan).not.toHaveBeenCalled();
+    expect(search).toHaveBeenCalledOnce();
+    expect(t.generateAnswer).toHaveBeenCalledOnce();
+    expect(result.resolution).toBe('gemini');
+  });
   it('distinguishes an unavailable provider from a verified no-match', async () => {
     const t = setup();
     t.plan.mockRejectedValue(new ServiceUnavailableException());
@@ -199,8 +288,10 @@ describe('grounded chatbot', () => {
         );
       }
       const result = await t.service.processMessage(null, {
-        message: 'Mình tìm món có quai thêu nổi',
+        message: 'Bạn tư vấn giúp mình một món có quai thêu nổi',
       });
+      expect(t.plan).toHaveBeenCalledOnce();
+      expect(result.resolution).toBe('fallback');
       expect(result.products.map((p) => p.id)).toEqual(['hat']);
       expect(result.reply).toContain('66.000đ');
     },

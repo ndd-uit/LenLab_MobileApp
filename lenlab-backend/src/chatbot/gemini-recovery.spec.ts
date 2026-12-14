@@ -144,6 +144,31 @@ describe('Gemini recovery and project call budgets', () => {
     await recovery().run('plan', newGeminiTurn(), Date.now() + 22000, call);
     expect(call.mock.calls.map((c) => c[0])).toEqual([primary, lite]);
   });
+  it('does not spend calls on four exhausted models until the next quota day', async () => {
+    let now = Date.parse('2026-12-14T02:20:13Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const r = recovery(),
+      call = vi
+        .fn()
+        .mockRejectedValue(
+          error(429, 'GenerateRequestsPerDayPerProjectPerModel'),
+        );
+    await expect(
+      r.run('plan', newGeminiTurn(), now + 22000, call),
+    ).rejects.toThrow();
+    expect(call).toHaveBeenCalledTimes(4);
+    now += 3600000;
+    await expect(
+      r.run('plan', newGeminiTurn(), now + 22000, call),
+    ).rejects.toThrow();
+    expect(call).toHaveBeenCalledTimes(4);
+    now = Date.parse('2026-12-14T08:00:03Z');
+    call.mockResolvedValue('ok');
+    await expect(
+      r.run('plan', newGeminiTurn(), now + 22000, call),
+    ).resolves.toBe('ok');
+    expect(call).toHaveBeenCalledTimes(5);
+  });
   it('expired deadline makes no provider call', async () => {
     const call = vi.fn();
     await expect(
