@@ -8,6 +8,59 @@ export function supportIntent(
   const s = normalized(message);
   const find = (phrase: string) =>
     faq.find((q) => normalized(q.question).includes(phrase));
+  if (/\b(freeship|mien phi van chuyen|ma ship|ma van chuyen)\b/.test(s))
+    return {
+      answer:
+        'Mình chưa xác minh được mã miễn phí vận chuyển cho đơn này. Bạn mở Ví voucher và xem điều kiện áp dụng ở bước thanh toán trước khi đặt nhé.',
+    };
+  if (
+    /\b(nick khac|tai khoan khac|khong thay don|ko thay don|mat don)\b/.test(s)
+  )
+    return (
+      find('xem trang thai don hang') ?? {
+        answer:
+          'Đăng nhập đúng tài khoản dùng để đặt hàng rồi mở Đơn hàng của tôi. Nếu vẫn chưa thấy đơn, hãy liên hệ Trung tâm hỗ trợ.',
+      }
+    );
+  if (
+    /\b(dat nham|doi mau|doi size|doi dia chi|sua don)\b/.test(s) &&
+    /\b(thanh toan roi|da thanh toan|don hang|dat roi|trong chat)\b/.test(s)
+  )
+    return {
+      answer:
+        'Mình chưa thể sửa đơn qua cuộc trò chuyện này. Bạn mở chi tiết đơn, chọn Hỗ trợ và gửi mã đơn cùng nội dung cần đổi để shop kiểm tra trước khi giao nhé.',
+    };
+  if (
+    /\b(dam bao|kip|chac chan|muon nhat)\b/.test(s) &&
+    /\b(dat|gui|nhan hang|giao)\b/.test(s) &&
+    /\b(thu |cuoi tuan|hom nay|ngay mai|truoc ngay)/.test(s)
+  )
+    return (
+      find('thoi gian giao hang') ?? {
+        answer:
+          'Mình chưa thể đảm bảo ngày giao. Bạn gửi khu vực nhận hàng và ngày cần nhận qua Trung tâm hỗ trợ để shop kiểm tra nhé.',
+      }
+    );
+  if (
+    /\b(ao|khan|do len)\b/.test(s) &&
+    /\b(bi co|co rut|teo lai|co lai)\b/.test(s) &&
+    /\b(giat|nong|keo|say)\b/.test(s)
+  )
+    return {
+      answer:
+        'Bạn đừng kéo mạnh khi đồ còn ướt vì dễ làm biến dạng sợi. Hãy xem nhãn chăm sóc, thấm nhẹ nước và trải phẳng, chỉnh dáng nhẹ nhàng. Mình không thể đảm bảo sản phẩm sẽ trở lại kích thước ban đầu.',
+    };
+  if (
+    /\b(xu|noi long|noi soi)\b/.test(s) &&
+    /\b(co xat|co vao|quai|deo|ma sat)\b/.test(s)
+  )
+    return find('xu long khong');
+  if (
+    /\b(len|soi|cuon)\b/.test(s) &&
+    /\b(cung ten mau|cung ma|khac lo|dot sau)\b/.test(s) &&
+    /\b(lech|mua them|dat them|mau sac)\b/.test(s)
+  )
+    return find('cung ma mau soi');
   if (
     /\b(moi tap|moi hoc)\b/.test(s) &&
     /\b(khan dai|mon ngan|lam gi truoc)\b/.test(s)

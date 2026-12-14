@@ -161,6 +161,7 @@ export class ChatbotService {
           ? faqMatch(message, tips)
           : undefined));
     let answer: ChatAnswer;
+    let resolution: ChatResponse['resolution'] = match ? 'faq' : 'catalog';
     let products: Awaited<ReturnType<ChatRepository['cards']>> = [];
     const reset =
       /\b(bat dau lai|bo qua yeu cau|thoi gio|doi sang|chuyen sang)\b/;
@@ -240,6 +241,17 @@ export class ChatbotService {
           need,
         );
       let local = !!query;
+      resolution = query ? 'catalog' : 'gemini';
+      const unavailable = (): ChatAnswer => {
+        resolution = 'unavailable';
+        return {
+          reply:
+            buying || gift
+              ? 'Mình chưa đối chiếu được mẫu phù hợp lúc này. Bạn cho mình biết loại sản phẩm và khoảng giá muốn tìm, hoặc nhắn Trung tâm hỗ trợ nhé.'
+              : 'Mình chưa tra được thông tin này. Bạn có thể thử lại sau hoặc nhắn Trung tâm hỗ trợ để được kiểm tra nhé.',
+          productIds: [],
+        };
+      };
       const calls = query
         ? [
             {
@@ -248,19 +260,12 @@ export class ChatbotService {
             },
           ]
         : await this.gemini
-            .plan(
-              message,
-              history,
-              recoverLookup ? deadline - 6500 : deadline,
-              turn,
-            )
+            .plan(message, history, deadline - 6500, turn)
             .catch((error) => {
-              if (
-                (!fallback && !recoverLookup) ||
-                !(error instanceof ServiceUnavailableException)
-              )
-                throw error;
+              if (!(error instanceof ServiceUnavailableException)) throw error;
               local = true;
+              resolution = 'fallback';
+              if (!fallback && !recoverLookup) return [];
               return [{ name: 'searchProducts', args: { query: '' } }];
             });
       const lastIds = alternative
@@ -367,7 +372,7 @@ export class ChatbotService {
       const fresh = follow?.priceOnly
         ? candidates.filter((p) => !follow.seen.has(p.id))
         : [];
-      const recover = (error?: unknown): ChatAnswer => {
+      const recover = (): ChatAnswer => {
         if (recoverLookup && !changing && !query) {
           const hits = relevantIds(message, candidates, [], true);
           if (hits.length)
@@ -379,15 +384,10 @@ export class ChatbotService {
             };
         }
         if (fallback) return fallback(fresh.length ? fresh : candidates);
-        throw (
-          error ??
-          new ServiceUnavailableException(
-            'Trợ lý đang bận. Bạn thử lại sau nhé.',
-          )
-        );
+        return unavailable();
       };
       const generated =
-        local && (fallback || recoverLookup)
+        local && (!query || fallback || recoverLookup)
           ? recover()
           : await this.gemini
               .generateAnswer(
@@ -399,14 +399,15 @@ export class ChatbotService {
                 }),
                 history,
                 ids,
-                recoverLookup ? deadline - 2200 : deadline,
+                deadline - 2200,
                 turn,
               )
               .catch((error) => {
                 if (!(error instanceof ServiceUnavailableException))
                   throw error;
                 local = true;
-                return recover(error);
+                resolution = 'fallback';
+                return recover();
               });
       answer = parseAnswer(JSON.stringify(generated), ids);
       if (
@@ -524,7 +525,7 @@ export class ChatbotService {
             .map((p) => p.minPriceVnd),
           Boolean(alternative || lastIds.length),
         );
-      } else
+      } else if ((resolution as ChatResponse['resolution']) !== 'unavailable')
         answer = presentProductAnswer(
           answer,
           products,
@@ -541,16 +542,19 @@ export class ChatbotService {
     }
     const source = match ? 'faq' : 'gemini';
     if (userId && receipt)
-      return this.repository.completeRequest(
-        userId,
-        receipt.requestId,
-        receipt.ownerId,
-        answer.reply,
-        answer.productIds,
-        products,
-        source,
-        signal,
-      );
+      return {
+        ...(await this.repository.completeRequest(
+          userId,
+          receipt.requestId,
+          receipt.ownerId,
+          answer.reply,
+          answer.productIds,
+          products,
+          source,
+          signal,
+        )),
+        resolution,
+      };
     const messages = userId
       ? await this.repository.savePair(
           userId,
@@ -565,6 +569,7 @@ export class ChatbotService {
       products,
       sender: 'bot',
       source,
+      resolution,
       timestamp: new Date().toISOString(),
       messages: messages.map((row) => ({
         ...row,

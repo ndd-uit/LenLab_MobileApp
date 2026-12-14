@@ -33,6 +33,7 @@ export interface ChatAnswer {
 
 export type ChatProductCard = ReturnType<typeof productCard>;
 export interface ChatResponse {
+  resolution?: 'faq' | 'catalog' | 'gemini' | 'fallback' | 'unavailable';
   reply: string;
   products: ChatProductCard[];
   sender: 'bot';

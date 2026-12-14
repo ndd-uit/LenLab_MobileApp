@@ -86,10 +86,41 @@ export function mentionedKind(text: string) {
 }
 
 export function shoppingText(message: string) {
-  return normalized(message.replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1')).replace(
-    /\b(\d+)\s*chuc(?:\s+(?:ngan|nghin|k))?\b/g,
-    (_, n) => String(Number(n) * 10) + 'k',
-  );
+  return normalized(message.replace(/(\d)[.,](?=\d{3}(?!\d))/g, '$1'))
+    .replace(
+      /\b(?:(mot|hai|ba|bon|nam|\d+) )?tram ruoi\b/g,
+      (_, n) =>
+        String(
+          (Number(n) ||
+            (
+              { mot: 1, hai: 2, ba: 3, bon: 4, nam: 5 } as Record<
+                string,
+                number
+              >
+            )[n] ||
+            1) *
+            100 +
+            50,
+        ) + 'k',
+    )
+    .replace(
+      /\b(\d+|mot|hai|ba) (xi|lit)(?: (ruoi))?\b/g,
+      (_, n, _unit, half) =>
+        String(
+          (Number(n) ||
+            ({ mot: 1, hai: 2, ba: 3 } as Record<string, number>)[n]) *
+            100 +
+            (half ? 50 : 0),
+        ) + 'k',
+    )
+    .replace(
+      /\b(tam|khoang|duoi|toi da) (\d{2,3})(?= (?:do lai|thoi|la cung)\b)/g,
+      '$1 $2k',
+    )
+    .replace(
+      /\b(\d+)\s*chuc(?:\s+(?:ngan|nghin|k))?\b/g,
+      (_, n) => String(Number(n) * 10) + 'k',
+    );
 }
 
 export function budgetRequest(

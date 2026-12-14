@@ -31,7 +31,7 @@ export class ChatbotController {
   @UseGuards(ThrottlerGuard)
   @ApiOperation({
     summary:
-      'Tư vấn LENLAB với Gemini, RAG, tìm kiếm dự phòng và tư vấn theo phân loại',
+      'Tư vấn LENLAB với Gemini, RAG và gợi ý theo nhu cầu, ngân sách, sở thích',
   })
   @ApiResponse({ status: 200, description: 'Phản hồi từ AI' })
   sendMessage(@Body() dto: ChatMessageDto, @Req() request: Request) {

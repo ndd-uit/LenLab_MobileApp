@@ -126,6 +126,58 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it('distinguishes an unavailable provider from a verified no-match', async () => {
+    const t = setup();
+    t.plan.mockRejectedValue(new ServiceUnavailableException());
+    expect(
+      await t.service.processMessage(null, {
+        message: 'Khi nào bên bạn nghỉ Tết?',
+      }),
+    ).toMatchObject({ resolution: 'unavailable', products: [] });
+  });
+  it('keeps the requested shade, stock and colloquial budget on one option', async () => {
+    const t = setup();
+    t.state.products = [
+      {
+        ...hat,
+        name: 'Túi rút',
+        product_variants: [
+          { name: 'Hồng', color: 'Hồng', price: 89000, stock: 4 },
+          { name: 'Tím', color: 'Tím', price: 99000, stock: 1 },
+        ],
+      },
+    ];
+    const message = 'Tặng bạn mê màu tím tầm 1 xị';
+    expect(
+      (await t.service.processMessage(null, { message })).products[0]?.price,
+    ).toBe(99000);
+    t.state.products[0].product_variants[1].stock = 0;
+    expect(
+      (await t.service.processMessage(null, { message })).products,
+    ).toEqual([]);
+    t.state.catalogError = true;
+    await expect(t.service.processMessage(null, { message })).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+  });
+  it('respects shade exclusions and strict caps', async () => {
+    const t = setup();
+    t.state.products = ['đậm', 'nhạt'].map((shade, i) => ({
+      ...hat,
+      id: String(i),
+      name: 'Găng tay xám ' + shade,
+      product_variants: [{ name: 'M', price: 89000 + i * 10000, stock: 2 }],
+    }));
+    const message = 'Bao tay xám, đừng lấy màu đậm';
+    expect(
+      (await t.service.processMessage(null, { message })).products[0]?.id,
+    ).toBe('1');
+    expect(
+      (await t.service.processMessage(null, { message: message + ' dưới 99k' }))
+        .products,
+    ).toEqual([]);
+  });
+
   it.each(['plan', 'answer'])(
     'recovers a grounded search after %s fails',
     async (stage) => {

@@ -6,6 +6,7 @@ import {
 } from './chatbot-context.js';
 import { money, variantLabel } from './chat.presenter.js';
 import type { ChatRepository } from './chat.repository.js';
+import { shoppingNeed } from './shopping-needs.js';
 import { shoppingText } from './shopping-fallback.js';
 
 type Option = ChatProductCard['variants'][number];
@@ -224,6 +225,127 @@ export async function catalogAdvice(
 ) {
   const ctx = detailContext(history, raw);
   const t = clean(raw);
+  if (
+    /\b(tote)\b/.test(t) &&
+    /deo vai/.test(t) &&
+    /hoa cuc/.test(t) &&
+    /cung (mot )?mau|khac nhau/.test(t)
+  ) {
+    const bags = await lookup(repo, { query: 'hoa cúc', pattern: /./ }, signal);
+    const tote = bags.find((c) => normalized(c.card.name).includes('tote'));
+    const shoulder = bags.find((c) =>
+      normalized(c.card.name).includes('deo vai'),
+    );
+    if (tote && shoulder && tote.card.id !== shoulder.card.id)
+      return response(
+        'Đây là hai mẫu khác nhau. ' +
+          quote(shoulder) +
+          ' là dòng đeo vai, còn ' +
+          quote(tote) +
+          ' là dáng tote.',
+        [shoulder, tote],
+      );
+  }
+  if (
+    /danh dau/.test(t) &&
+    /\bkim\b/.test(t) &&
+    /co san len|du len|khong can len/.test(t)
+  ) {
+    const pair = await Promise.all(
+      ['ghim', 'kim móc'].map(
+        async (query) =>
+          (await lookup(repo, { query, pattern: /./ }, signal))[0],
+      ),
+    );
+    if (pair.every(Boolean))
+      return response(
+        'Bạn đã có len nên mình chỉ gợi ý hai dụng cụ. ' +
+          pair.map(quote).join(' và ') +
+          '. Nhớ chọn cỡ kim theo nhãn sợi nhé.',
+        pair,
+      );
+  }
+  // Accessory descriptions can describe a toy, not a separate garment.
+  const detail = t.match(
+    /\b(quai (?:ngan|dai)|khan (?:xanh duong|xanh la|hong|do|tim|vang|trang))\b/,
+  )?.[1];
+  if (
+    detail &&
+    /\b(lien quan|dang mau|mau tui|mau thu bong)\b/.test(t) &&
+    !/\b(khong lay|tru|khong thich|ngoai|duoi|tren|size)\b/.test(t) &&
+    capOf(t) === undefined
+  ) {
+    const query = detail.startsWith('quai') ? 'túi' : 'thú bông';
+    const rows = catalogContext(
+      await repo.searchProducts(query, 0, undefined, signal),
+    );
+    const matches = rows.filter((p) =>
+      normalized(p.description).includes(detail),
+    );
+    if (matches.length) {
+      const cards = await repo.cards(
+        matches.map((p) => p.id).slice(0, 3),
+        signal,
+      );
+      const options = cards
+        .map((card) => ({ card, v: card.variants[0] }))
+        .filter((x) => x.v);
+      if (options.length)
+        return response(
+          (query === 'túi'
+            ? 'Mình tìm thấy mẫu có kiểu quai bạn hỏi. '
+            : 'Khăn là phụ kiện của thú bông, không bán riêng trong mẫu này. ') +
+            options.map(quote).join(', '),
+          options,
+        );
+    }
+  }
+  const need = shoppingNeed(t);
+  if (need) {
+    const limit = capOf(t) ?? ctx?.cap;
+    const kind = need.query === 'thú bông' ? 'bong' : normalized(need.query);
+    const choices = (
+      await lookup(
+        repo,
+        { query: need.query, pattern: /./, filter: need.filter },
+        signal,
+      )
+    ).filter(({ card, v }) => {
+      const shade = normalized(v.color || card.name + ' ' + v.name);
+      return (
+        (' ' + normalized(card.name) + ' ').includes(' ' + kind + ' ') &&
+        (!need.color || need.color.test(shade)) &&
+        (!need.avoid ||
+          !need.avoid.test(normalized(card.name + ' ' + shade))) &&
+        (limit === undefined || v.price <= limit)
+      );
+    });
+    if (need.largest)
+      choices.sort(
+        (a, b) => parseFloat(b.v.size || '0') - parseFloat(a.v.size || '0'),
+      );
+    const pick = choices[0];
+    if (pick)
+      return response('Mình gợi ý ' + quote(pick) + '. ' + need.reason, [pick]);
+    return response(
+      'Mình chưa tìm thấy mẫu ' +
+        need.query +
+        ' còn hàng đáp ứng đủ yêu cầu. Bạn muốn xem loại khác hay đổi tiêu chí nào không?',
+    );
+  }
+  if (
+    /them cho tron don|mua kem|mua them cho du/.test(t) &&
+    capOf(t) !== undefined
+  ) {
+    const limit = capOf(t)!;
+    const rows = catalogContext(
+      await repo.searchProducts('', 0, limit, signal),
+    );
+    if (!rows.some((p) => p.minPriceVnd <= limit))
+      return response(
+        'Mình chưa thấy món nào còn hàng trong mức giá này để thêm vào đơn.',
+      );
+  }
   if (
     /\b(doi tra|khong lay|khong muon|tru|ngoai|mau khac|cai khac|loai khac|huong dan|giat|lam sach|bo qua mau|phi ship|giao hang)\b/.test(
       t,
