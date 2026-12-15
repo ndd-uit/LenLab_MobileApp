@@ -1,4 +1,4 @@
-import { supportIntent } from './support-intent.js';
+import { checkoutMethods, supportIntent } from './support-intent.js';
 import { catalogAdvice } from './catalog-advisor.js';
 import { careIntent } from './care-intent.js';
 import { contactStaff } from './chat-messages.js';
@@ -131,7 +131,8 @@ export class ChatbotService {
       /^tui (?=muốn|cần|thích|đang|muon|can|thich|dang)/i,
       'tôi ',
     );
-    const faq = await this.repository.faq(signal);
+    const methods = checkoutMethods(message);
+    const faq = methods ? [] : await this.repository.faq(signal);
     const tips = faq.filter(row => row.id.startsWith('care-'));
     const gift =
       /\b(qua tang|lam qua|mua qua|tang cho|tang ban|tang me|tang bo|tang dong nghiep|tang nguoi yeu|tang sinh nhat|qua cho|qua sinh nhat)\b/.test(
@@ -151,7 +152,8 @@ export class ChatbotService {
       );
     const match = greeting
       ? { answer: 'Chào bạn! Bạn muốn tìm món gì ở LENLAB hôm nay?' }
-      : (faq.find((row) => normalized(row.question) === normalized(message)) ??
+      : (methods ??
+        faq.find((row) => normalized(row.question) === normalized(message)) ??
         supportIntent(message, faq) ??
         careIntent(message, faq) ??
         (buying || direct ? undefined : faqMatch(message, faq)) ??

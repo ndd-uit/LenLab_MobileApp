@@ -1,5 +1,31 @@
 import { normalized } from './chatbot-context.js';
 
+// The customer checkout determines the available methods, not a retrieved QR article.
+export function checkoutMethods(message: string) {
+  const s = normalized(message);
+  // Leave issues with existing orders and transfers to the specific support flows.
+  if (
+    /\b(da dat|dat roi|da chuyen|da thanh toan|tru tien|chuyen roi|ck xong|chuyen khoan roi|cho xac nhan|het han|het gio|qua han|loi|nham|hoan tien|huy|doi sang|doi phuong thuc|phi cod|phi ship|ma don|don cod|kiem hang|dong kiem|voucher|ma giam gia)\b/.test(s)
+  ) return;
+
+  const cash =
+    /\b(cod|tien mat|thu ho|cash on delivery|tra sau|tra tien sau)\b/.test(s) ||
+    /\b(thanh toan|tra tien|tra) (luc |khi |sau khi |khi duoc )?(nhan|giao) hang\b/.test(s) ||
+    /\b(nhan hang|nhan duoc hang|giao hang) (xong |roi |moi |thi |truoc |sau do )*(tra tien|thanh toan|tra sau)\b/.test(s);
+  const options =
+    /\b(phuong thuc|hinh thuc|cach|lua chon) (thanh toan|tra tien)\b/.test(s) ||
+    /\b(thanh toan|tra tien) (nhu the nao|the nao|sao|kieu gi|bang gi|ra sao|kieu nao|qua dau)\b/.test(s) ||
+    /\b(bat buoc( phai)?|phai|chi( nhan| cho)?) (chuyen khoan|thanh toan truoc|tra truoc|ck)\b/.test(s) ||
+    /\b(co can|can) (thanh toan|tra tien|chuyen khoan|ck) truoc\b/.test(s) ||
+    /^(thanh toan|tra tien|pttt)$/.test(s);
+  if (!cash && !options) return;
+  return {
+    answer:
+      'LENLAB hỗ trợ thanh toán khi nhận hàng (COD) và chuyển khoản ngân hàng bằng mã QR. ' +
+      'Nếu muốn trả tiền mặt cho người giao hàng, bạn chọn “Thanh toán khi nhận hàng” ở màn Tổng quan đơn hàng trước khi đặt nhé.',
+  };
+}
+
 // Service and safety questions take precedence over a product noun in the request.
 export function supportIntent(
   message: string,

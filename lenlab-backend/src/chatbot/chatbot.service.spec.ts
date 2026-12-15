@@ -1,4 +1,5 @@
 import { careFaq } from './guidance.js';
+import { checkoutMethods } from './support-intent.js';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ChatbotService } from './chatbot.service.js';
@@ -127,6 +128,38 @@ function setup() {
 }
 
 describe('grounded chatbot', () => {
+  it.each([
+    'Shop có hỗ trợ thanh toán khi nhận hàng không?',
+    'Mình có thể trả tiền mặt khi nhận hàng không?',
+    'Shop có những phương thức thanh toán nào?',
+    'Shop co ship COD k?',
+    'Nhận hàng rồi mới trả tiền được ko?',
+    'Mua thỏ bông trả tiền khi nhận hàng được không?',
+    'Bắt buộc phải chuyển khoản à?',
+    'Có cần thanh toán trước không?',
+    'thanh toan bang gi',
+    'Thu hộ được không?',
+  ])('answers checkout methods without Gemini or a conflicting FAQ: %s', async (message) => {
+    const t = setup();
+    t.state.faq = [{ question: message, answer: 'Chỉ chuyển khoản' }];
+    const result = await t.service.processMessage(null, { message });
+    expect(result).toMatchObject({ source: 'faq', resolution: 'faq', products: [] });
+    expect(result.reply).toContain('thanh toán khi nhận hàng (COD)');
+    expect(result.reply).toContain('chuyển khoản ngân hàng bằng mã QR');
+    expect(t.plan).not.toHaveBeenCalled();
+    expect(t.generateAnswer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'Tôi thanh toán bằng mã QR như thế nào?',
+    'Đã chuyển khoản rồi mà vẫn chờ xác nhận, có phải chuyển khoản lại?',
+    'Hủy đơn COD như thế nào?',
+    'Đổi phương thức thanh toán sau khi đặt rồi?',
+    'Được kiểm hàng trước khi trả tiền mặt không?',
+    'Mình muốn mua thú bông len tặng bạn gái dưới 200k, có mẫu thỏ nào không?',
+  ])('does not override other intents: %s', (message) => {
+    expect(checkoutMethods(message)).toBeUndefined();
+  });
   it('finds stitch markers by purpose and checks stock', async () => {
     const t = setup();
     t.state.products = [{ ...hat, name: 'Ghim đánh dấu mũi nhiều màu' }];
