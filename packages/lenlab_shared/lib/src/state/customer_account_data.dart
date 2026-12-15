@@ -23,6 +23,5 @@ class CustomerAccountData {
   List<Address> addresses = [];
   final orders = <Order>[];
   final favorites = <String>{};
-  final customs = <CustomRequest>[];
   final cart = CustomerCartData();
 }

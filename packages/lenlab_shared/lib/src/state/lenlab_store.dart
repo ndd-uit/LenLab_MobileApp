@@ -90,37 +90,6 @@ class LenlabStore extends ChangeNotifier {
         state: OrderState.cancelled,
       ),
     ]);
-    _accounts[fixtureOwnerId]!.customs.addAll([
-      CustomRequest(
-        'CUS-202510',
-        'Áo cardigan theo mẫu riêng',
-        '0824e.png',
-        ownerId: fixtureOwnerId,
-      ),
-      CustomRequest(
-        'CUS-202501',
-        'Áo cardigan theo mẫu riêng',
-        '30a3f.png',
-        ownerId: fixtureOwnerId,
-        state: QuoteState.quoted,
-      ),
-      CustomRequest(
-        'CUS-202508',
-        'Túi len thiết kế theo yêu cầu',
-        '100ec.png',
-        ownerId: fixtureOwnerId,
-        state: QuoteState.accepted,
-        price: 320000,
-      ),
-      CustomRequest(
-        'CUS-202509',
-        'Áo len thiết kế theo yêu cầu',
-        'c2266.png',
-        ownerId: fixtureOwnerId,
-        state: QuoteState.rejected,
-        price: 420000,
-      ),
-    ]);
   }
   final LenlabRepository repository;
   late final CustomerAuthSource authSource;
@@ -262,7 +231,7 @@ class LenlabStore extends ChangeNotifier {
       value.contextKey == voucherContextKey &&
       (value.validUntil == null || _voucherClock().isBefore(value.validUntil!));
   // A stale selection still needs explicit resolution; never silently buy
-  // without the requested promotion. V04 will replace this safety gate.
+  // without the requested promotion.
   bool get hasUnquotedVoucherSelection => _appliedVoucher != null;
 
   CheckoutQuoteSource? _checkoutQuoteSource;
@@ -513,7 +482,9 @@ class LenlabStore extends ChangeNotifier {
           session: context.session,
         );
       }
+      // API vouchers already carry a validated code. Only previews need a quote.
       if (result.status == VoucherEligibilityStatus.eligible &&
+          result.validatedCode == null &&
           signedIn &&
           coupon.isEmpty) {
         _appliedVoucher = result;
@@ -641,8 +612,9 @@ class LenlabStore extends ChangeNotifier {
 
   Future<void> restoreSession() async {
     final source = authSource;
-    if (source is! PersistentCustomerAuthSource || _sessionDisposed || signedIn)
+    if (source is! PersistentCustomerAuthSource || _sessionDisposed || signedIn) {
       return;
+    }
     final request = ++_authRequestVersion;
     final generation = _sessionGeneration;
     try {
@@ -922,14 +894,13 @@ class LenlabStore extends ChangeNotifier {
   List<Order> get orders =>
       signedIn ? _ownedList(_account.orders, (o) => o.ownerId) : const [];
   void cacheOrder(Order order) {
-    if (order.ownerId != requireCustomer().id)
+    if (order.ownerId != requireCustomer().id) {
       throw const RepositoryException('Đơn hàng không thuộc tài khoản.');
+    }
     _account.orders.removeWhere((o) => o.id == order.id);
     _account.orders.add(order);
   }
 
-  List<CustomRequest> get customs =>
-      signedIn ? _ownedList(_account.customs, (r) => r.ownerId) : const [];
   List<Address> get addresses =>
       signedIn ? _ownedList(_account.addresses, (a) => a.ownerId) : const [];
   CustomerCheckoutDraft _checkoutDraft = CustomerCheckoutDraft(

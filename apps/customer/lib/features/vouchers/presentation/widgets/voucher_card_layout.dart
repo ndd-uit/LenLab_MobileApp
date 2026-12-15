@@ -90,13 +90,7 @@ class VoucherCardLayout {
       16 / 12,
       FontWeight.w500,
     );
-    final label = switch (voucher.status) {
-      WalletVoucherStatus.expired => 'Hết hạn',
-      WalletVoucherStatus.used => 'Đã dùng',
-      WalletVoucherStatus.customerLimitReached => 'Đã hết lượt của bạn',
-      WalletVoucherStatus.available =>
-        voucher.kind == WalletVoucherKind.cash ? 'Sao chép' : 'Dùng ngay',
-    };
+    final label = voucher.actionLabel;
     final button =
         measure(label, 12, 16 / 12, FontWeight.w700) +
         32 +

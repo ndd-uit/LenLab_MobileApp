@@ -14,7 +14,34 @@ CustomerApp createCustomerApp() =>
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   galleryAvatarPicker.startRecovery();
-  final store = LenlabStore(repository: ApiLenlabRepository(), authSource: ApiCustomerAuthSource());
-  await store.restoreSession();
-  runApp(CustomerApp(store: store));
+  final store = LenlabStore(
+    repository: ApiLenlabRepository(),
+    authSource: ApiCustomerAuthSource(),
+  );
+  runApp(
+    FutureBuilder<void>(
+      future: store.restoreSession(),
+      builder: (_, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done) {
+          return CustomerApp(store: store);
+        }
+        return const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: Scaffold(
+            backgroundColor: Color(0xFFF7F1E9),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(color: Color(0xFF714B39)),
+                  SizedBox(height: 20),
+                  Text('Đang kết nối với LENLAB…'),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

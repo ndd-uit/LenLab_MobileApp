@@ -6,9 +6,11 @@ class CustomerIdentity {
     this.email = '',
     this.phone = '',
     this.accessToken,
+    this.hasPassword = true,
   });
   final String id, name, email, phone;
   final String? accessToken;
+  final bool hasPassword;
 }
 
 /// Identifies one local session, including a Guest session.

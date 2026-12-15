@@ -5,6 +5,7 @@ export 'src/ui/category_icons.dart';
 export 'src/domain/models.dart';
 export 'src/domain/customer_identity.dart';
 export 'src/domain/customer_voucher_candidate.dart';
+export 'src/data/api_timeouts.dart';
 export 'src/data/customer_auth_source.dart';
 export 'src/data/voucher_evaluation.dart';
 export 'src/data/checkout_quote.dart';

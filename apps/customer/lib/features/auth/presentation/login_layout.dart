@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'auth_validators.dart';
@@ -27,7 +28,8 @@ class LoginLayout extends StatelessWidget {
   final TextEditingController identity, password;
   final bool hidden, busy;
   final String? error;
-  final VoidCallback onTogglePassword, onSubmit, onForgot, onGoogle, onRegister;
+  final VoidCallback onTogglePassword, onSubmit, onGoogle, onRegister;
+  final VoidCallback? onForgot;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -139,26 +141,27 @@ class LoginLayout extends StatelessWidget {
                               ),
                             ],
                             const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: onForgot,
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(44, 44),
-                                  foregroundColor: P2.ink,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  textStyle: const TextStyle(
-                                    fontFamily: authFont,
-                                    fontSize: 14,
-                                    height: 20 / 14,
-                                    fontWeight: FontWeight.w500,
+                            if (onForgot != null)
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: onForgot,
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(44, 44),
+                                    foregroundColor: P2.ink,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    textStyle: const TextStyle(
+                                      fontFamily: authFont,
+                                      fontSize: 14,
+                                      height: 20 / 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
+                                  child: const Text('Quên mật khẩu?'),
                                 ),
-                                child: const Text('Quên mật khẩu?'),
                               ),
-                            ),
                             const SizedBox(height: 12),
                             AuthButton(
                               label: busy ? 'Đang đăng nhập…' : 'Đăng nhập',
@@ -171,88 +174,90 @@ class LoginLayout extends StatelessWidget {
                               lineHeight: busy ? 22 / 14 : 28 / 18,
                               shadows: authShadow,
                             ),
-                            const SizedBox(height: 12),
-                            LayoutBuilder(
-                              builder: (context, available) => Row(
-                                children: [
-                                  Expanded(
-                                    child: Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: Color(0xFFE8DDD0),
-                                    ),
-                                  ),
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth: available.maxWidth - 80,
-                                    ),
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 16,
+                            if (!kIsWeb) ...[
+                              const SizedBox(height: 12),
+                              LayoutBuilder(
+                                builder: (context, available) => Row(
+                                  children: [
+                                    Expanded(
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFFE8DDD0),
                                       ),
-                                      child: Text(
-                                        'Hoặc đăng nhập bằng',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontFamily: authFont,
-                                          fontSize: 14,
-                                          height: 20 / 14,
-                                          color: authText,
-                                          fontWeight: FontWeight.w500,
+                                    ),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: available.maxWidth - 80,
+                                      ),
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                        ),
+                                        child: Text(
+                                          'Hoặc đăng nhập bằng',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontFamily: authFont,
+                                            fontSize: 14,
+                                            height: 20 / 14,
+                                            color: authText,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: Color(0xFFE8DDD0),
+                                    Expanded(
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFFE8DDD0),
+                                      ),
                                     ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              AuthButton(
+                                label: 'Google',
+                                onPressed: busy ? null : onGoogle,
+                                fontSize: 16,
+                                lineHeight: 1.5,
+                                color: Color.alphaBlend(
+                                  const Color(0x0FB4AEA4),
+                                  Color.alphaBlend(
+                                    const Color(0x78B4AEA4),
+                                    P2.cream,
+                                  ),
+                                ),
+                                leading: const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Center(
+                                    child: P2Asset(
+                                      '373bd.png',
+                                      width: 20,
+                                      height: 20,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                                shadows: const [
+                                  BoxShadow(
+                                    color: Color(0x1A000000),
+                                    offset: Offset(0, 4),
+                                    blurRadius: 6,
+                                    spreadRadius: -1,
+                                  ),
+                                  BoxShadow(
+                                    color: Color(0x1A000000),
+                                    offset: Offset(0, 2),
+                                    blurRadius: 4,
+                                    spreadRadius: -2,
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            AuthButton(
-                              label: 'Google',
-                              onPressed: busy ? null : onGoogle,
-                              fontSize: 16,
-                              lineHeight: 1.5,
-                              color: Color.alphaBlend(
-                                const Color(0x0FB4AEA4),
-                                Color.alphaBlend(
-                                  const Color(0x78B4AEA4),
-                                  P2.cream,
-                                ),
-                              ),
-                              leading: const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: Center(
-                                  child: P2Asset(
-                                    '373bd.png',
-                                    width: 20,
-                                    height: 20,
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                              ),
-                              shadows: const [
-                                BoxShadow(
-                                  color: Color(0x1A000000),
-                                  offset: Offset(0, 4),
-                                  blurRadius: 6,
-                                  spreadRadius: -1,
-                                ),
-                                BoxShadow(
-                                  color: Color(0x1A000000),
-                                  offset: Offset(0, 2),
-                                  blurRadius: 4,
-                                  spreadRadius: -2,
-                                ),
-                              ],
-                            ),
+                            ],
                             const SizedBox(height: 12),
                             TextButton(
                               onPressed: onRegister,

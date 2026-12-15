@@ -83,6 +83,7 @@ class VoucherEvaluation {
     required this.reason,
     required this.contextKey,
     this.campaignId,
+    this.validatedCode,
     this.itemsDiscountVnd = 0,
     this.shippingDiscountVnd = 0,
     this.remainingShippingVnd,
@@ -92,6 +93,7 @@ class VoucherEvaluation {
   final VoucherEligibilityStatus status;
   final String reason, contextKey;
   final String? campaignId;
+  final String? validatedCode;
   final int itemsDiscountVnd, shippingDiscountVnd;
   final int? remainingShippingVnd;
   final DateTime? validUntil;

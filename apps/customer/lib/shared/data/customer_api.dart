@@ -37,7 +37,9 @@ class CustomerApi {
       });
       if (body != null) req.body = jsonEncode(body);
       final response = await http.Response.fromStream(
-        await client.send(req).timeout(const Duration(seconds: 30)),
+        await client.send(req).timeout(
+          method == 'GET' ? apiStartupTimeout : const Duration(seconds: 30),
+        ),
       ).timeout(const Duration(seconds: 30));
       if (authenticated) {
         store.requireSession(actor);

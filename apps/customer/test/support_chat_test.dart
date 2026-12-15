@@ -52,6 +52,7 @@ void main() {
           child: MaterialApp(
             home: ChatPage(
               support: true,
+              orderCode: 'LEN-000012',
               api: CustomerApi(store, client: client),
             ),
           ),
@@ -61,6 +62,11 @@ void main() {
       expect(find.text('Trung tâm hỗ trợ'), findsOneWidget);
       expect(find.byIcon(Icons.headset_mic_outlined), findsOneWidget);
       final input = find.byType(TextField);
+      expect(
+        tester.widget<TextField>(input).controller!.text,
+        contains('LEN-000012'),
+      );
+      expect(sends, 0);
       final send = find.byTooltip('Gửi');
       expect(tester.getCenter(input).dy, closeTo(tester.getCenter(send).dy, 1));
       expect(

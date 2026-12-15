@@ -3,9 +3,10 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import '../../../shared/data/customer_api.dart';
 
 class ApiVoucherEligibilitySource implements VoucherEligibilitySource {
-  ApiVoucherEligibilitySource(this.store);
+  ApiVoucherEligibilitySource(this.store, {CustomerApi? api})
+    : api = api ?? CustomerApi(store);
   final LenlabStore store;
-  String? validatedCode;
+  final CustomerApi api;
 
   @override
   Future<VoucherEvaluation> evaluate(
@@ -20,7 +21,6 @@ class ApiVoucherEligibilitySource implements VoucherEligibilitySource {
         contextKey: context.key,
       );
     }
-    final api = CustomerApi(store);
     var resolvedCode = code?.trim();
     if (campaignId != null) {
       final campaigns = await api.request(
@@ -28,8 +28,9 @@ class ApiVoucherEligibilitySource implements VoucherEligibilitySource {
         authenticated: false,
       );
       store.requireSession(context.session);
-      if (campaigns is! List)
+      if (campaigns is! List) {
         throw const RepositoryException('Dữ liệu voucher không hợp lệ.');
+      }
       final matches = campaigns.whereType<Map>().where(
         (v) => v['id'] == campaignId,
       );
@@ -49,8 +50,9 @@ class ApiVoucherEligibilitySource implements VoucherEligibilitySource {
       body: {'code': resolvedCode, 'subtotal': context.subtotal},
     );
     store.requireSession(context.session);
-    if (result is! Map || result['isValid'] is! bool)
+    if (result is! Map || result['isValid'] is! bool) {
       throw const RepositoryException('Dữ liệu voucher không hợp lệ.');
+    }
     if (result['isValid'] != true) {
       return VoucherEvaluation(
         status: VoucherEligibilityStatus.ineligible,
@@ -69,13 +71,17 @@ class ApiVoucherEligibilitySource implements VoucherEligibilitySource {
       throw const RepositoryException('Số tiền giảm giá không hợp lệ.');
     }
     final voucher = result['voucher'];
-    validatedCode = voucher is Map && voucher['code'] is String
-        ? voucher['code'] as String
+    final validatedCode = voucher is Map && voucher['code'] is String
+        ? (voucher['code'] as String).trim()
         : resolvedCode;
+    if (validatedCode.isEmpty) {
+      throw const RepositoryException('Mã voucher không hợp lệ.');
+    }
     final id = voucher is Map ? voucher['id'] as String? : campaignId;
     return VoucherEvaluation(
-      status: VoucherEligibilityStatus.needsContext,
-      reason: 'CHECKOUT_NOT_CONNECTED',
+      status: VoucherEligibilityStatus.eligible,
+      reason: 'ELIGIBLE',
+      validatedCode: validatedCode,
       contextKey: context.key,
       campaignId: id,
       itemsDiscountVnd: discount.toInt(),

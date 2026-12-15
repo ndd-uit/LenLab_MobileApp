@@ -30,14 +30,26 @@ class ApiCustomerAuthSource
   final FlutterSecureStorage _storage;
   Future<void> _writes = Future.value();
   static const _tokenKey = 'lenlab_access_token';
+  Future<bool> recoveryEnabled() async {
+    try {
+      final response = await _client
+          .get(Uri.parse('$_baseUrl/auth/capabilities'))
+          .timeout(apiStartupTimeout);
+      if (response.statusCode != 200) return false;
+      final data = jsonDecode(response.body);
+      return data is Map && data['passwordRecovery'] == true;
+    } on Exception {
+      return false;
+    }
+  }
+
   static Future<void>? _googleInit;
 
   @override
   Future<CustomerIdentity> signInWithGoogle() async {
     const clientId = String.fromEnvironment(
       'GOOGLE_WEB_CLIENT_ID',
-      defaultValue:
-          '483353839487-qlunc29uah801labr0kf2l9f34qjsh9s.apps.googleusercontent.com',
+      defaultValue: '483353839487-qlunc29uah801labr0kf2l9f34qjsh9s.apps.googleusercontent.com',
     );
     if (clientId.isEmpty)
       throw const RepositoryException(
@@ -102,7 +114,7 @@ class ApiCustomerAuthSource
           Uri.parse('$_baseUrl/users/me'),
           headers: {'Authorization': 'Bearer $token'},
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(apiStartupTimeout);
     if (response.statusCode == 401 || response.statusCode == 403) {
       await clearSession();
       return null;
@@ -122,6 +134,7 @@ class ApiCustomerAuthSource
       name: user['name'] as String,
       email: user['email'] as String? ?? '',
       phone: user['phone'] as String? ?? '',
+      hasPassword: user['hasPassword'] != false,
       accessToken: token,
     );
   }
@@ -160,7 +173,7 @@ class ApiCustomerAuthSource
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiStartupTimeout);
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final error = decoded is Map ? decoded['error'] : null;
@@ -190,6 +203,7 @@ class ApiCustomerAuthSource
         name: user['fullName'] as String,
         email: user['email'] as String? ?? '',
         phone: user['phone'] as String? ?? '',
+        hasPassword: user['hasPassword'] as bool? ?? (endpoint != 'google'),
         accessToken: token,
       );
     } on RepositoryException {

@@ -6,19 +6,29 @@ import 'voucher_source.dart';
 class ApiVoucherSource implements VoucherSource {
   ApiVoucherSource(this.store);
   final LenlabStore store;
-  static bool isCurrentOffer(Object? entry, DateTime now) {
-    if (entry is! Map || entry['customer_limit_reached'] == true) return false;
+  static bool isCurrentOffer(Object? entry, DateTime now) =>
+      entry is Map && statusFor(entry, now) == WalletVoucherStatus.available;
+
+  static WalletVoucherStatus statusFor(Map entry, DateTime now) {
     final start = DateTime.tryParse(entry['start_date'].toString());
     final end = DateTime.tryParse(entry['end_date'].toString());
-    if (start == null ||
-        end == null ||
-        now.isBefore(start) ||
-        now.isAfter(end)) {
-      return false;
+    if (start == null || end == null || end.isBefore(start)) {
+      return WalletVoucherStatus.unavailable;
+    }
+    if (now.isBefore(start)) return WalletVoucherStatus.upcoming;
+    if (now.isAfter(end)) return WalletVoucherStatus.expired;
+    if (entry['customer_limit_reached'] == true) {
+      return WalletVoucherStatus.customerLimitReached;
     }
     final limit = entry['usage_limit'];
     final used = entry['used_count'] ?? 0;
-    return limit == null || (limit is num && used is num && used < limit);
+    if (limit != null) {
+      if (limit is! num || used is! num || used < 0) {
+        return WalletVoucherStatus.unavailable;
+      }
+      if (used >= limit) return WalletVoucherStatus.exhausted;
+    }
+    return WalletVoucherStatus.available;
   }
 
   @override
@@ -54,11 +64,7 @@ class ApiVoucherSource implements VoucherSource {
               : 'Giảm ${money(value)}',
           description: 'Đơn tối thiểu ${money(minimum)}',
           expiry: end == null ? '' : '${end.day}/${end.month}/${end.year}',
-          status: entry['customer_limit_reached'] == true
-              ? WalletVoucherStatus.customerLimitReached
-              : end != null && end.isBefore(now)
-              ? WalletVoucherStatus.expired
-              : WalletVoucherStatus.available,
+          status: statusFor(entry, now),
         );
       },
     ).toList();

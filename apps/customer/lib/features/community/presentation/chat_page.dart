@@ -12,7 +12,8 @@ import '../data/support_notifications.dart';
 enum _ChatFailure { history, older, send }
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key, this.support = false, this.api});
+  const ChatPage({super.key, this.support = false, this.api, this.orderCode});
+  final String? orderCode;
   final bool support;
   final CustomerApi? api;
   @override
@@ -44,6 +45,11 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    final code = widget.orderCode?.trim();
+    if (widget.support && code != null && code.isNotEmpty) {
+      input.text = 'Mình cần hỗ trợ đơn $code. ';
+      input.selection = TextSelection.collapsed(offset: input.text.length);
+    }
     input.addListener(composerChanged);
     scroll.addListener(scrolled);
   }

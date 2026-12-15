@@ -1,3 +1,5 @@
+import 'package:lenlab_customer/shared/widgets/app_version_label.dart';
+
 import '../../../shared/widgets/customer_refresh.dart';
 import '../../../app/customer_session_gate.dart';
 
@@ -226,7 +228,9 @@ class _ProfilePageState extends State<_ProfilePageContent> {
                             title: 'CÀI ĐẶT & ỨNG DỤNG',
                             entries: [
                               ProfileEntry(
-                                'Đổi mật khẩu',
+                                store.currentUser?.hasPassword == false
+                                    ? 'Bảo mật tài khoản Google'
+                                    : 'Đổi mật khẩu',
                                 Icons.lock_outline,
                                 () => go(context, '/change-password'),
                                 color: const Color(0xFF7551B0),
@@ -272,8 +276,7 @@ class _ProfilePageState extends State<_ProfilePageContent> {
                             child: const Text('Đăng xuất'),
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Phiên bản 1.0.0 (Build 1)',
+                          const AppVersionLabel(
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,

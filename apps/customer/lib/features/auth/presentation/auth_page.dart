@@ -4,6 +4,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 import '../../../app/customer_scope.dart';
 import '../../../app/navigation.dart';
 import '../../../app/auth_return_intent.dart';
+import '../data/api_customer_auth_source.dart';
 import 'login_layout.dart';
 import 'register_layout.dart';
 
@@ -23,6 +24,26 @@ class _AuthPageState extends State<AuthPage> {
       repeat = TextEditingController();
   bool hidden = true, busy = false;
   String? error;
+  bool recoveryEnabled = false;
+  ApiCustomerAuthSource? checkedSource;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final source = CustomerScope.of(context).authSource;
+    if (widget.register ||
+        source is! ApiCustomerAuthSource ||
+        identical(source, checkedSource))
+      return;
+    checkedSource = source;
+    recoveryEnabled = false;
+    source.recoveryEnabled().then((enabled) {
+      if (mounted && identical(source, checkedSource) && enabled) {
+        setState(() => recoveryEnabled = true);
+      }
+    });
+  }
+
   @override
   void dispose() {
     for (final c in [identity, password, name, repeat]) {
@@ -114,7 +135,9 @@ class _AuthPageState extends State<AuthPage> {
           error: error,
           onTogglePassword: () => setState(() => hidden = !hidden),
           onSubmit: submit,
-          onForgot: () => Navigator.pushNamed(context, '/forgot-password'),
+          onForgot: recoveryEnabled
+              ? () => Navigator.pushNamed(context, '/forgot-password')
+              : null,
           onGoogle: google,
           onRegister: () => Navigator.pushReplacementNamed(
             context,

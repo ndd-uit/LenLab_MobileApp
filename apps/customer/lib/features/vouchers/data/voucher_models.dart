@@ -3,7 +3,15 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 enum WalletVoucherKind { discount, shipping, firstOrder, cash, gift }
 
 /// Presentation only. Available does not mean Backend eligibility is verified.
-enum WalletVoucherStatus { available, expired, used, customerLimitReached }
+enum WalletVoucherStatus {
+  available,
+  upcoming,
+  exhausted,
+  expired,
+  used,
+  customerLimitReached,
+  unavailable,
+}
 
 enum VoucherPublication { draft, published, hidden }
 
@@ -80,6 +88,17 @@ class WalletVoucher {
   final String id, label, title, description, expiry;
   final WalletVoucherKind kind;
   final WalletVoucherStatus status;
+
+  String get actionLabel => switch (status) {
+    WalletVoucherStatus.upcoming => 'Chưa đến hạn',
+    WalletVoucherStatus.exhausted => 'Hết lượt',
+    WalletVoucherStatus.expired => 'Hết hạn',
+    WalletVoucherStatus.used => 'Đã dùng',
+    WalletVoucherStatus.customerLimitReached => 'Đã hết lượt của bạn',
+    WalletVoucherStatus.unavailable => 'Chưa khả dụng',
+    WalletVoucherStatus.available =>
+      kind == WalletVoucherKind.cash ? 'Sao chép' : 'Dùng ngay',
+  };
   final bool isNew;
   final String? code;
 }

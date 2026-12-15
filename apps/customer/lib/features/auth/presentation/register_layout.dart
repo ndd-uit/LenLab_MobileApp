@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'auth_validators.dart';
@@ -210,88 +211,90 @@ class _RegisterLayoutState extends State<RegisterLayout> {
                               lineHeight: widget.busy ? 22 / 14 : 28 / 18,
                               shadows: authShadow,
                             ),
-                            const SizedBox(height: 12),
-                            LayoutBuilder(
-                              builder: (context, available) => Row(
-                                children: [
-                                  const Expanded(
-                                    child: Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: Color(0xFF374151),
-                                    ),
-                                  ),
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth: available.maxWidth - 80,
-                                    ),
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 16,
+                            if (!kIsWeb) ...[
+                              const SizedBox(height: 12),
+                              LayoutBuilder(
+                                builder: (context, available) => Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFF374151),
                                       ),
-                                      child: Text(
-                                        'Hoặc tiếp tục với',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontFamily: authFont,
-                                          fontSize: 14,
-                                          height: 20 / 14,
-                                          fontWeight: FontWeight.w500,
-                                          color: authText,
+                                    ),
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: available.maxWidth - 80,
+                                      ),
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                        ),
+                                        child: Text(
+                                          'Hoặc tiếp tục với',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontFamily: authFont,
+                                            fontSize: 14,
+                                            height: 20 / 14,
+                                            fontWeight: FontWeight.w500,
+                                            color: authText,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  const Expanded(
-                                    child: Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: Color(0xFF374151),
+                                    const Expanded(
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFF374151),
+                                      ),
                                     ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              AuthButton(
+                                label: 'Google',
+                                onPressed: widget.busy ? null : widget.onGoogle,
+                                fontSize: 16,
+                                lineHeight: 1.5,
+                                color: Color.alphaBlend(
+                                  const Color(0x0F6B4B3E),
+                                  Color.alphaBlend(
+                                    const Color(0x78B4AEA4),
+                                    P2.cream,
+                                  ),
+                                ),
+                                leading: const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Center(
+                                    child: P2Asset(
+                                      '373bd.png',
+                                      width: 20,
+                                      height: 20,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                                shadows: const [
+                                  BoxShadow(
+                                    color: Color(0x1A000000),
+                                    offset: Offset(0, 4),
+                                    blurRadius: 6,
+                                    spreadRadius: -1,
+                                  ),
+                                  BoxShadow(
+                                    color: Color(0x1A000000),
+                                    offset: Offset(0, 2),
+                                    blurRadius: 4,
+                                    spreadRadius: -2,
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            AuthButton(
-                              label: 'Google',
-                              onPressed: widget.busy ? null : widget.onGoogle,
-                              fontSize: 16,
-                              lineHeight: 1.5,
-                              color: Color.alphaBlend(
-                                const Color(0x0F6B4B3E),
-                                Color.alphaBlend(
-                                  const Color(0x78B4AEA4),
-                                  P2.cream,
-                                ),
-                              ),
-                              leading: const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: Center(
-                                  child: P2Asset(
-                                    '373bd.png',
-                                    width: 20,
-                                    height: 20,
-                                    fit: BoxFit.contain,
-                                  ),
-                                ),
-                              ),
-                              shadows: const [
-                                BoxShadow(
-                                  color: Color(0x1A000000),
-                                  offset: Offset(0, 4),
-                                  blurRadius: 6,
-                                  spreadRadius: -1,
-                                ),
-                                BoxShadow(
-                                  color: Color(0x1A000000),
-                                  offset: Offset(0, 2),
-                                  blurRadius: 4,
-                                  spreadRadius: -2,
-                                ),
-                              ],
-                            ),
+                            ],
                             const SizedBox(height: 12),
                             TextButton(
                               onPressed: widget.onLogin,

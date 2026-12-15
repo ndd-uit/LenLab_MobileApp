@@ -77,7 +77,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
   bool submitting = false;
   String? submissionError;
   bool requiresReview = false;
-  bool vnpay = false;
+  bool usesBankTransfer = false;
   String? apiRequestId;
   String? apiRequestMethod;
   String? directCode;
@@ -213,8 +213,9 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
     OrderReviewTotals totals,
     String expectedContext,
   ) async {
-    if (submitting || !mounted || ModalRoute.of(context)?.isCurrent != true)
+    if (submitting || !mounted || ModalRoute.of(context)?.isCurrent != true) {
       return;
+    }
     final store = CustomerScope.of(context);
     try {
       if (widget.direct == null) {
@@ -236,7 +237,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
       return;
     }
     final actor = store.captureSession();
-    final method = vnpay ? 'bankTransfer' : 'cod';
+    final method = usesBankTransfer ? 'bankTransfer' : 'cod';
     if (apiRequestMethod != null && apiRequestMethod != method) {
       setState(
         () => submissionError =
@@ -269,8 +270,9 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
           checkPayment: () async {
             if (!mounted ||
                 !store.isCurrentSession(actor) ||
-                orderId is! String)
+                orderId is! String) {
               return false;
+            }
             final current = await paymentOrders.load(orderId);
             return mounted &&
                 store.isCurrentSession(actor) &&
@@ -626,10 +628,10 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                               title: 'Thanh toán khi nhận hàng',
                               subtitle: 'Thanh toán tiền mặt (COD)',
                               asset: 'imgContainer1',
-                              selected: !vnpay,
+                              selected: !usesBankTransfer,
                               onSelected: () {
                                 if (apiRequestMethod != null) return;
-                                setState(() => vnpay = false);
+                                setState(() => usesBankTransfer = false);
                                 store.checkoutPaymentMethod =
                                     CheckoutPaymentMethod.cod;
                               },
@@ -640,10 +642,11 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                                 title: 'Chuyển khoản QR',
                                 subtitle: 'Quét mã ngân hàng để thanh toán',
                                 asset: 'imgContainer3',
-                                selected: vnpay,
+                                selected: usesBankTransfer,
                                 onSelected: () {
-                                  if (apiRequestMethod == null)
-                                    setState(() => vnpay = true);
+                                  if (apiRequestMethod == null) {
+                                    setState(() => usesBankTransfer = true);
+                                  }
                                 },
                               ),
                             ],
@@ -720,7 +723,7 @@ class _PaymentMethodPageState extends State<_PaymentMethodPageContent> {
                     busy: submitting,
                     actionLabel: widget.overview
                         ? 'Thanh toán'
-                        : vnpay
+                        : usesBankTransfer
                         ? 'Tạo đơn và hiện mã QR'
                         : 'Đặt hàng COD',
                     total:

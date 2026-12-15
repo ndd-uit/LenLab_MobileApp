@@ -1,3 +1,4 @@
+import 'package:lenlab_customer/shared/widgets/app_version_label.dart';
 import 'package:flutter/material.dart';
 import 'package:lenlab_shared/lenlab_shared.dart';
 
@@ -111,8 +112,8 @@ class DrawerFooter extends StatelessWidget {
           Row(
             children: [
               const Expanded(
-                child: Text(
-                  'Phiên bản 1.0.0',
+                child: AppVersionLabel(
+                  showBuild: false,
                   style: TextStyle(
                     fontSize: 10,
                     height: 1.5,
@@ -123,21 +124,21 @@ class DrawerFooter extends StatelessWidget {
               ),
               if (CustomerScope.of(context).repository is MockLenlabRepository)
                 TextButton(
-                onPressed: () => open('/policies'),
-                style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF523A30),
-                  minimumSize: const Size(56, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                child: const Text(
-                  'Điều khoản',
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
+                  onPressed: () => open('/policies'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF523A30),
+                    minimumSize: const Size(56, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  child: const Text(
+                    'Điều khoản',
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ],

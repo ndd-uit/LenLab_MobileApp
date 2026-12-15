@@ -27,7 +27,7 @@ class ApiLenlabRepository implements LenlabRepository {
     try {
       final response = await _client
           .get(Uri.parse('$_baseUrl$path'))
-          .timeout(const Duration(seconds: 15));
+          .timeout(apiStartupTimeout);
       if (response.statusCode != 200)
         throw const RepositoryException('Không thể tải sản phẩm.');
       return jsonDecode(utf8.decode(response.bodyBytes));

@@ -73,7 +73,15 @@ class _OrderDetailActionsState extends State<OrderDetailActions> {
               outline: true,
               icon: Icons.headset_mic_outlined,
               onPressed: () {
-                if (allowed) go(context, widget.supportRoute, widget.order.id);
+                if (allowed) {
+                  go(
+                    context,
+                    widget.supportRoute,
+                    widget.supportRoute == '/live-support'
+                        ? widget.order.displayCode
+                        : widget.order.id,
+                  );
+                }
               },
             ),
             if (widget.order.state == OrderState.delivered)

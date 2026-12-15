@@ -122,7 +122,12 @@ class CustomerApp extends StatelessWidget {
             '/profile' => const ProfilePage(),
             '/favorites' => const FavoritesPage(),
             '/chat' => const ChatPage(),
-            '/live-support' => const ChatPage(support: true),
+            '/live-support' => ChatPage(
+              support: true,
+              orderCode: settings.arguments is String
+                  ? settings.arguments as String
+                  : null,
+            ),
             '/forgot-password' => const PasswordPage(),
             '/change-password' => const PasswordPage(change: true),
             '/addresses' => const AddressBookPage(),

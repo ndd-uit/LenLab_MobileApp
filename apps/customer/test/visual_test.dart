@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,13 @@ LenlabStore visualStore({LenlabRepository? repository}) {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    PackageInfo.setMockInitialValues(
+      appName: 'LENLAB',
+      packageName: 'vn.lenlab.lenlab_customer',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     for (final font in {
       'BeVietnamPro': 'BeVietnamPro-Regular.ttf',
       'PlayfairDisplay': 'PlayfairDisplay.ttf',

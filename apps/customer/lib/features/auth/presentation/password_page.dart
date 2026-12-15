@@ -117,8 +117,21 @@ class _PasswordPageState extends State<PasswordPage> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      widget.change ? changePage(context) : recoveryPage(context);
+  Widget build(BuildContext context) {
+    if (widget.change &&
+        CustomerScope.of(context).currentUser?.hasPassword == false) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Bảo mật tài khoản')),
+        body: const Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Bạn đăng nhập bằng Google. Hãy quản lý mật khẩu trong Tài khoản Google.',
+          ),
+        ),
+      );
+    }
+    return widget.change ? changePage(context) : recoveryPage(context);
+  }
 
   Widget recoveryPage(BuildContext context) => Scaffold(
     appBar: AppBar(

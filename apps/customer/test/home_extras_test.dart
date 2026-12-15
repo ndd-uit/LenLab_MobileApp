@@ -27,6 +27,45 @@ void main() {
     expect(eligible({'end_date': '2026-12-12'}), isFalse);
   });
 
+  test(
+    'wallet explains why an offer cannot be used and respects both boundaries',
+    () {
+      final now = DateTime.utc(2026, 12, 14);
+      WalletVoucherStatus status(Map<String, Object?> overrides) =>
+          ApiVoucherSource.statusFor({
+            'start_date': '2026-12-14T07:00:00+07:00',
+            'end_date': '2026-12-15T07:00:00+07:00',
+            ...overrides,
+          }, now);
+      expect(status({}), WalletVoucherStatus.available);
+      expect(
+        status({'end_date': now.toIso8601String()}),
+        WalletVoucherStatus.available,
+      );
+      expect(
+        status({'start_date': '2026-12-15'}),
+        WalletVoucherStatus.upcoming,
+      );
+      expect(status({'start_date': null}), WalletVoucherStatus.unavailable);
+      expect(
+        status({'start_date': '2026-12-01', 'end_date': '2026-12-10'}),
+        WalletVoucherStatus.expired,
+      );
+      expect(
+        status({'used_count': 3, 'usage_limit': 3}),
+        WalletVoucherStatus.exhausted,
+      );
+      expect(
+        status({'used_count': 3, 'usage_limit': null}),
+        WalletVoucherStatus.available,
+      );
+      expect(
+        status({'customer_limit_reached': true}),
+        WalletVoucherStatus.customerLimitReached,
+      );
+    },
+  );
+
   test('History is limited to eight unique IDs per session', () {
     LenlabStore store() =>
         LenlabStore(repository: MockLenlabRepository(latency: Duration.zero));

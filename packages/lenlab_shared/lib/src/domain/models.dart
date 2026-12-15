@@ -161,8 +161,6 @@ enum PaymentState { cod, pending, pendingConfirmation, confirmed, failed }
 
 enum OrderState { pending, processing, shipping, delivered, cancelled }
 
-enum QuoteState { waiting, quoted, accepted, rejected }
-
 String orderLabel(OrderState state) => switch (state) {
   OrderState.pending => 'Chờ xác nhận',
   OrderState.processing => 'Đang xử lý',
@@ -177,13 +175,6 @@ String paymentLabel(PaymentState state) => switch (state) {
   PaymentState.confirmed => 'Đã xác nhận thanh toán',
   PaymentState.failed => 'Thanh toán chưa thành công',
 };
-String quoteLabel(QuoteState state) => switch (state) {
-  QuoteState.waiting => 'Chờ báo giá',
-  QuoteState.quoted => 'Đã báo giá',
-  QuoteState.accepted => 'Đã chốt',
-  QuoteState.rejected => 'Đã từ chối',
-};
-
 class Order {
   Order({
     this.ownerId,
@@ -231,24 +222,6 @@ class Order {
   String note;
   int get subtotal => lines.fold(0, (a, b) => a + b.total);
   int get total => subtotal + shipping - discount;
-}
-
-class CustomRequest {
-  CustomRequest(
-    this.id,
-    this.title,
-    this.image, {
-    this.ownerId,
-    this.state = QuoteState.waiting,
-    this.price = 550000,
-    this.description = 'Size M · Màu navy · Len cotton milk, thêm nơ ở cổ áo. Mong muốn nhận trước ngày 10/06.',
-  });
-  final String id, title, image;
-  final String? ownerId;
-  QuoteState state;
-  int price;
-  String description;
-  String internalNote = '';
 }
 
 class CustomerProfile {

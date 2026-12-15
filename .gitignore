@@ -1,4 +1,6 @@
 .dart_tool/
+**/supabase/.temp/
+/LENLAB-mau-san-pham.xlsx
 build/
 .flutter-plugins-dependencies
 .idea/

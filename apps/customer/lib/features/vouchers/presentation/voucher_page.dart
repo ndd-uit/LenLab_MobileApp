@@ -160,8 +160,8 @@ class _VoucherPageState extends State<_VoucherPageContent> {
             ),
             code: code,
           );
-          if (!canAct) return;
-          final valid = apiSource.validatedCode;
+          if (!mounted || !canAct) return;
+          final valid = result.validatedCode;
           if (valid == null) {
             toast(context, evaluationMessage(result));
           } else {
@@ -181,12 +181,9 @@ class _VoucherPageState extends State<_VoucherPageContent> {
         canApply: () => canAct,
       );
       if (!mounted || !canAct || result == null) return;
-      if (apiSource?.validatedCode != null &&
-          result.reason == 'CHECKOUT_NOT_CONNECTED') {
-        store.applyApiVoucher(
-          apiSource!.validatedCode!,
-          result.itemsDiscountVnd,
-        );
+      final valid = result.validatedCode;
+      if (valid != null && result.status == VoucherEligibilityStatus.eligible) {
+        store.applyApiVoucher(valid, result.itemsDiscountVnd);
         toast(
           context,
           'Đã giảm ${money(result.itemsDiscountVnd)}. Tiền hàng còn ${money(store.checkoutSubtotal - store.checkoutDiscount)} (chưa gồm phí vận chuyển).',
@@ -206,9 +203,6 @@ class _VoucherPageState extends State<_VoucherPageContent> {
   }
 
   String evaluationMessage(VoucherEvaluation result) {
-    if (result.reason == 'CHECKOUT_NOT_CONNECTED') {
-      return 'Mã hợp lệ, dự kiến giảm ${money(result.itemsDiscountVnd)}. Chưa thể áp dụng vào đơn hàng vì checkout chưa kết nối.';
-    }
     if (result.status == VoucherEligibilityStatus.eligible ||
         result.reason == 'AUTH_REQUIRED') {
       final preview =

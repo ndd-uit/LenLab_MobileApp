@@ -27,12 +27,7 @@ class VoucherCard extends StatelessWidget {
       WalletVoucherKind.gift => ('imgContainer7', 20.0, 19.0),
     };
     final copy = voucher.kind == WalletVoucherKind.cash;
-    final action = switch (voucher.status) {
-      WalletVoucherStatus.expired => 'Hết hạn',
-      WalletVoucherStatus.used => 'Đã dùng',
-      WalletVoucherStatus.customerLimitReached => 'Đã hết lượt của bạn',
-      WalletVoucherStatus.available => copy ? 'Sao chép' : 'Dùng ngay',
-    };
+    final action = voucher.actionLabel;
     return Opacity(
       opacity: 1,
       child: ClipRRect(

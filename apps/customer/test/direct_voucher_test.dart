@@ -104,7 +104,8 @@ void main() {
         () => MockClient((req) async {
           if (req.url.path.endsWith('/mine'))
             return http.Response(
-              '[{"id":"v","code":"TEST","discount_type":"fixed","discount_value":50000}]',
+              '[{"id":"v","code":"TEST","discount_type":"fixed","discount_value":50000,'
+              '"start_date":"2020-01-01T00:00:00Z","end_date":"2099-12-31T23:59:59Z"}]',
               200,
             );
           final body = jsonDecode(req.body);

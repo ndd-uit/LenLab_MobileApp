@@ -177,7 +177,7 @@ Widget styledDropdown<T>({
                 ? null
                 : () {
                     item.onTap?.call();
-                    onChanged!(item.value);
+                    onChanged(item.value);
                   },
             style: const ButtonStyle(
               backgroundColor: WidgetStatePropertyAll(Colors.transparent),

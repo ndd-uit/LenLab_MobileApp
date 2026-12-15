@@ -173,11 +173,10 @@ void main() {
   });
 
   test(
-    'favorites and Custom are scoped accounts while Guest remains public',
+    'favorites stay isolated between customers and guests',
     () async {
       final s = accountStore();
       addTearDown(s.dispose);
-      expect(s.customs, isEmpty);
       expect(s.favorites, isEmpty);
       expect(
         () => s.toggleFavorite('sheep'),
@@ -185,11 +184,11 @@ void main() {
       );
       await enter(s, mockCustomerA);
       s.toggleFavorite('sheep');
-      expect(s.customs.every((r) => r.ownerId == mockCustomerA.id), isTrue);
+      expect(s.favorites, {'sheep'});
       await enter(s, mockCustomerB);
-      expect(s.customs, isEmpty);
       expect(s.favorites, isEmpty);
       s.toggleFavorite('carrot');
+      expect(s.favorites, {'carrot'});
       await enter(s, mockCustomerA);
       expect(s.favorites, {'sheep'});
     },
