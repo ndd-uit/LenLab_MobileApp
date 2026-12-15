@@ -30,7 +30,28 @@ describe('verified chat prose', () => {
         false,
         [],
       ).reply,
-    ).toContain('chưa có dữ liệu đã xác minh');
+    ).toContain('liên hệ nhân viên qua Trung tâm hỗ trợ');
+  });
+  it('directs an unsuccessful lookup to staff without another generic question', () => {
+    const result = presentProductAnswer(
+      { reply: '', productIds: [], mode: 'alternative' },
+      [],
+      true,
+      [],
+    );
+    expect(result.reply).toBe(
+      'Bạn vui lòng liên hệ nhân viên qua Trung tâm hỗ trợ để được tư vấn thêm nhé.',
+    );
+    expect(result.productIds).toEqual([]);
+  });
+  it('still asks for a missing budget when clarification is possible', () => {
+    const result = presentProductAnswer(
+      { reply: '', productIds: [], mode: 'clarify', ask: 'budget' },
+      [],
+      true,
+      [],
+    );
+    expect(result.reply).toContain('chi tối đa');
   });
 });
 

@@ -1,4 +1,5 @@
 import { guidance } from './guidance.js';
+import { contactStaff } from './chat-messages.js';
 import { matchesKind } from './shopping-fallback.js';
 import type { ChatAnswer } from './chatbot-context.js';
 import { normalized, type ChatProductCard } from './chatbot-context.js';
@@ -162,7 +163,7 @@ export function presentProductAnswer(
         ? approvedFaq
             .map((item) => item.question + '\n' + item.answer)
             .join('\n\n')
-        : 'Mình chưa có dữ liệu đã xác minh để trả lời yêu cầu này. Bạn vui lòng liên hệ Trung tâm hỗ trợ nhé.',
+        : contactStaff,
       productIds: [],
     };
   const advising =
@@ -235,9 +236,7 @@ export function presentProductAnswer(
         .join('\n\n')
     : answer.mode === 'clarify' && question
       ? question
-      : 'Mình chưa có sản phẩm phù hợp để gợi ý trong các mẫu vừa kiểm tra. ' +
-        (question ||
-          'Bạn muốn giữ nguyên loại sản phẩm hay xem thêm mẫu khác cùng tầm giá?');
+      : contactStaff;
   return {
     reply:
       reply +

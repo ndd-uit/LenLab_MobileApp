@@ -161,9 +161,7 @@ export class GeminiService {
     try {
       return parseAnswer(response.text ?? '', allowedIds);
     } catch {
-      throw new ServiceUnavailableException(
-        'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.',
-      );
+      throw new ServiceUnavailableException(chatbotUnavailable);
     }
   }
 }

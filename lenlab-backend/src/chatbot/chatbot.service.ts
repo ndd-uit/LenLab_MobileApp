@@ -1,6 +1,7 @@
 import { supportIntent } from './support-intent.js';
 import { catalogAdvice } from './catalog-advisor.js';
 import { careIntent } from './care-intent.js';
+import { contactStaff } from './chat-messages.js';
 import { relevantIds } from './relevance.js';
 import { ChatKnowledge } from './chat-knowledge.js';
 import { preferences, continuation } from './chat-memory.js';
@@ -242,13 +243,7 @@ export class ChatbotService {
       resolution = query ? 'catalog' : 'gemini';
       const unavailable = (): ChatAnswer => {
         resolution = 'unavailable';
-        return {
-          reply:
-            buying || gift
-              ? 'Mình chưa đối chiếu được mẫu phù hợp lúc này. Bạn cho mình biết loại sản phẩm và khoảng giá muốn tìm, hoặc nhắn Trung tâm hỗ trợ nhé.'
-              : 'Mình chưa tra được thông tin này. Bạn có thể thử lại sau hoặc nhắn Trung tâm hỗ trợ để được kiểm tra nhé.',
-          productIds: [],
-        };
+        return { reply: contactStaff, productIds: [] };
       };
       // A standalone catalog discovery request already determines the tool.
       // Keep planning for follow-ups, mixed intents and ambiguous questions.

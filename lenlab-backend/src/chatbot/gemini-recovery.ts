@@ -1,5 +1,6 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { contactStaff } from './chat-messages.js';
 import { setTimeout as pause } from 'node:timers/promises';
 
 export interface GeminiTurn {
@@ -12,9 +13,9 @@ export const newGeminiTurn = (): GeminiTurn => ({
   retried: false,
 });
 export const chatbotUnavailable =
-  'Trợ lý LENLAB tạm thời chưa thể trả lời. Bạn thử lại hoặc chọn Trung tâm hỗ trợ nhé.';
+  'Trợ lý LENLAB tạm thời chưa thể trả lời. ' + contactStaff;
 const busy =
-  'Trợ lý LENLAB đang bận. Bạn thử lại sau ít phút hoặc chọn Trung tâm hỗ trợ nhé.';
+  'Trợ lý LENLAB đang bận. ' + contactStaff;
 const defaults = [
   'gemini-3.5-flash-lite',
   'gemini-3.6-flash',

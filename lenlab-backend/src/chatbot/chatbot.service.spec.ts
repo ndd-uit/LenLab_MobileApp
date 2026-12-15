@@ -926,7 +926,8 @@ describe('grounded chatbot', () => {
     });
     const result = await t.service.processMessage('a', { message: 'Tìm mũ' });
     expect(result.products).toEqual([]);
-    expect(result.reply).toContain('chưa có sản phẩm phù hợp');
+    expect(result.reply).toContain('liên hệ nhân viên qua Trung tâm hỗ trợ');
+    expect(t.inserts[0][1].content).toBe(result.reply);
     expect(result.reply).not.toContain('1đ');
   });
 
