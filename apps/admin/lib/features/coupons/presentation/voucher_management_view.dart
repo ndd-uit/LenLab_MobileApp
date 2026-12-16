@@ -190,115 +190,108 @@ extension _VoucherManagementView<T extends AdminCouponFields>
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: adminListSurface(),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 300,
-                          child: SizedBox(
-                            height: 44,
-                            child: TextField(
-                              decoration: const InputDecoration(
-                                prefixIcon: Icon(Icons.search),
-                                hintText: 'Tìm theo mã giảm giá',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                              ),
-                              onChanged: (value) => updateView(() {
-                                query = value;
-                                page = 1;
-                              }),
+            child: AdminFilteredList(
+              spacing: 20,
+              filters: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: adminListSurface(),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 300,
+                      child: SizedBox(
+                        height: 44,
+                        child: TextField(
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.search),
+                            hintText: 'Tìm theo mã giảm giá',
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 16,
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                        const SizedBox(width: 16),
-                        PopupMenuButton<String>(
-                          tooltip: 'Lọc trạng thái',
-                          position: PopupMenuPosition.under,
-                          onSelected: (value) => updateView(() {
-                            statusFilter = value;
+                          onChanged: (value) => updateView(() {
+                            query = value;
                             page = 1;
                           }),
-                          itemBuilder: (_) => [
-                            for (final entry in const {
-                              'all': 'Tất cả trạng thái',
-                              'draft': 'Bản nháp',
-                              'published': 'Đã công bố',
-                              'hidden': 'Ngừng công bố',
-                            }.entries)
-                              CheckedPopupMenuItem(
-                                value: entry.key,
-                                checked: statusFilter == entry.key,
-                                child: Text(entry.value),
-                              ),
-                          ],
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: couponBorder),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  const {
-                                    'all': 'Tất cả trạng thái',
-                                    'draft': 'Bản nháp',
-                                    'published': 'Đã công bố',
-                                    'hidden': 'Ngừng công bố',
-                                  }[statusFilter]!,
-                                ),
-                                const SizedBox(width: 12),
-                                const Icon(Icons.expand_more, size: 18),
-                              ],
-                            ),
-                          ),
                         ),
-                        const SizedBox(width: 12),
-                        IconButton(
-                          tooltip: 'Tải lại voucher',
-                          onPressed: busy ? null : refresh,
-                          icon: const Icon(Icons.refresh),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  if (feedback != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(feedback!),
                       ),
                     ),
-                  voucherTable(
-                    visible.toList(),
-                    AdminListPagination(
-                      summary: records.isEmpty
-                          ? '0 mã giảm giá'
-                          : 'Hiển thị ${(current - 1) * 10 + 1}–${((current - 1) * 10 + visible.length)} trong số ${records.length} mã giảm giá',
-                      page: current,
-                      pages: pages,
-                      onPage: (value) => updateView(() => page = value),
-                      enabled: !busy,
-                      accent: couponAccent,
-                      previousIcon: const Icon(Icons.chevron_left, size: 18),
-                      nextIcon: const Icon(Icons.chevron_right, size: 18),
+                    const Spacer(),
+                    const SizedBox(width: 16),
+                    PopupMenuButton<String>(
+                      tooltip: 'Lọc trạng thái',
+                      position: PopupMenuPosition.under,
+                      onSelected: (value) => updateView(() {
+                        statusFilter = value;
+                        page = 1;
+                      }),
+                      itemBuilder: (_) => [
+                        for (final entry in const {
+                          'all': 'Tất cả trạng thái',
+                          'draft': 'Bản nháp',
+                          'published': 'Đã công bố',
+                          'hidden': 'Ngừng công bố',
+                        }.entries)
+                          CheckedPopupMenuItem(
+                            value: entry.key,
+                            checked: statusFilter == entry.key,
+                            child: Text(entry.value),
+                          ),
+                      ],
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: couponBorder),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              const {
+                                'all': 'Tất cả trạng thái',
+                                'draft': 'Bản nháp',
+                                'published': 'Đã công bố',
+                                'hidden': 'Ngừng công bố',
+                              }[statusFilter]!,
+                            ),
+                            const SizedBox(width: 12),
+                            const Icon(Icons.expand_more, size: 18),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    IconButton(
+                      tooltip: 'Tải lại voucher',
+                      onPressed: busy ? null : refresh,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
               ),
+              children: [
+                if (feedback != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Semantics(liveRegion: true, child: Text(feedback!)),
+                  ),
+                voucherTable(
+                  visible.toList(),
+                  AdminListPagination(
+                    summary: records.isEmpty
+                        ? '0 mã giảm giá'
+                        : 'Hiển thị ${(current - 1) * 10 + 1}–${((current - 1) * 10 + visible.length)} trong số ${records.length} mã giảm giá',
+                    page: current,
+                    pages: pages,
+                    onPage: (value) => updateView(() => page = value),
+                    enabled: !busy,
+                    accent: couponAccent,
+                    previousIcon: const Icon(Icons.chevron_left, size: 18),
+                    nextIcon: const Icon(Icons.chevron_right, size: 18),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

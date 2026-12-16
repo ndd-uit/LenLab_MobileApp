@@ -12,6 +12,7 @@ import 'product_editor.dart';
 
 import '../../../app/admin_scope.dart';
 import '../../../widgets/admin_delete_confirmation.dart';
+import '../../../shared/widgets/admin_filtered_list.dart';
 import '../../../shared/widgets/admin_selection_bar.dart';
 
 class AdminProductsContent extends StatefulWidget {
@@ -239,28 +240,26 @@ class _AdminProductsContentState extends State<AdminProductsContent> {
         AdminScope.maybeOf(context)?.signedIn == true;
     final hideCount = _visibilityTargets(false).length;
     final showCount = _visibilityTargets(true).length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AdminFilteredList(
+      filters: ProductsFilters(
+        categories: _source is ApiAdminProductsSource
+            ? (_source as ApiAdminProductsSource).categories
+            : ProductCategory.values,
+        search: _search,
+        category: _category,
+        visibility: _visibility,
+        onSearch: (_) => _load(debounce: true),
+        onCategory: (value) {
+          _category = value;
+          _load();
+        },
+        onVisibility: (value) {
+          _visibility = value;
+          _load();
+        },
+        onClear: _clear,
+      ),
       children: [
-        ProductsFilters(
-          categories: _source is ApiAdminProductsSource
-              ? (_source as ApiAdminProductsSource).categories
-              : ProductCategory.values,
-          search: _search,
-          category: _category,
-          visibility: _visibility,
-          onSearch: (_) => _load(debounce: true),
-          onCategory: (value) {
-            _category = value;
-            _load();
-          },
-          onVisibility: (value) {
-            _visibility = value;
-            _load();
-          },
-          onClear: _clear,
-        ),
-        const SizedBox(height: 24),
         Container(
           decoration: productSurface(),
           clipBehavior: Clip.antiAlias,

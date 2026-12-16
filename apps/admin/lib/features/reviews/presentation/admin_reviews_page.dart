@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/admin_filtered_list.dart';
 import '../../../shared/widgets/admin_list_styles.dart';
 import '../../../shared/widgets/admin_list_pagination.dart';
 import '../../../app/admin_scope.dart';
@@ -165,139 +166,132 @@ class _AdminReviewsPageState extends State<AdminReviewsPage> {
         ),
       ),
       Expanded(
-        child: SingleChildScrollView(
+        child: AdminFilteredList(
           controller: _scroll,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          filters: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final value in AdminReviewFilter.values.where(
-                    (value) =>
-                        value != AdminReviewFilter.hidden &&
-                        (_source is! ApiAdminReviewsSource ||
-                            value != AdminReviewFilter.pending),
-                  ))
-                    Semantics(
-                      selected: _filter == value,
-                      child: OutlinedButton(
-                        key: ValueKey('reviews-filter-${value.name}'),
-                        onPressed: () {
-                          _filter = value;
-                          _load();
-                        },
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, adminControlSize),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: _filter == value
-                              ? reviewAccent
-                              : Colors.white,
-                          foregroundColor: _filter == value
-                              ? const Color(0xFF523A30)
-                              : const Color(0xFF4B5563),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          side: BorderSide(
-                            color: _filter == value
-                                ? reviewAccent
-                                : adminListBorder,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: Text(switch (value) {
-                          AdminReviewFilter.all => 'Tất cả',
-                          AdminReviewFilter.pending =>
-                            'Chờ duyệt (${_result?.pendingCount ?? '—'})',
-                          AdminReviewFilter.fiveStars => '5 Sao',
-                          AdminReviewFilter.withImages => 'Có hình ảnh',
-                          AdminReviewFilter.hidden => 'Đã ẩn',
-                        }, style: const TextStyle(fontSize: 14)),
+              for (final value in AdminReviewFilter.values.where(
+                (value) =>
+                    value != AdminReviewFilter.hidden &&
+                    (_source is! ApiAdminReviewsSource ||
+                        value != AdminReviewFilter.pending),
+              ))
+                Semantics(
+                  selected: _filter == value,
+                  child: OutlinedButton(
+                    key: ValueKey('reviews-filter-${value.name}'),
+                    onPressed: () {
+                      _filter = value;
+                      _load();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, adminControlSize),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: _filter == value
+                          ? reviewAccent
+                          : Colors.white,
+                      foregroundColor: _filter == value
+                          ? const Color(0xFF523A30)
+                          : const Color(0xFF4B5563),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      side: BorderSide(
+                        color: _filter == value
+                            ? reviewAccent
+                            : adminListBorder,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                  if (_filtered)
-                    TextButton(
-                      onPressed: _clear,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, adminControlSize),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                      ),
-                      child: const Text('Xóa bộ lọc'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              if (_loading)
-                const SizedBox(
-                  height: 400,
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      semanticsLabel: 'Đang tải đánh giá',
-                    ),
+                    child: Text(switch (value) {
+                      AdminReviewFilter.all => 'Tất cả',
+                      AdminReviewFilter.pending =>
+                        'Chờ duyệt (${_result?.pendingCount ?? '—'})',
+                      AdminReviewFilter.fiveStars => '5 Sao',
+                      AdminReviewFilter.withImages => 'Có hình ảnh',
+                      AdminReviewFilter.hidden => 'Đã ẩn',
+                    }, style: const TextStyle(fontSize: 14)),
                   ),
-                )
-              else if (_error)
-                _message(
-                  'Không thể tải đánh giá',
-                  'Bộ lọc được giữ nguyên. Vui lòng thử lại.',
-                  'Thử lại',
-                  () => _load(page: _requestedPage),
-                )
-              else if (_result!.total == 0)
-                _message(
-                  'Không có đánh giá',
-                  _filtered
-                      ? 'Không có đánh giá khớp tìm kiếm và bộ lọc.'
-                      : 'Danh sách đánh giá hiện đang trống.',
-                  _filtered ? 'Xóa bộ lọc' : 'Tải lại',
-                  _filtered ? _clear : () => _load(),
-                )
-              else ...[
-                for (final review in _result!.items) ...[
-                  ReviewCard(
-                    review: review,
-                    onReply: _source is AdminReviewReplyCommands
-                        ? () => _reply(
-                            review,
-                            _source as AdminReviewReplyCommands,
-                          )
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                AdminListPagination(
-                  summary:
-                      'Hiển thị ${_result!.start}-${_result!.end} trong số ${_result!.total} đánh giá',
-                  page: _result!.page,
-                  pages: _result!.pages,
-                  onPage: (page) {
-                    _load(page: page);
-                    _scroll.jumpTo(0);
-                  },
-                  accent: reviewAccent,
-                  previousIcon: reviewAsset('imgContainer15', 4.317, 7),
-                  nextIcon: reviewAsset('imgContainer16', 4.317, 7),
                 ),
-              ],
-              const SizedBox(height: 16),
-              if (_source is! ApiAdminReviewsSource)
-                const Text(
-                  'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
-                  style: TextStyle(fontSize: 12, color: adminListMuted),
+              if (_filtered)
+                TextButton(
+                  onPressed: _clear,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, adminControlSize),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: const Text('Xóa bộ lọc'),
                 ),
             ],
           ),
+          children: [
+            if (_loading)
+              const SizedBox(
+                height: 400,
+                child: Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Đang tải đánh giá',
+                  ),
+                ),
+              )
+            else if (_error)
+              _message(
+                'Không thể tải đánh giá',
+                'Bộ lọc được giữ nguyên. Vui lòng thử lại.',
+                'Thử lại',
+                () => _load(page: _requestedPage),
+              )
+            else if (_result!.total == 0)
+              _message(
+                'Không có đánh giá',
+                _filtered
+                    ? 'Không có đánh giá khớp tìm kiếm và bộ lọc.'
+                    : 'Danh sách đánh giá hiện đang trống.',
+                _filtered ? 'Xóa bộ lọc' : 'Tải lại',
+                _filtered ? _clear : () => _load(),
+              )
+            else ...[
+              for (final review in _result!.items) ...[
+                ReviewCard(
+                  review: review,
+                  onReply: _source is AdminReviewReplyCommands
+                      ? () =>
+                            _reply(review, _source as AdminReviewReplyCommands)
+                      : null,
+                ),
+                const SizedBox(height: 16),
+              ],
+              AdminListPagination(
+                summary:
+                    'Hiển thị ${_result!.start}-${_result!.end} trong số ${_result!.total} đánh giá',
+                page: _result!.page,
+                pages: _result!.pages,
+                onPage: (page) {
+                  _load(page: page);
+                  _scroll.jumpTo(0);
+                },
+                accent: reviewAccent,
+                previousIcon: reviewAsset('imgContainer15', 4.317, 7),
+                nextIcon: reviewAsset('imgContainer16', 4.317, 7),
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (_source is! ApiAdminReviewsSource)
+              const Text(
+                'Dữ liệu mock • Chỉ đọc • Chưa kết nối backend',
+                style: TextStyle(fontSize: 12, color: adminListMuted),
+              ),
+          ],
         ),
       ),
     ],

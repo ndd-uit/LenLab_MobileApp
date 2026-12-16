@@ -285,7 +285,12 @@ class AdminSidebar extends StatelessWidget {
                   : 'Tài khoản quản trị',
               child: Row(
                 children: [
-                  ClipOval(child: adminAsset('imgAdminUser', 32, 32)),
+                  const CircleAvatar(
+                    radius: 16,
+                    backgroundColor: Color(0xFFF7EBDD),
+                    foregroundColor: Color(0xFF523629),
+                    child: Icon(Icons.person_outline, size: 20),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

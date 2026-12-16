@@ -253,94 +253,98 @@ class AdminShell extends StatelessWidget {
                                   ),
                           ),
                           Expanded(
-                            child: SingleChildScrollView(
-                              padding: adminPagePadding,
-                              child: destination == AdminDestination.dashboard
-                                  ? DashboardContent(
-                                      source: AdminScope.of(context)
-                                          .apiDashboard,
-                                    )
-                                  : destination == AdminDestination.products
-                                  ? AdminProductsContent(
-                                      source: AdminScope.of(context)
-                                          .productsSource,
-                                    )
-                                  : destination ==
-                                            AdminDestination.appearance &&
-                                        AdminScope.of(context).api != null
-                                  ? AdminBannersContent(
-                                      api: AdminScope.of(context).api!,
-                                    )
-                                  : destination == AdminDestination.orders
-                                  ? AdminOrdersContent(source: ordersSource)
-                                  : destination == AdminDestination.customers
-                                  ? AdminCustomersContent(
-                                      source: customersSource,
-                                      live:
-                                          AdminScope.of(context).apiCustomers !=
-                                          null,
-                                    )
-                                  : Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Text(
-                                          destination.title,
-                                          style: const TextStyle(
-                                            fontSize: 24,
-                                            height: 32 / 24,
-                                            fontWeight: FontWeight.bold,
-                                            color: adminHeading,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 32),
-                                        Container(
-                                          padding: const EdgeInsets.all(24),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(
-                                              16,
-                                            ),
-                                          ),
-                                          child: Column(
+                            child: destination == AdminDestination.products
+                                ? AdminProductsContent(
+                                    source: AdminScope.of(context)
+                                        .productsSource,
+                                  )
+                                : destination == AdminDestination.orders
+                                ? AdminOrdersContent(source: ordersSource)
+                                : destination == AdminDestination.customers
+                                ? AdminCustomersContent(
+                                    source: customersSource,
+                                    live:
+                                        AdminScope.of(context).apiCustomers !=
+                                        null,
+                                  )
+                                : SingleChildScrollView(
+                                    padding: adminPagePadding,
+                                    child:
+                                        destination ==
+                                            AdminDestination.dashboard
+                                        ? DashboardContent(
+                                            source: AdminScope.of(context)
+                                                .apiDashboard,
+                                          )
+                                        : destination ==
+                                                  AdminDestination.appearance &&
+                                              AdminScope.of(context).api != null
+                                        ? AdminBannersContent(
+                                            api: AdminScope.of(context).api!,
+                                          )
+                                        : Column(
                                             crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                                CrossAxisAlignment.stretch,
                                             children: [
                                               Text(
-                                                destination ==
-                                                        AdminDestination
-                                                            .notFound
-                                                    ? 'Trang không tồn tại'
-                                                    : '${destination.title} chưa được triển khai',
+                                                destination.title,
                                                 style: const TextStyle(
-                                                  fontSize: 18,
-                                                  height: 1.5,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 24,
+                                                  height: 32 / 24,
+                                                  fontWeight: FontWeight.bold,
                                                   color: adminHeading,
                                                 ),
                                               ),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                destination ==
-                                                        AdminDestination
-                                                            .dashboard
-                                                    ? 'Khung quản trị đã sẵn sàng. Số liệu, biểu đồ và danh sách sản phẩm sẽ được bổ sung trong phần Bảng điều khiển.'
-                                                    : destination ==
-                                                          AdminDestination
-                                                              .notFound
-                                                    ? 'Vui lòng chọn một mục trong menu quản trị.'
-                                                    : 'Bạn đang xem màn tạm của mục ${destination.title}. Tính năng này sẽ được triển khai ở phần riêng.',
-                                                style: const TextStyle(
-                                                  color: adminText,
-                                                  height: 1.6,
+                                              const SizedBox(height: 32),
+                                              Container(
+                                                padding: const EdgeInsets.all(
+                                                  24,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      destination ==
+                                                              AdminDestination
+                                                                  .notFound
+                                                          ? 'Trang không tồn tại'
+                                                          : '${destination.title} chưa được triển khai',
+                                                      style: const TextStyle(
+                                                        fontSize: 18,
+                                                        height: 1.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: adminHeading,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 12),
+                                                    Text(
+                                                      destination ==
+                                                              AdminDestination
+                                                                  .dashboard
+                                                          ? 'Khung quản trị đã sẵn sàng. Số liệu, biểu đồ và danh sách sản phẩm sẽ được bổ sung trong phần Bảng điều khiển.'
+                                                          : destination ==
+                                                                AdminDestination
+                                                                    .notFound
+                                                          ? 'Vui lòng chọn một mục trong menu quản trị.'
+                                                          : 'Bạn đang xem màn tạm của mục ${destination.title}. Tính năng này sẽ được triển khai ở phần riêng.',
+                                                      style: const TextStyle(
+                                                        color: adminText,
+                                                        height: 1.6,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
+                                  ),
                           ),
                         ],
                       ),

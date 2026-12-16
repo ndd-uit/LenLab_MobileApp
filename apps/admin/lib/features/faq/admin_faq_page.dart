@@ -3,6 +3,7 @@ import 'package:lenlab_shared/lenlab_shared.dart';
 
 import '../../app/admin_scope.dart';
 import '../../data/admin_api.dart';
+import '../../shared/widgets/admin_filtered_list.dart';
 import '../../shared/admin_pagination.dart';
 import '../../shared/widgets/admin_form_error.dart';
 import '../../shared/widgets/admin_list_pagination.dart';
@@ -228,72 +229,71 @@ class _AdminFaqPageState extends State<AdminFaqPage> {
         ),
       ),
       Expanded(
-        child: ListView(
-          padding: adminPagePadding,
-          children: [
-            Container(
-              decoration: adminListSurface(),
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 322,
-                    height: adminControlSize,
-                    child: TextField(
-                      controller: search,
-                      onChanged: (_) => setState(() => page = 1),
-                      decoration: const InputDecoration(
-                        hintText: 'Tìm câu hỏi, câu trả lời, từ khóa',
-                        prefixIcon: Icon(Icons.search),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                      ),
+        child: AdminFilteredList(
+          spacing: 20,
+          filters: Container(
+            decoration: adminListSurface(),
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 322,
+                  height: adminControlSize,
+                  child: TextField(
+                    controller: search,
+                    onChanged: (_) => setState(() => page = 1),
+                    decoration: const InputDecoration(
+                      hintText: 'Tìm câu hỏi, câu trả lời, từ khóa',
+                      prefixIcon: Icon(Icons.search),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12),
                     ),
                   ),
-                  SizedBox(
-                    width: 178,
-                    child: _choice(
-                      group,
-                      {'': 'Tất cả nhóm', ..._categories},
-                      (v) => setState(() {
-                        group = v;
-                        page = 1;
-                      }),
-                    ),
+                ),
+                SizedBox(
+                  width: 178,
+                  child: _choice(
+                    group,
+                    {'': 'Tất cả nhóm', ..._categories},
+                    (v) => setState(() {
+                      group = v;
+                      page = 1;
+                    }),
                   ),
-                  SizedBox(
-                    width: 188,
-                    child: _choice(
-                      status,
-                      const {
-                        '': 'Tất cả trạng thái',
-                        'on': 'Đang hiển thị',
-                        'off': 'Đã ẩn',
-                      },
-                      (v) => setState(() {
-                        status = v;
-                        page = 1;
-                      }),
-                    ),
+                ),
+                SizedBox(
+                  width: 188,
+                  child: _choice(
+                    status,
+                    const {
+                      '': 'Tất cả trạng thái',
+                      'on': 'Đang hiển thị',
+                      'off': 'Đã ẩn',
+                    },
+                    (v) => setState(() {
+                      status = v;
+                      page = 1;
+                    }),
                   ),
-                  adminTableAction(
-                    tooltip: 'Tải lại',
-                    icon: Icons.refresh,
-                    onPressed: saving ? null : reload,
+                ),
+                adminTableAction(
+                  tooltip: 'Tải lại',
+                  icon: Icons.refresh,
+                  onPressed: saving ? null : reload,
+                ),
+                if (search.text.isNotEmpty ||
+                    status.isNotEmpty ||
+                    group.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(clearFilters),
+                    child: const Text('Xóa bộ lọc'),
                   ),
-                  if (search.text.isNotEmpty ||
-                      status.isNotEmpty ||
-                      group.isNotEmpty)
-                    TextButton(
-                      onPressed: () => setState(clearFilters),
-                      child: const Text('Xóa bộ lọc'),
-                    ),
-                ],
-              ),
+              ],
             ),
-            const SizedBox(height: 20),
+          ),
+          children: [
             Container(
               decoration: adminListSurface(),
               clipBehavior: Clip.antiAlias,

@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/admin_filtered_list.dart';
 import '../../../shared/widgets/admin_list_pagination.dart';
 import '../../../shared/widgets/admin_selection_bar.dart';
 import '../data/admin_orders_source.dart';
@@ -311,25 +312,23 @@ class _AdminOrdersContentState extends State<AdminOrdersContent>
     final next = selected.firstOrNull?.nextStatus;
     final canAdvance =
         next != null && selected.every((order) => order.nextStatus == next);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AdminFilteredList(
+      filters: OrdersFilters(
+        search: _search,
+        status: _status,
+        payment: _payment,
+        onSearch: (_) => _load(debounce: true),
+        onStatus: (value) {
+          _status = value;
+          _load();
+        },
+        onPayment: (value) {
+          _payment = value;
+          _load();
+        },
+        onClear: _clear,
+      ),
       children: [
-        OrdersFilters(
-          search: _search,
-          status: _status,
-          payment: _payment,
-          onSearch: (_) => _load(debounce: true),
-          onStatus: (value) {
-            _status = value;
-            _load();
-          },
-          onPayment: (value) {
-            _payment = value;
-            _load();
-          },
-          onClear: _clear,
-        ),
-        const SizedBox(height: 24),
         if (_refreshError)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

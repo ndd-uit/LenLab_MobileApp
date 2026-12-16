@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_scope.dart';
+import '../../../shared/widgets/admin_filtered_list.dart';
 import '../../../shared/widgets/admin_form_error.dart';
 import '../data/admin_coupon_fields.dart';
 import '../data/admin_fixed_coupon_source.dart';

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/admin_scope.dart';
+import '../../../shared/widgets/admin_filtered_list.dart';
 import '../../../shared/widgets/admin_list_pagination.dart';
 import '../data/admin_customers_source.dart';
 import 'widgets/customer_styles.dart';
@@ -147,26 +148,24 @@ class _AdminCustomersContentState extends State<AdminCustomersContent> {
     final commands = source is AdminCustomerStatusCommands
         ? source as AdminCustomerStatusCommands
         : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AdminFilteredList(
+      filters: CustomersFilters(
+        includeAdmin: widget.live,
+        search: _search,
+        role: _role,
+        status: _status,
+        onSearch: (_) => _load(debounce: true),
+        onRole: (value) {
+          _role = value;
+          _load();
+        },
+        onStatus: (value) {
+          _status = value;
+          _load();
+        },
+        onClear: _clear,
+      ),
       children: [
-        CustomersFilters(
-          includeAdmin: widget.live,
-          search: _search,
-          role: _role,
-          status: _status,
-          onSearch: (_) => _load(debounce: true),
-          onRole: (value) {
-            _role = value;
-            _load();
-          },
-          onStatus: (value) {
-            _status = value;
-            _load();
-          },
-          onClear: _clear,
-        ),
-        const SizedBox(height: 24),
         Container(
           decoration: adminListSurface(),
           clipBehavior: Clip.antiAlias,
